@@ -138,7 +138,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
     @Override
     public Optional<NoticeVersion> findCurrentVersion(String noticeId) {
         return jdbcClient.sql(VERSION_SELECT + """
-                where n.service_notice_id = :noticeId
+                where n.service_notice_id = :noticeId and n.hidden_at is null
                 order by (nv.notice_version_id = n.current_notice_version_id) desc, nv.version_no desc
                 limit 1
                 """)

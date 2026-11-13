@@ -62,7 +62,7 @@ public class JdbcHouseLikeQueryRepository implements HouseLikeQueryRepository {
                 from housing.notice_house_like l
                 join housing.notice n on n.notice_id = l.notice_id
                 left join housing.notice_version v on v.notice_version_id = n.current_notice_version_id
-                where l.member_id = :memberId and l.saved_at is not null
+                where l.member_id = :memberId and l.saved_at is not null and n.hidden_at is null
                 order by l.saved_at, l.notice_house_like_id
                 """)
             .param("memberId", memberId)

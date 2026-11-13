@@ -21,8 +21,10 @@ public class JdbcAffectedApplicationCountQueryRepository implements AffectedAppl
     @Override
     public int countActiveLinkedNotices(long memberId) {
         return jdbc.sql("""
-                select count(distinct notice_id)::int from housing.housing_application_record
-                where member_id = :memberId and registration_kind = 'LINKED' and not is_completed
+                select count(distinct a.notice_id)::int from housing.housing_application_record a
+                join housing.notice n on n.notice_id = a.notice_id
+                where a.member_id = :memberId and a.registration_kind = 'LINKED' and not a.is_completed
+                  and n.hidden_at is null
                 """)
             .param("memberId", memberId)
             .query((rs, rowNum) -> rs.getInt(1))

@@ -49,7 +49,7 @@ public class JdbcNoticeTrackQueryRepository implements NoticeTrackQueryRepositor
                 select n.notice_id, nv.notice_version_id, nv.source_notice_version_id
                 from housing.notice n
                 join housing.notice_version nv on nv.notice_id = n.notice_id
-                where n.service_notice_id = :noticeId
+                where n.service_notice_id = :noticeId and n.hidden_at is null
                 order by (nv.notice_version_id = n.current_notice_version_id) desc, nv.version_no desc
                 limit 1
                 """)

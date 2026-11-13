@@ -30,6 +30,8 @@ public class JdbcApplicationRecordQueryRepository implements ApplicationRecordQu
         left join housing.notice_version v on v.notice_version_id = n.current_notice_version_id
         left join housing.housing_application_category c on c.apply_track_id = a.apply_track_id
         """;
+    /** 숨긴 공고(-762)의 기록은 뺀다. 공고 없는 직접 입력 기록은 n이 비어 있어 그대로 남는다. */
+    private static final String VISIBLE = " and n.hidden_at is null";
     private static final String RECENT_FIRST =
         " order by a.created_at desc, a.housing_application_record_id desc";
 
@@ -43,7 +45,7 @@ public class JdbcApplicationRecordQueryRepository implements ApplicationRecordQu
 
     @Override
     public List<RecordSummary> findActiveSummaries(long memberId) {
-        return jdbc.sql(CARD_SELECT + "where a.member_id = :memberId and not a.is_completed" + RECENT_FIRST)
+        return jdbc.sql(CARD_SELECT + "where a.member_id = :memberId and not a.is_completed" + VISIBLE + RECENT_FIRST)
             .param("memberId", memberId).query((rs, row) -> toSummary(rs)).list();
     }
 
@@ -53,14 +55,15 @@ public class JdbcApplicationRecordQueryRepository implements ApplicationRecordQu
             where a.member_id = :memberId
               and (cast(:completed as boolean) is null or a.is_completed = cast(:completed as boolean))
               and (cast(:noticeId as text) is null or n.service_notice_id = cast(:noticeId as text))
-            """ + RECENT_FIRST)
+            """ + VISIBLE + RECENT_FIRST)
             .param("memberId", memberId).param("completed", completed(scope)).param("noticeId", noticeId)
             .query((rs, row) -> toDetail(rs)).list();
     }
 
     @Override
     public Optional<RecordDetail> findRecord(long memberId, long applicationId) {
-        return jdbc.sql(CARD_SELECT + "where a.member_id = :memberId and a.housing_application_record_id = :id")
+        return jdbc.sql(CARD_SELECT + "where a.member_id = :memberId and a.housing_application_record_id = :id"
+                + VISIBLE)
             .param("memberId", memberId).param("id", applicationId)
             .query((rs, row) -> toDetail(rs)).optional();
     }

@@ -145,7 +145,8 @@ public class JdbcNoticeListQueryRepository implements NoticeListQueryRepository 
             where t->>'table_kind' = 'SUPPORT_LIMIT' and t->>'unit' = 'KRW'
                 and jsonb_typeof(cell.value) = 'number'
         ) support on true
-        where (:keyword = '%%' or n.title ilike :keyword or history.titles ilike :keyword
+        where n.hidden_at is null
+            and (:keyword = '%%' or n.title ilike :keyword or history.titles ilike :keyword
             or loc.region_names ilike :keyword or exists (
                 select 1 from housing.recruitment_unit u
                 where u.notice_version_id = v.notice_version_id and u.rule_revision = v.rule_revision
