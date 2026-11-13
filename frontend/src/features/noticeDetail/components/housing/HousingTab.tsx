@@ -13,7 +13,7 @@ import { textStyles } from '@/theme/typography';
 
 import { findComplexForUnit, getUnitDisplayName } from '../../complexMap';
 import { getHousingTabList, listHousingPins } from '../../housingTabList';
-import type { NoticeComplex, RecruitUnit, RecruitUnitsResponse } from '../../types';
+import type { ApplicantType, NoticeComplex, RecruitUnit, RecruitUnitsResponse } from '../../types';
 import { HousingFoldList } from './HousingFoldList';
 import { HousingMapView } from './HousingMapView';
 import { HousingViewSwitch, type HousingView } from './HousingViewSwitch';
@@ -32,6 +32,8 @@ interface HousingTabProps {
   offeredList: RecruitUnitsResponse | null;
   /** 기준이 되는 신청 유형 이름. 예: '청년'. 모르면 null */
   applicantTypeLabel: string | null;
+  /** 월드컵 대결 카드 시설 칸을 가르는 신청 유형 코드(-790). 모르면 null */
+  applicantType: ApplicantType | null;
   onUnitPress: (recruitUnitId: string) => void;
   /** A28 단지 위치(지도 핀 좌표). 단지 목록이 없거나 아직 못 받았으면 빈 배열 */
   complexes: NoticeComplex[];
@@ -53,6 +55,7 @@ export function HousingTab({
   allList,
   offeredList,
   applicantTypeLabel,
+  applicantType,
   onUnitPress,
   complexes,
   onMessage,
@@ -100,6 +103,7 @@ export function HousingTab({
       <HouseLikeButton
         noticeId={noticeId}
         trackId={trackId}
+        applicantType={applicantType}
         recruitUnitId={unit.recruitUnitId}
         houseTypes={unit.houseTypes}
         unitName={getDisplayName(unit)}
@@ -196,6 +200,7 @@ export function HousingTab({
         <HouseLikeEntry
           noticeId={noticeId}
           trackId={trackId}
+          applicantType={applicantType}
           onSavedHousePress={onUnitPress}
           onMessage={onMessage}
         />

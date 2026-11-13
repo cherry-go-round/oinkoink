@@ -284,6 +284,7 @@ export function NoticeDetailScreen({
             : null
         }
         applicantTypeLabel={applicantType ? getApplicantTypeLabel(applicantType) : null}
+        applicantType={applicantType}
         onUnitPress={handleRecruitUnitPress}
         complexes={complexesRequest.data?.complexes ?? []}
         onMessage={toast.setLikeMessage}

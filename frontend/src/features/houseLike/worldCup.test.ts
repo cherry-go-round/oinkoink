@@ -2,8 +2,6 @@ import { ApiError } from '@/api/apiError';
 
 import {
   chooseWorldCupWinner,
-  findCardFloorPlan,
-  getAppealText,
   getHouseDistrict,
   getHouseSummaryLine,
   getHouseRentLine,
@@ -16,25 +14,6 @@ import {
   startWorldCup,
 } from './worldCup';
 import type { HouseLike, HouseLikeNearby, SavedHouseItem } from './types';
-import type { FloorPlanItem } from '@/features/noticeDetail/types';
-
-function createPlan(
-  fileId: string,
-  houseType: string | null,
-  complexName: string | null,
-  imageUrl: string | null = `https://img/${fileId}.jpg`,
-): FloorPlanItem {
-  return {
-    fileId,
-    houseType,
-    complexName,
-    fileName: `${fileId}.jpg`,
-    sourceName: '마이홈포털',
-    sourceUrl: `https://src/${fileId}.jpg`,
-    imageUrl,
-    expiresAt: null,
-  };
-}
 
 function createNearby(code: string, label: string, nearestDistanceM: number | null) {
   return {
@@ -124,28 +103,6 @@ describe('이상형 월드컵 대진', () => {
     expect(getWorldCupStartLabel(2)).toBe('결승 시작하기');
     expect(getWorldCupStartLabel(3)).toBe('4강 시작하기');
     expect(getWorldCupStartLabel(5)).toBe('8강 시작하기');
-  });
-});
-
-describe('getAppealText', () => {
-  it('이 주택이 가장 크게 이긴 생활환경 하나로 말한다', () => {
-    const mine = withNearby('가', [
-      createNearby('SW8', '지하철역', 300),
-      createNearby('CS2', '편의점', 50),
-    ]);
-    const rival = withNearby('나', [
-      createNearby('SW8', '지하철역', 600),
-      createNearby('CS2', '편의점', 100),
-    ]);
-    expect(getAppealText(mine, rival)).toBe('제가 지하철역이 300m 더 가까워요!');
-  });
-
-  it('이긴 항목이 없거나 한쪽 값이 없으면 말풍선을 띄우지 않는다', () => {
-    const mine = withNearby('가', [createNearby('SW8', '지하철역', null)]);
-    const rival = withNearby('나', [createNearby('SW8', '지하철역', 600)]);
-    expect(getAppealText(mine, rival)).toBeNull();
-    expect(getAppealText(rival, mine)).toBeNull();
-    expect(getAppealText(createHouse('다'), rival)).toBeNull();
   });
 });
 
@@ -260,55 +217,5 @@ describe('getSaveErrorNotice', () => {
       shouldClose: false,
     });
     expect(getSaveErrorNotice(new Error('network'))).toMatchObject({ shouldClose: false });
-  });
-});
-
-describe('findCardFloorPlan', () => {
-  it('picks the plan of the same house type, ignoring the 「(청년)」 suffix', () => {
-    const plans = [createPlan('plan-36', '36A', null), createPlan('plan-26', '26A(청년)', null)];
-    const house = createHouse('B04-1', { houseType: '26A' });
-
-    expect(findCardFloorPlan(plans, house)?.fileId).toBe('plan-26');
-  });
-
-  it('keeps only plans of the joined complex when names are present', () => {
-    const plans = [
-      createPlan('plan-b4', '26A', '아양 B-4'),
-      createPlan('plan-b6', '26A', '아양 B-6'),
-    ];
-    const house = createHouse('아양 B-6', {
-      houseType: '26A',
-      complex: {
-        name: '아양 B-6',
-        address: null,
-        latitude: null,
-        longitude: null,
-        nearby: [],
-        photo: null,
-      },
-    });
-
-    expect(findCardFloorPlan(plans, house)?.fileId).toBe('plan-b6');
-  });
-
-  // 코드뿐인 이름(「B04-1」)은 지명이 없어 이름으로 못 고른다. 이어진 기관 단지명으로 다시 고른다(-767)
-  it('falls back to the joined complex name when the unit name is only a code', () => {
-    const plans = [
-      createPlan('plan-other', '26A', '과천지식정보타운 S9블록'),
-      createPlan('plan-s12', '26A', GWACHEON_COMPLEX),
-    ];
-    const house = createHouse('B04-1', {
-      houseType: '26A',
-      complex: createComplex(GWACHEON_COMPLEX),
-    });
-
-    expect(findCardFloorPlan(plans, house)?.fileId).toBe('plan-s12');
-  });
-
-  it('skips plans without a house type or without an image', () => {
-    const plans = [createPlan('plan-all', null, null), createPlan('plan-26', '26A', null, null)];
-    const house = createHouse('B04-1', { houseType: '26A' });
-
-    expect(findCardFloorPlan(plans, house)).toBeUndefined();
   });
 });

@@ -2,13 +2,23 @@
 
 import { router } from 'expo-router';
 
+import type { ApplicantType } from '@/features/noticeDetail/types';
+
 /**
- * 이상형 월드컵(04)을 연다. 찜이 1개면 그 화면이 대결 없이 저장 확인(04-2)을 보인다.
- * 공고 상세 입구 줄·찜 직후 팝업·「다시 고르기」가 쓴다.
+ * 이상형 월드컵(04)을 연다. 찜이 2개 이상일 때만 띠·팝업에서 열린다(-769).
+ * 신청 유형은 대결 카드 주변 시설 네 번째 칸을 가르는 데 쓴다(-790).
  */
-export function openWorldCup(noticeId: string, trackId: string | null): void {
+export function openWorldCup(
+  noticeId: string,
+  trackId: string | null,
+  applicantType: ApplicantType | null,
+): void {
   router.push({
     pathname: '/announcements/[id]/world-cup',
-    params: trackId ? { id: noticeId, trackId } : { id: noticeId },
+    params: {
+      id: noticeId,
+      ...(trackId ? { trackId } : {}),
+      ...(applicantType ? { applicantType } : {}),
+    },
   });
 }

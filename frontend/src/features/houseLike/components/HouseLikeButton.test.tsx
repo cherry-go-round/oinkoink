@@ -17,6 +17,7 @@ function renderButton(houseTypes: readonly string[]) {
     <HouseLikeButton
       noticeId="N-1"
       trackId={null}
+      applicantType={null}
       recruitUnitId="RU-1"
       houseTypes={houseTypes}
       unitName="강동리엔파크 11단지"
