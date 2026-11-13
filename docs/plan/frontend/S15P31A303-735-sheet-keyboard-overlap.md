@@ -24,13 +24,13 @@ Expo 57이 지원하는 `react-native-keyboard-controller`는 edge-to-edge 환�
 ## 할 일 — 파일 단위
 
 - `frontend/package.json`, `frontend/package-lock.json`: `npx expo install react-native-keyboard-controller`로 SDK에 맞는 버전(현재 번들 기준 `1.21.9`)을 추가한다.
-- `frontend/src/app/_layout.tsx`: 앱 루트를 `KeyboardProvider`로 감싼다. 처음에는 꺼 둔 상태(`enabled={false}`)로 시작한다.
+- `frontend/src/app/_layout.tsx`: 앱 루트를 `KeyboardProvider`로 감싼다. 앱 시작부터 켜 둔다(아래 열린 질문의 결정 참고).
 - `frontend/src/components/SheetModal.tsx`: 키보드를 피하는 선택 prop(`avoidsKeyboard`)을 추가한다.
-  - 이 prop을 켠 시트가 열려 있는 동안만 라이브러리를 켜고, 켜진 뒤에 Modal을 띄운다.
+  - 시트 위에 시트가 겹쳐도(추가 질문 위 자녀 추가) 따로 처리하지 않는다. 라이브러리가 Modal 창마다 키보드를 따라간다.
   - 라이브러리 `KeyboardAvoidingView`(`behavior="height"`)로 시트가 붙는 영역을 키보드 위까지로 줄인다. 그러면 시트 최대 높이도 키보드 위 공간 안으로 줄어서 본문 `ScrollView`는 줄어들고 머리말과 버튼은 그대로 보인다.
   - prop을 끈 기존 시트는 지금처럼 동작한다.
 - 추가(MR 리뷰 중 발견): 추가 질문의 자녀 질문에서 뜨는 자녀 추가 시트(`ChildAddSheet`)도 생년월일 칸이 있어서 키보드에 가려진다. 이 시트는 추가 질문 시트 위에 겹쳐 뜬다.
-  - `frontend/src/components/SheetModal.tsx`: 키보드 시트가 겹쳐 열릴 수 있으므로, 열린 `avoidsKeyboard` 시트 수를 세어 마지막 시트가 닫힐 때만 라이브러리를 끈다.
+  - `frontend/src/components/SheetModal.tsx`: 변경 없음(`avoidsKeyboard`를 그대로 쓴다).
   - `frontend/src/components/BottomSheet.tsx`: `avoidsKeyboard`를 `SheetModal`로 넘기는 선택 prop을 추가한다.
   - `frontend/src/features/onboarding/components/ChildAddSheet.tsx`: `avoidsKeyboard`를 켠다. 온보딩의 자녀 추가에도 같이 적용된다.
 - `frontend/src/features/application/screens/ApplicationListScreen.test.tsx`: `SheetModal`을 불러오는 테스트라서 라이브러리의 Jest mock을 연결한다.
@@ -59,4 +59,4 @@ Expo 57이 지원하는 `react-native-keyboard-controller`는 edge-to-edge 환�
 
 ## 열린 질문
 
-- 없음. 구현하면서 정했다: 라이브러리를 켜 두면 Android 전체 화면이 키보드에 맞춰 줄어들지 않는다(라이브러리가 키보드 inset 패딩을 넣지 않음). 그래서 평소에는 꺼 두고, `avoidsKeyboard` 시트가 열려 있는 동안만 켠다. 전체 화면이 그대로인지는 실기기 회귀 확인으로 본다.
+- 없음. 실기기 확인(2026-11-13, Galaxy S20+)으로 정했다: 처음에는 라이브러리를 평소에 꺼 두고 시트가 열려 있을 때만 켰는데, 이러면 라이브러리가 Modal이 뜨는 순간을 놓쳐 시트가 올라오지 않았다. 앱 시작부터 켜 두니 시트가 키보드 위로 올라왔다. 전체 화면(내 정보 수정)은 라이브러리가 없을 때·꺼 둘 때·켜 둘 때 모두 똑같이 키보드에 가려져서, 켜 두어도 나빠지지 않는다. 전체 화면이 가려지는 문제는 이 티켓 전부터 있던 것이라 따로 다룬다.
