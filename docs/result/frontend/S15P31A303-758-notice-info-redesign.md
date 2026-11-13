@@ -13,15 +13,15 @@
 
 ## 2. 구조
 
-| 경로                                                                                    | 변경                                                                                                                                            |
-| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `frontend/src/features/announcementDetail/components/noticeInfo/NoticeInfoTab.tsx`      | 화면 다시 쓰기: 공고 정보 → 원문·첨부파일 → 제출 양식, 줄(`LinkRow`), 형식 고르는 창 띄우기                                                     |
-| `frontend/src/features/announcementDetail/components/noticeInfo/FileFormatDialog.tsx`   | 새로 만듦: 「{문서} 받기」 창                                                                                                                   |
-| `frontend/src/features/announcementDetail/labels.ts`                                    | 줄 설명(받을 형식), 공고문 앞으로, `OTHER` 빼기, 양식이 받을 파일(`target`), 「필수」·「현재 버전」 삭제, `NoticeFileTarget` 타입을 여기로 옮김 |
-| `frontend/src/features/announcementDetail/screens/AnnouncementDetailScreen.tsx`         | `handleNoticeFileDownload`로 받기. 쓰지 않게 된 `handleNoticeFileOpen`·`handleDocumentOpen` 삭제                                                |
-| `frontend/src/components/Icon.tsx`, `frontend/assets/icons/lucide/download.svg`         | Lucide `download`(lucide-static 1.72.0, 다른 아이콘과 같은 형식)                                                                                |
-| `frontend/src/features/announcementDetail/labels.test.ts`                               | 줄 문구 테스트를 새 규칙으로                                                                                                                    |
-| `frontend/src/features/announcementDetail/components/noticeInfo/NoticeInfoTab.test.tsx` | 새 화면 테스트                                                                                                                                  |
+| 경로                                                                              | 변경                                                                                                                                            |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `frontend/src/features/noticeDetail/components/noticeInfo/NoticeInfoTab.tsx`      | 화면 다시 쓰기: 공고 정보 → 원문·첨부파일 → 제출 양식, 줄(`LinkRow`), 형식 고르는 창 띄우기                                                     |
+| `frontend/src/features/noticeDetail/components/noticeInfo/FileFormatDialog.tsx`   | 새로 만듦: 「{문서} 받기」 창                                                                                                                   |
+| `frontend/src/features/noticeDetail/labels.ts`                                    | 줄 설명(받을 형식), 공고문 앞으로, `OTHER` 빼기, 양식이 받을 파일(`target`), 「필수」·「현재 버전」 삭제, `NoticeFileTarget` 타입을 여기로 옮김 |
+| `frontend/src/features/noticeDetail/screens/NoticeDetailScreen.tsx`               | `handleNoticeFileDownload`로 받기. 쓰지 않게 된 `handleNoticeFileOpen`·`handleDocumentOpen` 삭제                                                |
+| `frontend/src/components/Icon.tsx`, `frontend/assets/icons/lucide/download.svg`   | Lucide `download`(lucide-static 1.72.0, 다른 아이콘과 같은 형식)                                                                                |
+| `frontend/src/features/noticeDetail/labels.test.ts`                               | 줄 문구 테스트를 새 규칙으로                                                                                                                    |
+| `frontend/src/features/noticeDetail/components/noticeInfo/NoticeInfoTab.test.tsx` | 새 화면 테스트                                                                                                                                  |
 
 ## 3. 코드
 
@@ -91,7 +91,12 @@
     - 어떤 파일로 받기를 부르는지는 `NoticeInfoTab.test.tsx`로 확인했다.
   - 실서버 「⤓ PDF」: 배포 전이라 못 봤다. API 문서상 `PDF_VIEWER` 문서 id도 A9가 PDF에 서명한다. 배포 뒤 확인한다.
   - 안드로이드 폰: 폰이 연결되어 있지 않다. 로컬 릴리스 APK로 받기 동작·창·줄바꿈을 본다.
-- 최신 기준 브랜치 반영 여부: `origin/develop`(`01907713`)에서 브랜치를 만들었다.
+- 최신 기준 브랜치 반영 여부
+  - `origin/develop`(`01907713`)에서 브랜치를 만들었다.
+  - 커밋 뒤 `origin/develop`(`8d456344`)으로 rebase했다.
+  - -730(도메인 용어 맞추기)이 `announcementDetail` 폴더를 `noticeDetail`로, `AnnouncementDetailScreen`을 `NoticeDetailScreen`으로 바꿔 이 작업 파일도 새 경로로 옮겨졌다.
+  - 새로 만든 두 파일은 충돌 표시만 있었고 내용 충돌은 없었다.
+  - rebase 뒤 검사 4종을 다시 돌렸다: 모두 성공, 93개 묶음 1009개 통과.
 
 ## 5. 남은 것·위험
 
@@ -105,4 +110,4 @@
     - AI 수집 분류 규칙을 고쳐야 다시 보인다.
     - 규칙이 못 잡는 낱말: 「QA」, 「서류」, 「동호수표」, 「공급대상주택」
   - Figma 시안의 공급기관 값은 「GH」뿐이지만, 코드는 지금처럼 「LH 한국토지주택공사」로 둔다.
-- 전달 상태: 커밋 2개(코드 `5c1881cd`·문서), 미push. push·MR은 별도 승인 필요.
+- 전달 상태: 커밋 3개(코드 `8b9e6e52`, 문서 `8d0f199f`, rebase 뒤 문서 경로 수정), 미push. push·MR은 별도 승인 필요.

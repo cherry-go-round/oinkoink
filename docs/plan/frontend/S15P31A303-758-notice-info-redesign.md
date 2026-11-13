@@ -31,7 +31,7 @@
 
 ## 할 일 — 파일 단위
 
-- `frontend/src/features/announcementDetail/components/noticeInfo/NoticeInfoTab.tsx`
+- `frontend/src/features/noticeDetail/components/noticeInfo/NoticeInfoTab.tsx`
   - 화면 구조
     - 카드·구분선을 없애고 흰 바탕에 묶음 세 개를 둔다.
     - 묶음 제목은 `title18Bold`. 제출 양식 제목 옆에 개수(`body14Medium`, 보조색)
@@ -55,18 +55,18 @@
   - 순서: 공고문(`kind: NOTICE`)을 맨 앞으로, 나머지는 받은 순서
   - 기관이 「기타」로 붙인 첨부(`kind: OTHER`)는 보이지 않는다(결정 1).
   - 제출 양식은 원본(`originalFile`)이 있으면 원본을 받는다. 원본이 없는 보기용 PDF 양식은 그 PDF를 받는다.
-- `frontend/src/features/announcementDetail/components/noticeInfo/FileFormatDialog.tsx`(새로 만듦)
+- `frontend/src/features/noticeDetail/components/noticeInfo/FileFormatDialog.tsx`(새로 만듦)
   - 「{문서} 받기」 창이다. 확인 창(`DeleteConfirmDialog`)과 같은 모양이다.
     - 바깥 어둡게, 가운데, 모서리 20, 안쪽 24, 제목 `title18Bold`
   - 버튼은 두 형식이 대등해 둘 다 연한 색이다.
     - `Button` light·medium과 같은 높이 52, 모서리 16, `button16Bold`
     - 내려받기 아이콘 18을 더한다.
   - 바깥이나 뒤로 가기를 누르면 닫힌다.
-- `frontend/src/features/announcementDetail/labels.ts`
+- `frontend/src/features/noticeDetail/labels.ts`
   - 「현재 버전 · 날짜」·「내려받기」 문구를 뺀다. 설명은 형식 이름·「기관 사이트에서 열기」만 쓴다.
   - 양식의 「필수」 읽기를 지운다. 번호 읽기는 그대로 둔다.
   - 공고문을 앞으로 놓고, `OTHER`를 뺀다. 양식이 받을 파일(`target`)을 정한다.
-- `frontend/src/features/announcementDetail/screens/AnnouncementDetailScreen.tsx`
+- `frontend/src/features/noticeDetail/screens/NoticeDetailScreen.tsx`
   - `handleNoticeFileDownload`로 받는다.
     - `EXTERNAL_LINK`가 아니면 열기 방식과 관계없이 A9 서명 주소를 브라우저로 연다.
     - 열 수 없으면 기존과 같이 기관 원문을 열고 안내 토스트를 띄운다.
