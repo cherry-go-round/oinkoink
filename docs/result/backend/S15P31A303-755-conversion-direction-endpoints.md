@@ -35,6 +35,7 @@
 - **응답 호환**
   - `incompleteDirections`·`minConversion`은 칸이 늘어나기만 한다. 기존 FE는 그대로 동작한다.
   - 감액을 확인하지 못한 공고에서 지금까지 비던 막대에 증액 쪽이 보이게 된다.
+- **끝점 단계는 공고 값(재현님 결정, 11/13)**: 공고 표 끝점 보증금에 닿은 단계는 표의 월임대료를 쓴다(`useTableRent`). 16A 감액 끝은 계산 139,173원 대신 공고 139,170원이다. 중간 단계는 계산값(원 미만 버림)이다. `ConversionEndpoints`가 끝점마다 보증금·월임대료(`Endpoint`)를 같이 든다.
 - **A17 `minConversion`**: 저장 칸 그대로 내린다(재추출 뒤 감액 끝). `maxConversion`은 바꾸지 않았다. 옛 추출에서는 감액 끝이 들어 있을 수 있다는 것을 명세에 적었다.
 
 ## 4. 검증 결과
@@ -42,14 +43,14 @@
 | 명령·확인 방법 | 결과 |
 | --- | --- |
 | `cd backend && ./gradlew test --tests "*DepositConversion*" --tests "*ConversionEndpoints*" --tests "*NoticeDetailRentOrder*" --tests "*NoticeDetailControllerTest*"` (JDK 21) | 통과 |
-| `./gradlew checkstyleMain checkstyleTest test` (JDK 21) | BUILD SUCCESSFUL(5분). `OpenApiDocumentationTest`·`DependencyRulesTest` 포함 전체 통과 |
-| 16A 숫자(테스트) | 증액 끝 26,080,000 / 64,590, 감액 끝 4,080,000 / 139,173. `limit.value`는 방향별 끝점 |
+| `./gradlew checkstyleMain checkstyleTest test` (JDK 21) | BUILD SUCCESSFUL(5분). `OpenApiDocumentationTest`·`DependencyRulesTest` 포함 전체 통과. 끝점 공고 값 수정 뒤 다시 돌려 BUILD SUCCESSFUL(8분 34초) |
+| 16A 숫자(테스트) | 증액 끝 26,080,000 / 64,590, 감액 끝 4,080,000 / 139,170(공고 값), 중간 단계 5,080,000 / 136,256(계산). `limit.value`는 방향별 끝점 |
 
 - 생략·실행 불가 항목과 이유:
   - 실서버 A18 확인은 배포 뒤 재현님이 한다.
   - 958 화성동탄은 재추출(차수 5) 전이라 16A는 증액 막대만 보일 것이다(끝점 칸에 증액 끝만 있음).
 
-- 최신 기준 브랜치 반영 여부: `origin/develop` a69a1d75로 rebase했다. 그사이 바뀐 것은 FE(-730)뿐이라 BE 검사는 다시 돌리지 않았다.
+- 최신 기준 브랜치 반영 여부: `origin/develop` a0a5749f(-762 공고 숨김 머지 뒤)로 rebase했다. -762가 `JdbcNoticeQueryRepository`·명세를 함께 고쳐 겹쳤지만 충돌은 없었고, rebase 뒤 `./gradlew checkstyleMain checkstyleTest test`를 다시 돌려 BUILD SUCCESSFUL(4분 41초)이었다.
 
 ## 5. 남은 것·위험
 
@@ -57,7 +58,5 @@
   - 1의 「16A 재추출 뒤 양방향 표시」는 958 재추출(임시 스크립트, 재현님 승인 뒤)이 끝나야 확인할 수 있다.
   - 계산은 테스트로 확인했다.
 - 남은 작업·위험
-  - 감액 끝 월임대료: 계산은 원 미만 버림으로 139,173원이고, 공고 표는 10원 단위로 끊은 139,170원이다.
-    - 절사 코드가 `FLOOR_WON`·`ROUND_WON`뿐이라 생긴 3원 차이다.
-    - 명세는 이미 「10원·100원 단위는 AI 담당자 확인 후 목록 확장」으로 남겨 두었다. 별도 작업으로 다룬다.
+  - 중간 단계 월임대료는 계산값(원 미만 버림)이라 공고가 10원 단위로 끊는 공고는 중간 단계에서 몇 원 차이가 날 수 있다. 끝점은 공고 값이다. 절사 코드(`FLOOR_WON`·`ROUND_WON`) 확장은 별도로 다룬다.
   - FE: `incompleteDirections`로 「감액 전환은 공고문에서 확인」 같은 안내를 붙이는 것은 FE 후속이다.
