@@ -113,7 +113,7 @@ export function HouseTypeTabs({
   function handlePress(key: string) {
     const layout = layouts[key];
     if (layout && viewportWidth > 0) {
-      const left = layout.x - spacing[20];
+      const left = layout.x - spacing[12];
       const right = layout.x + layout.width - viewportWidth;
       if (left < scrollXRef.current) {
         scrollRef.current?.scrollTo({ x: Math.max(0, left), animated: true });
@@ -272,14 +272,16 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
   },
+  // 밑줄이 글자보다 양쪽 8 길게 탭 좌우 8, 탭 사이 8(글자 사이 24는 그대로). 첫 글자가 제목과 같은 20 선에 오게
+  // 줄 왼쪽은 12(Figma 주택 상세 확정 A안, -763)
   tabs: {
-    gap: spacing[20],
-    paddingLeft: spacing[20],
+    gap: spacing[8],
+    paddingLeft: spacing[12],
   },
   tab: {
     paddingTop: spacing[12],
     paddingBottom: fineSpacing[10] + sizes.statusTabIndicator,
-    paddingHorizontal: fineSpacing[2],
+    paddingHorizontal: spacing[8],
   },
   label: {
     ...textStyles.body16Medium,
