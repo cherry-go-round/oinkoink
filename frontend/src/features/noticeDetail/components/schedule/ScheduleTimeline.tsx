@@ -51,7 +51,9 @@ export function ScheduleTimeline({ events, today, hasChannelTabs = false }: Sche
             </View>
             <View style={[styles.content, !isLast && styles.contentGap]}>
               <View style={styles.nameRow}>
-                <Text style={[styles.label, isUpcoming ? styles.labelUpcoming : styles.labelActive]}>
+                <Text
+                  style={[styles.label, isUpcoming ? styles.labelUpcoming : styles.labelActive]}
+                >
                   {getScheduleEventName(event)}
                 </Text>
                 {conditionLabels.map((label) => (

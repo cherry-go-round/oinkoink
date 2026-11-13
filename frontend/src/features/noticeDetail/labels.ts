@@ -871,7 +871,9 @@ function stripDuplicateNameQualifier(name: string, event: ScheduleEvent): string
 export function getScheduleEventName(event: ScheduleEvent): string {
   const sourceLabel = event.sourceLabel?.trim() || null;
   const codeName = isScheduleEventCode(event.event) ? SCHEDULE_EVENT_NAMES[event.event] : null;
-  const name = sourceLabel ? stripDuplicateNameQualifier(sourceLabel, event) : (codeName ?? '기타 일정');
+  const name = sourceLabel
+    ? stripDuplicateNameQualifier(sourceLabel, event)
+    : (codeName ?? '기타 일정');
   return event.recruitGroup ? `${event.recruitGroup.name} · ${name}` : name;
 }
 
