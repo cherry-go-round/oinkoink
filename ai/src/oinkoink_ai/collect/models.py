@@ -49,23 +49,73 @@ class AttachmentRef:
     category_label: str | None  # 기관 첨부 분류 라벨(LH "공고문(PDF)" 등)
     source_url: str
     use: AttachmentUse = AttachmentUse.ANALYZE
+    # 단지 이미지가 속한 단지명 원값(LH `dsSbdAhfl`, 783). `ComplexInfo.name`과 같은 글자다
+    complex_name: str | None = None
+
+
+@dataclass(frozen=True)
+class ComplexHouseType:
+    """단지의 주택형 한 줄(LH 공급정보 `dsList01`·`dsList02`, 783). 숫자로 못 읽은 칸은 None."""
+
+    house_type: str  # 기관 원값("16A형(대학생, 청년)", "74.9300A")
+    exclusive_area: float | None  # 전용면적(㎡)
+    supply_area: float | None  # 공급면적(㎡)
+    total_household_count: int | None  # 단지의 그 주택형 총세대
+    supply_household_count: int | None  # 이번 공고 공급 세대(LH NOW_HSH_CNT, 060은 없음)
+    deposit_amount: int | None  # 임대보증금(원). 060만 숫자, 나머지는 "공고문 참조"라 None
+    monthly_rent: int | None  # 월임대료(원). 보증금과 같다
+    source_row: Mapping[str, Any] = field(default_factory=dict)  # 행 원값
+
+
+@dataclass(frozen=True)
+class ComplexSchedule:
+    """단지별 공급 일정 한 줄(LH 상세 `dsSplScdl`, 783). 날짜는 YYYY-MM-DD, 없으면 None."""
+
+    application_start: date | None  # 청약 접수 시작
+    application_end: date | None  # 청약 접수 마감
+    application_period: str | None  # 접수 일시 원문("2026.11.10 10:00 ~ 2026.11.12 17:10")
+    document_target_announcement: date | None  # 서류제출 대상자 발표
+    document_start: date | None  # 서류 접수 시작
+    document_end: date | None  # 서류 접수 마감
+    winner_announcement: date | None  # 당첨자 발표
+    contract_start: date | None
+    contract_end: date | None
+    source_row: Mapping[str, Any] = field(default_factory=dict)  # 행 원값
 
 
 @dataclass(frozen=True)
 class ComplexInfo:
-    """기관 상세의 단지 한 곳(LH `dsSbd`, 504). 값은 기관 원값 그대로이고 좌표는 없다."""
+    """기관 상세의 단지 한 곳(LH `dsSbd`, 504). 값은 기관 원값 그대로이고 좌표는 없다.
+
+    LH는 한 공고 안에서 단지명을 단지·이미지·일정·공급 블록에 같은 글자로 준다. 그래서 단지명으로
+    주택형·일정을 이 단지에 붙인다(783).
+    """
 
     name: str
     address: str
     detail_address: str  # 주소가 동까지만이면 번지·도로명이 여기 온다("갈매중앙로25 (갈매6단지)")
     household_count: str
     move_in_month: str  # 입주 예정월. 형식이 공고마다 다르다("2018.06", "2018년 11월")
+    source_row: Mapping[str, Any] = field(default_factory=dict)  # `dsSbd` 행 원값(783)
+    house_types: list[ComplexHouseType] = field(default_factory=list)
+    schedules: list[ComplexSchedule] = field(default_factory=list)
+
+
+class SourceResponseKind(StrEnum):
+    """기관 API 응답 원본 종류(DB `notice_source_response.source_kind`, 783)."""
+
+    LH_DETAIL = "LH_DETAIL"
+    LH_SUPPLY = "LH_SUPPLY"
 
 
 @dataclass(frozen=True)
 class NoticeDetail:
     attachments: list[AttachmentRef]
     complexes: list[ComplexInfo] = field(default_factory=list)
+    # 기관 API 응답 원본(블록 목록 그대로). 받지 못한 종류는 없다
+    source_responses: Mapping[SourceResponseKind, list[dict[str, Any]]] = field(
+        default_factory=dict
+    )
 
 
 @dataclass(frozen=True)
@@ -83,6 +133,7 @@ class CollectedFile:
     s3_key: str | None = None
     size: int | None = None
     failure_reason: str | None = None
+    complex_name: str | None = None  # 단지 이미지가 속한 단지명 원값(783)
 
     @property
     def display_only(self) -> bool:
@@ -106,6 +157,9 @@ class CollectedNotice:
     files: list[CollectedFile]
     listing: Mapping[str, Any] = field(default_factory=dict)
     complexes: list[ComplexInfo] = field(default_factory=list)  # 기관 상세의 단지 목록(LH·GH)
+    source_responses: Mapping[SourceResponseKind, list[dict[str, Any]]] = field(
+        default_factory=dict
+    )  # 기관 API 응답 원본(783)
 
 
 @dataclass(frozen=True)

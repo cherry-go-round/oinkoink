@@ -96,6 +96,7 @@ from oinkoink_ai.store.notice_store import (
     save_notice_revision,
 )
 from oinkoink_ai.store.rows import KST
+from oinkoink_ai.store.source_response_store import save_source_responses
 from oinkoink_ai.worker.complexes import (
     update_house_complexes,
     update_notice_complexes,
@@ -375,6 +376,9 @@ def _save_complexes(
     counts: Counter[str],
 ) -> None:
     try:
+        if notice.source_responses:  # 기관 API 응답 원본(783)
+            with connect() as conn:
+                save_source_responses(conn, notice_version_id, notice.source_responses)
         if notice.complexes:
             found = update_notice_complexes(connect, geo, notice_version_id, notice.complexes)
             found["buildings"] = len(notice.complexes)
@@ -774,6 +778,7 @@ def _build_extra_documents(notice: CollectedNotice, version_id: str) -> list[Doc
                 source_url=file.source_url,
                 s3_key=file.s3_key,
                 content_hash=file.content_hash,
+                complex_name=file.complex_name,  # 단지 이미지가 속한 단지(783)
                 collected_at=notice.collected_at,
             ),
         )

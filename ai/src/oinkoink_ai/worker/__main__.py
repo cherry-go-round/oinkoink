@@ -25,7 +25,8 @@
   받는다(499 개발셋 표본).
 - `fill-complexes --from … --to …`: 이미 저장한 LH 공고의 단지 위치를 채운다(505). 그 기간의 LH
   목록·상세를 다시 받아 DB에 있는 게시글만 단지 목록을 꺼내고, 위치·주변 시설을 찾아 저장한다.
-  배치는 저장한 공고를 다시 받지 않아서, 505 전에 저장한 공고는 이 명령으로 채운다.
+  배치는 저장한 공고를 다시 받지 않아서, 505 전에 저장한 공고는 이 명령으로 채운다. LH는
+  공급정보도 함께 받아 단지 주택형·단지별 일정·응답 원본과 단지 이미지의 단지명을 채운다(783).
   `--agency GH [--ids NV…]`는 저장한 GH 공고의 상세 화면을 다시 받아 지구를, `--agency SH`는
   SH주택정보에서 모집단위의 단지를 찾아 채운다(507). SH는 단지 행이 이미 있으면 건너뛴다.
 - `fill-floor-plans [--agency LH|SH|GH] [--ids NV…]`: 이미 저장한 공고(현재 버전)에 주택형별
@@ -82,6 +83,7 @@ from oinkoink_ai.collect import (
     SHNoticeClient,
     collect_notices,
 )
+from oinkoink_ai.collect.base import redact_url
 from oinkoink_ai.collect.gh import parse_gh_complexes
 from oinkoink_ai.collect.sh import DEFAULT_SUPPLY_TYPES
 from oinkoink_ai.core.config import Settings, get_settings
@@ -102,7 +104,10 @@ from oinkoink_ai.schema.codes import (
     LegalType,
     SupplyFrame,
 )
-from oinkoink_ai.store.complex_store import list_current_notice_versions
+from oinkoink_ai.store.complex_store import (
+    list_current_notice_versions,
+    update_image_complex_names,
+)
 from oinkoink_ai.store.db import open_connection
 from oinkoink_ai.store.floor_plan_store import find_floor_plan_target
 from oinkoink_ai.store.jobs import (
@@ -117,6 +122,7 @@ from oinkoink_ai.store.notice_store import (
     save_notice_revision,
 )
 from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
+from oinkoink_ai.store.source_response_store import save_source_responses
 from oinkoink_ai.worker.batch import BatchLimits, FloorPlanUpdate, run_batch
 from oinkoink_ai.worker.complexes import (
     refresh_nearby,
@@ -377,12 +383,21 @@ def run_fill_complexes(settings: Settings, start: date, end: date, connect: Conn
             len(listings),
         )
         filled = 0
+        images = 0
         for listed in listings:
             detail = collector.fetch_detail(listed)
             version_id = saved[listed.source_notice_id]
             update_notice_complexes(lambda: connect(settings), geo, version_id, detail.complexes)
+            names = {
+                redact_url(ref.source_url): ref.complex_name
+                for ref in detail.attachments
+                if ref.complex_name
+            }
+            with connect(settings) as conn:
+                save_source_responses(conn, version_id, detail.source_responses)
+                images += update_image_complex_names(conn, version_id, names)
             filled += 1 if detail.complexes else 0
-    logger.info("fill-complexes: 단지가 있는 공고 %d건", filled)
+    logger.info("fill-complexes: 단지가 있는 공고 %d건, 단지명을 채운 이미지 %d건", filled, images)
     return 0
 
 

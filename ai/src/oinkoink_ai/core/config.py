@@ -63,6 +63,10 @@ class Settings(BaseSettings):
     lh_detail_url: str = (
         "https://apis.data.go.kr/B552555/lhLeaseNoticeDtlInfo1/getLeaseNoticeDtlInfo1"
     )
+    # 공고별 공급정보(단지별 주택형·면적·세대수, 783). 따로 활용신청한 키라야 한다(아니면 403)
+    lh_supply_url: str = (
+        "https://apis.data.go.kr/B552555/lhLeaseNoticeSplInfo1/getLeaseNoticeSplInfo1"
+    )
     # 요청 사이 간격(초). 기관 서버 부담을 줄인다(첨부 다운로드 포함)
     lh_request_interval_seconds: float = 1.0
     lh_timeout_seconds: float = 60.0

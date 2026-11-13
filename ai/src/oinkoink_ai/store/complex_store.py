@@ -10,19 +10,23 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from datetime import date
 from typing import Any
 
 import psycopg
 from psycopg.rows import dict_row, tuple_row
 from psycopg.types.json import Jsonb
 
-from oinkoink_ai.collect.models import ComplexInfo
+from oinkoink_ai.collect.models import ComplexHouseType, ComplexInfo, ComplexSchedule
 from oinkoink_ai.geo.houses import HouseAddress
 from oinkoink_ai.geo.locate import ComplexLocation, LocateStatus
 from oinkoink_ai.schema.codes import Agency
+
+logger = logging.getLogger(__name__)
 
 _DIGITS = re.compile(r"[\d,]+")
 
@@ -83,8 +87,8 @@ def save_notice_complexes(
                 INSERT INTO notice_complex (notice_version_id, complex_order, name,
                     source_address, source_detail_address, road_address, jibun_address,
                     latitude, longitude, household_count, move_in_month, locate_status,
-                    nearby_json)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    nearby_json, source_json, schedule_json)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (notice_version_id, complex_order) DO UPDATE SET
                     name = EXCLUDED.name,
                     source_address = EXCLUDED.source_address,
@@ -97,7 +101,10 @@ def save_notice_complexes(
                     move_in_month = EXCLUDED.move_in_month,
                     locate_status = EXCLUDED.locate_status,
                     nearby_json = EXCLUDED.nearby_json,
+                    source_json = EXCLUDED.source_json,
+                    schedule_json = EXCLUDED.schedule_json,
                     located_at = clock_timestamp()
+                RETURNING notice_complex_id
                 """,
                 (
                     found[0],
@@ -113,9 +120,95 @@ def save_notice_complexes(
                     info.move_in_month or None,
                     str(location.status),
                     Jsonb(location.nearby),
+                    Jsonb(dict(info.source_row)),
+                    Jsonb([_schedule_json(s) for s in info.schedules]),
                 ),
             )
+            saved = cur.fetchone()
+            assert saved is not None
+            _save_house_types(cur, saved[0], info.house_types)
     return len(complexes)
+
+
+def update_image_complex_names(
+    conn: psycopg.Connection, notice_version_id: str, names_by_url: dict[str, str]
+) -> int:
+    """이미 저장한 단지 이미지 문서 행에 단지명(`payload_json.complex_name`)을 채운다(783).
+
+    `names_by_url`은 원문 주소(저장할 때와 같은 `redact_url` 값) → 단지명. 고친 행 수를 돌려준다.
+    """
+    updated = 0
+    with conn.cursor() as cur:
+        for url, name in names_by_url.items():
+            cur.execute(
+                """
+                UPDATE notice_document d
+                SET payload_json = d.payload_json || jsonb_build_object('complex_name', %s::text)
+                FROM notice_version v
+                WHERE v.notice_version_id = d.notice_version_id
+                  AND v.source_notice_version_id = %s
+                  AND d.source_url = %s
+                  AND d.payload_json->>'complex_name' IS DISTINCT FROM %s
+                """,
+                (name, notice_version_id, url, name),
+            )
+            updated += cur.rowcount
+    return updated
+
+
+def _save_house_types(
+    cur: psycopg.Cursor[Any], notice_complex_id: int, house_types: Sequence[ComplexHouseType]
+) -> None:
+    """단지의 주택형 행을 순서대로 덮어쓴다(783). AI 계정에 DELETE가 없어 줄어든 행은 남는다."""
+    cur.execute(
+        "SELECT count(*) FROM notice_complex_house_type WHERE notice_complex_id = %s",
+        (notice_complex_id,),
+    )
+    existing = cur.fetchone()
+    if existing is not None and existing[0] > len(house_types):
+        logger.warning(
+            "단지 %s 주택형이 %d줄에서 %d줄로 줄었다(남는 줄은 지우지 못함)",
+            notice_complex_id,
+            existing[0],
+            len(house_types),
+        )
+    for order, house in enumerate(house_types):
+        cur.execute(
+            """
+            INSERT INTO notice_complex_house_type (notice_complex_id, row_order, house_type,
+                exclusive_area, supply_area, total_household_count, supply_household_count,
+                deposit_amount, monthly_rent, source_json)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (notice_complex_id, row_order) DO UPDATE SET
+                house_type = EXCLUDED.house_type,
+                exclusive_area = EXCLUDED.exclusive_area,
+                supply_area = EXCLUDED.supply_area,
+                total_household_count = EXCLUDED.total_household_count,
+                supply_household_count = EXCLUDED.supply_household_count,
+                deposit_amount = EXCLUDED.deposit_amount,
+                monthly_rent = EXCLUDED.monthly_rent,
+                source_json = EXCLUDED.source_json,
+                collected_at = clock_timestamp()
+            """,
+            (
+                notice_complex_id,
+                order,
+                house.house_type,
+                house.exclusive_area,
+                house.supply_area,
+                house.total_household_count,
+                house.supply_household_count,
+                house.deposit_amount,
+                house.monthly_rent,
+                Jsonb(dict(house.source_row)),
+            ),
+        )
+
+
+def _schedule_json(schedule: ComplexSchedule) -> dict[str, Any]:
+    """`notice_complex.schedule_json` 원소. 날짜는 YYYY-MM-DD 문자열."""
+    values = asdict(schedule)
+    return {k: v.isoformat() if isinstance(v, date) else v for k, v in values.items()}
 
 
 @dataclass(frozen=True)

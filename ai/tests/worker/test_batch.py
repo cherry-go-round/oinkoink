@@ -1181,7 +1181,7 @@ def test_sh_notice_locates_houseinfo_complexes(monkeypatch, sh_found, expected_c
     monkeypatch.setattr(batch, "update_sh_complexes", update_sh)
     monkeypatch.setattr(batch, "update_house_complexes", update_houses)
     counts: Counter[str] = Counter()
-    notice = SimpleNamespace(agency=Agency.SH, complexes=[])
+    notice = SimpleNamespace(agency=Agency.SH, complexes=[], source_responses={})
 
     batch._save_complexes(notice, "NV-SH-1-1", nullcontext, object(), object(), counts)
 
