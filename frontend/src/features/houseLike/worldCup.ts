@@ -2,9 +2,9 @@
 // 문구는 Jira -538 「11/09 화면 결정」·「11/10 카드 항목 결정」을 따른다.
 
 import { ApiError } from '@/api/apiError';
-import { getHouseTypeKey, listUnitFloorPlans } from '@/features/announcementDetail/floorPlans';
-import { formatWon, formatWonRange } from '@/features/announcementDetail/labels';
-import type { FloorPlanItem } from '@/features/announcementDetail/types';
+import { getHouseTypeKey, listUnitFloorPlans } from '@/features/noticeDetail/floorPlans';
+import { formatWon, formatWonRange } from '@/features/noticeDetail/labels';
+import type { FloorPlanItem } from '@/features/noticeDetail/types';
 import { getAsOfDate, getDayDiff } from '@/utils/date';
 
 import type { HouseLike, MoneyRange, SavedHouseItem } from './types';

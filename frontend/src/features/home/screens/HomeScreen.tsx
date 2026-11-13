@@ -38,7 +38,7 @@ import { regionOptions } from '@/utils/region/regionData';
 import type { InterestRegion } from '@/utils/region/types';
 
 import { toHomeApplications } from '../api';
-import { AnnouncementSummaryStats } from '../components/AnnouncementSummaryStats';
+import { NoticeSummaryStats } from '../components/NoticeSummaryStats';
 import { ContractCompletePopup } from '../components/ContractCompletePopup';
 import { HomeHero } from '../components/HomeHero';
 import { HomeTopBar } from '../components/HomeTopBar';
@@ -176,8 +176,8 @@ export function HomeScreen() {
       application.status === 'CONTRACTED' && contractReadyIds.includes(application.id),
   );
   for (const application of applications?.items ?? []) {
-    if (application.announcementId && !applicationIdByNoticeId.has(application.announcementId)) {
-      applicationIdByNoticeId.set(application.announcementId, application.id);
+    if (application.noticeId && !applicationIdByNoticeId.has(application.noticeId)) {
+      applicationIdByNoticeId.set(application.noticeId, application.id);
     }
   }
 
@@ -230,7 +230,7 @@ export function HomeScreen() {
       </Text>
     );
   } else if (countsQuery.data) {
-    summaryContent = <AnnouncementSummaryStats summary={countsQuery.data} />;
+    summaryContent = <NoticeSummaryStats summary={countsQuery.data} />;
   } else if (countsError) {
     summaryContent = (
       <ErrorState error={countsError} onRetryPress={countsQuery.refetch} size="inline" />

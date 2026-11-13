@@ -5,7 +5,7 @@
 - 둘 것: `colors.ts`, `typography.ts`, `spacing.ts`처럼 값만 가진 상수 모듈.
 - 두지 말 것: 컴포넌트. 상수를 쓰는 컴포넌트는 `components/`에 둔다.
 - 화면 코드에 색상 코드나 픽셀 값을 직접 쓰지 않고 이 폴더의 상수를 가져다 쓴다.
-- 예외: 지도 마커(`features/announcementDetail/complexMap.ts`)와 안내 그림(`features/onboarding/components/HouseholdScopeGuide.tsx`)의 색은 그 파일 안 상수로 둔다.
+- 예외: 지도 마커(`features/noticeDetail/complexMap.ts`)와 안내 그림(`features/onboarding/components/HouseholdScopeGuide.tsx`)의 색은 그 파일 안 상수로 둔다.
 
 ## Figma와 맞추는 규칙 (S15P31A303-697)
 

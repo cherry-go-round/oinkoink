@@ -20,7 +20,7 @@ export type {
 export type AgencyCode = 'LH' | 'SH' | 'GH' | 'iH';
 
 /** 내게 맞는 공고 두 칸(A20). */
-export interface AnnouncementSummary {
+export interface NoticeSummary {
   upcomingCount: number; // 접수 예정(UPCOMING) → 화면 「접수 전」
   openCount: number; // 접수 중(OPEN)
   closedCount: number; // 마감(CLOSED). 마감 후 30일 안의 공고만 센다 → 화면 「접수 마감」
@@ -30,10 +30,10 @@ export interface AnnouncementSummary {
 export interface MyApplication {
   id: string;
   /** 직접 입력한 신청 기록이면 null */
-  announcementId: string | null;
+  noticeId: string | null;
   /** 공급기관 코드. 직접 입력이면 입력한 글자이거나 null */
   agency: string | null;
-  announcementTitle: string;
+  noticeTitle: string;
   statusFlow: StatusFlow | null;
   summary: string; // '청년 · 일반공급 · 예상 2순위', 직접 입력이면 '직접 입력'
   status: HousingApplicationStatus;

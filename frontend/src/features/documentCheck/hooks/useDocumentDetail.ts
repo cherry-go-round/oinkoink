@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { getHousingApplicationDetail } from '@/features/application/api';
-import { applicationKeys } from '@/features/application/queryKeys';
+import { getHousingApplicationDetail } from '@/features/housingApplication/api';
+import { applicationKeys } from '@/features/housingApplication/queryKeys';
 
 import { getDocumentDetail } from '../api';
 import { documentCheckKeys } from '../queryKeys';

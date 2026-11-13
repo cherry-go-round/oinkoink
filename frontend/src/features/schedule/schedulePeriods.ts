@@ -1,6 +1,6 @@
 // 점 일정(-254·A21)을 달력 기간으로 묶고, 주마다 막대 조각과 줄을 정한다(S15P31A303-216).
 
-import { getScheduleEventCodeName } from '@/features/announcementDetail/labels';
+import { getScheduleEventCodeName } from '@/features/noticeDetail/labels';
 import type { HomeScheduleResponse } from '@/features/home/types';
 import {
   formatMonthDotDayWeekday,

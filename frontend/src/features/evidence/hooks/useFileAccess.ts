@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { getRequestState } from '@/api/queryState';
-import { getFileAccess } from '@/features/announcementDetail/api';
+import { getFileAccess } from '@/features/noticeDetail/api';
 
 import { evidenceKeys } from '../queryKeys';
 

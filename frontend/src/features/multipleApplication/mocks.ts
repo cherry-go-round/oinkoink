@@ -2,12 +2,12 @@
 // 그래서 mock 모드에서도 상태를 바꾸면 안내가 바뀌거나 사라진다(-333 완료 기준).
 // 가짜 값: 해제일·조항 id·범위는 mock 화면용으로 지은 값이다.
 
-import { findMockNoticeTitle } from '@/features/announcements/mocks';
+import { findMockNoticeTitle } from '@/features/notice/mocks';
 import {
   DUPLICATE_SHOWCASE_ITEMS,
   getMockApplicationScenario,
   listMockActiveApplicationStates,
-} from '@/features/application/mocks';
+} from '@/features/housingApplication/mocks';
 
 import type { MultipleApplicationNotice, MultipleApplicationNoticesResponse } from './types';
 

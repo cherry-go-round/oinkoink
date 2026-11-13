@@ -15,7 +15,7 @@ import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
 import { SheetModal } from '@/components/SheetModal';
-import { getFileAccess } from '@/features/announcementDetail/api';
+import { getFileAccess } from '@/features/noticeDetail/api';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';

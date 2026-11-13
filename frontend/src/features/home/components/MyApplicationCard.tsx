@@ -109,7 +109,7 @@ export function MyApplicationCard({
           />
         )}
         <Text style={styles.title} numberOfLines={1}>
-          {application.announcementTitle}
+          {application.noticeTitle}
         </Text>
         {application.isCorrected && (
           <View style={styles.correctionBadge}>

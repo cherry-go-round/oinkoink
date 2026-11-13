@@ -6,13 +6,13 @@ import { getMonthEnd, type DateKey } from '@/utils/date';
 
 import type { ApiQuery } from '@/api/client';
 
-import type { AnnouncementSummary, HomeApplicationsResponse, HomeScheduleResponse } from './types';
+import type { NoticeSummary, HomeApplicationsResponse, HomeScheduleResponse } from './types';
 
 /** Figma와 같은 주(2026.10.25–10.31)가 보이도록 오늘을 고정한다. */
 export const MOCK_TODAY: DateKey = '2026-10-28';
 
 /** A20 mock 응답. */
-export const mockNoticeCounts: AnnouncementSummary = {
+export const mockNoticeCounts: NoticeSummary = {
   upcomingCount: 5,
   openCount: 12,
   closedCount: 3,

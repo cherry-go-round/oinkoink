@@ -9,10 +9,10 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { queryClient } from '@/api/queryClient';
 import { LaunchSplash } from '@/components/LaunchSplash';
 import {
-  getAnnouncementPath,
+  getNoticePath,
   getPendingSharedNoticeId,
   setPendingSharedNoticeId,
-} from '@/features/announcementDetail/sharedNoticeLink';
+} from '@/features/noticeDetail/sharedNoticeLink';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { KAKAO_CALLBACK_PATH } from '@/features/auth/kakaoAuthorization';
@@ -86,7 +86,7 @@ function RootNavigator() {
       return;
     }
     setPendingSharedNoticeId(null);
-    const path = getAnnouncementPath(noticeId);
+    const path = getNoticePath(noticeId);
     if (pathname !== path) {
       router.push(path as Href);
     }

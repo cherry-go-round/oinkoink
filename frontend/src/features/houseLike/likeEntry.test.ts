@@ -1,4 +1,4 @@
-import type { RentConditionRow } from '@/features/announcementDetail/types';
+import type { RentConditionRow } from '@/features/noticeDetail/types';
 
 import {
   findHouseLike,

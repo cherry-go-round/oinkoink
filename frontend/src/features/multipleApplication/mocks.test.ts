@@ -1,4 +1,4 @@
-import { setMockApplicationScenario } from '@/features/application/mocks';
+import { setMockApplicationScenario } from '@/features/housingApplication/mocks';
 
 import { findMockNoticeNotices } from './mocks';
 import { listNoticeLines } from './wording';

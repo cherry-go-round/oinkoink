@@ -1,8 +1,8 @@
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { PhotoPager } from '@/components/PhotoPager';
-import { listPhotoSlides } from '@/features/announcementDetail/photoSlides';
-import type { FloorPlanItem } from '@/features/announcementDetail/types';
+import { listPhotoSlides } from '@/features/noticeDetail/photoSlides';
+import type { FloorPlanItem } from '@/features/noticeDetail/types';
 import { radius } from '@/theme/spacing';
 
 import type { HouseLike } from '../types';

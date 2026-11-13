@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { getRequestState } from '@/api/queryState';
-import { listRentConditions } from '@/features/announcementDetail/api';
+import { listRentConditions } from '@/features/noticeDetail/api';
 
 import { likeHouse, listHouseLikes, unlikeHouse } from '../api';
 import { listHouseTypeOptions, type HouseTypeOption } from '../likeEntry';

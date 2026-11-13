@@ -15,7 +15,7 @@ import {
   startWorldCup,
 } from './worldCup';
 import type { HouseLike, HouseLikeNearby, SavedHouseItem } from './types';
-import type { FloorPlanItem } from '@/features/announcementDetail/types';
+import type { FloorPlanItem } from '@/features/noticeDetail/types';
 
 function createPlan(
   fileId: string,
