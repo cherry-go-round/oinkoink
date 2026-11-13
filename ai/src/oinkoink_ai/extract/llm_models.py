@@ -7,7 +7,7 @@
 - 선택 칸(Optional)이 많으면 "compiled grammar is too large"로 거절된다.
   값이 없으면 빈 문자열("")이다.
 - id는 묶음 안 임시 키(R1·LT1·HS1)다. 공고 단위 id는 변환 때 붙인다.
-- 코드값 칸도 enum이 아니라 문자열로 받는다. enum까지 넣으면 GMS가 같은 오류(400)로 거절했다(10/28).
+- 코드값 칸도 enum이 아니라 문자열로 받는다. enum까지 넣으면 GMS가 같은 오류(400)로 거절했다.
   허용 값은 지시문에 `CODE_FIELDS`로 넣고, 스키마 모델이 변환 때 검사한다(틀리면 SCHEMA_INVALID).
 - 출력은 여덟 가지다. 물색형 금액 기준은 공고당 1회 `LLMJeonseExtraction`이다(395).
   조건 묶음은 `LLMExtraction`(규칙·세대범위·값참조표), 데이터 묶음은
@@ -92,7 +92,7 @@ class LLMSelectionMethod(_Strict):
     """신청 경로 1개의 선정방식. 묶음마다 아는 만큼 내고 P6b가 경로마다 합친다.
 
     조건 출력·데이터 출력은 GMS grammar 크기 제한(400 "compiled grammar is too large")에 이미 닿아
-    있어 칸을 하나도 더할 수 없었다(10/30 실측). 그래서 선정방식은 공고당 1회 따로 부르는 작은 출력
+    있어 칸을 하나도 더할 수 없었다(실측). 그래서 선정방식은 공고당 1회 따로 부르는 작은 출력
     (`LLMSelectionExtraction`)이다. 단계 밖의 칸은 JSON 문자열 하나(`detail_json`)로 받는다.
     """
 
@@ -196,7 +196,7 @@ class LLMRentCondition(_Strict):
     down_payment: str  # 계약금
     balance: str  # 잔금
     # 「최대 전환 시」 끝점(754). "보증금/월임대료" 한 칸씩. 예: "26080000/64590". 없으면 ""
-    # 칸을 넷으로 나누면 GMS가 "compiled grammar is too large"로 거절한다(11/13 HTTP 400 실측).
+    # 칸을 넷으로 나누면 GMS가 "compiled grammar is too large"로 거절한다(HTTP 400 실측).
     # 이 형식 전체 칸 수를 754 전(56)보다 늘리지 않는다(test_llm_models)
     conversion_increase_end: str  # 보증금을 가장 많이 올린(증액) 끝
     conversion_decrease_end: str  # 보증금을 가장 많이 내린(감액) 끝
@@ -241,7 +241,7 @@ class LLMScheduleItem(_Strict):
     relative_unit: str
     source_label: str  # 원문 일정 표기
     evidence_clause_ids: list[str]
-    # 칸을 하나 더 넣으면 GMS가 "compiled grammar is too large"로 거절한다(411, 11/05 실측).
+    # 칸을 하나 더 넣으면 GMS가 "compiled grammar is too large"로 거절한다(411, 실측).
     # 시각 단서("16시 이후")는 그래서 LLM에 묻지 않고 convert_data가 원문에서 찾는다
     source_text: str  # 날짜가 아닌 일정 원문. 예: "추후 공지". 없으면 ""
     condition: str  # 적용 조건 문장. 없으면 ""
@@ -412,7 +412,7 @@ class LLMNoticeActionExtraction(_Strict):
     notice_actions: list[LLMNoticeAction]
 
 
-# 자가 확인은 없앴다(S15P31A303-392·S15P31A303-415). 칼럼 밖 조건은 UNSUPPORTED다
+# 자가 확인은 쓰지 않는다(S15P31A303-392·S15P31A303-415). 칼럼 밖 조건은 UNSUPPORTED다
 EXTRACTED_METHODS = (JudgmentMethod.ENGINE.value, JudgmentMethod.UNSUPPORTED.value)
 
 # 코드값 칸 → 허용 값. 지시문에 넣는다

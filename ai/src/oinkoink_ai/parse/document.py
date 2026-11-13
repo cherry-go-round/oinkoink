@@ -54,7 +54,7 @@ UPSTAGE_FORM: dict[str, str] = {
     "coordinates": "true",
     "output_formats": '["html", "text", "markdown"]',
     "merge_multipage_tables": "false",  # 효과가 없었다(149 B2). 표 잇기는 tables.py
-    "words": "true",  # 표 행·항목 좌표용 단어 좌표. 쪽당 과금이 같다(149·150, 10/28 결정)
+    "words": "true",  # 표 행·항목 좌표용 단어 좌표. 쪽당 과금이 같다(149·150)
     "base64_encoding": "[]",
 }
 OPTIONS_HASH = hashlib.sha256(json.dumps(UPSTAGE_FORM, sort_keys=True).encode()).hexdigest()[:8]
@@ -95,7 +95,7 @@ class ClauseExtra:
     row_cells: list[str] | None = None  # 표 행의 칸 글자
     short_text: str | None = None  # 위 행과 같은 긴 칸을 줄인 행 글. 묶음 렌더링에만(514)
     sheet_cells: tuple[tuple[str, str], ...] | None = None  # 시트 행의 (머리글, 값)(285)
-    # 표 행 좌표 출처는 스키마 칸 Clause.row_coord_source로 옮겼다(3.2 P26)
+    # 표 행 좌표 출처는 스키마 칸 Clause.row_coord_source에 둔다(3.2 P26)
 
 
 @dataclass

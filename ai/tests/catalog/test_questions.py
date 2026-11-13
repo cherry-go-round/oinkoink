@@ -66,7 +66,7 @@ def test_gate_and_notice_region_condition() -> None:
 
 
 def test_list_question_needs_list_column() -> None:
-    # 티켓 예: LIST 질문 ↔ 정수 칼럼은 실패. 공고 전용 기간 목록은 LIST로 바꿨다(D5)
+    # 티켓 예: LIST 질문 ↔ 정수 칼럼은 실패. 공고 전용 기간 목록은 LIST다(D5)
     assert _question("Q21-6").input_type == InputType.LIST
     column = get_column_catalog().get_column("district_residence_periods")
     assert column.value.type == "LIST"

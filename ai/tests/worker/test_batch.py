@@ -646,7 +646,7 @@ def _agency_collectors(count: int) -> list[FakeLHCollector]:
 
 
 def test_each_agency_gets_max_notices(fake_store, monkeypatch) -> None:
-    # 서버(11/05~11/07): 상한 1에 LH 후보 40건쯤 → LH 1건만 처리하고 SH·GH는 버려졌다
+    # 서버에서 있었던 일: 상한 1에 LH 후보 40건쯤 → LH 1건만 처리하고 SH·GH는 버려졌다
     calls = []
 
     def fake_run_notice(source, deps):

@@ -118,7 +118,7 @@ def test_youth_over_39_needs_work_period() -> None:
 
 
 def test_rule_reading_work_period_is_judged() -> None:
-    # 495에서 income_work_period를 검토 후보에서 필요할 때 받는 정보로 옮겼다
+    # income_work_period는 검토 후보가 아니라 필요할 때 받는 정보다(495)
     rule = ExtractionResult.model_validate(
         _load("extraction_samples/jeju-youth-purchase.json")
     ).rule[0]

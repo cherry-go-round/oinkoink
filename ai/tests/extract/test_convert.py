@@ -384,7 +384,7 @@ def test_no_column_placeholder_is_unsupported_without_failure(bundle) -> None:
 
 
 def test_self_check_output_becomes_unsupported(bundle) -> None:
-    """자가 확인은 없앴다(-392). LLM이 그래도 내면 질문 없이 미등록이다."""
+    """자가 확인은 쓰지 않는다(-392). LLM이 그래도 내면 질문 없이 미등록이다."""
     rule = _rule(
         method="SELF_CHECK",
         condition_json="",

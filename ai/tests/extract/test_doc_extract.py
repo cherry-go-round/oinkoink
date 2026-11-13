@@ -529,7 +529,7 @@ def test_doc_prompt_explains_points_only_documents() -> None:
 
 
 def test_self_check_doc_output_becomes_unsupported(make_clause, make_document) -> None:
-    """자가 확인은 없앴다(-392). 원문 조건은 reason_text로 남고 질문은 나가지 않는다."""
+    """자가 확인은 쓰지 않는다(-392). 원문 조건은 reason_text로 남고 질문은 나가지 않는다."""
     clause = make_clause("C-aaaaaaaa-0001", "청약순위확인서 " + "가" * 400, ["6 제출서류"])
     bundle = _find(build_bundles(make_document([clause])), "DOC-B01")
     output = LLMDocExtraction(

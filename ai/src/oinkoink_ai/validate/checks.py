@@ -1,4 +1,4 @@
-"""재추출 대상 검사(P6 ①날짜 형식·③⑦⑧). PoC 154 `check`·`coverage`·`out_of_scope`를 옮겼다.
+"""재추출 대상 검사(P6 ①날짜 형식·③⑦⑧).
 
 `create_bundle_validator(documents)`가 돌려주는 함수를 worker(229)·테스트가
 226 `extract_rules(validate=...)`에 넘긴다. 실패가 있으면 그 묶음만 1회 재추출한다.

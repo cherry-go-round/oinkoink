@@ -288,7 +288,7 @@ def _continues(grid: list[GridRow], previous: list[GridRow]) -> bool:
 
 
 def _split_runs(parts: list[tuple[str, list[GridRow]]]) -> list[list[tuple[str, list[GridRow]]]]:
-    """머리행이 있는 블록은 자기 머리글로 읽고(예전과 같다), 머리행 없는 뒤 블록만 앞 블록에 붙인다.
+    """머리행이 있는 블록은 자기 머리글로 읽고, 머리행 없는 뒤 블록만 앞 블록에 붙인다.
 
     머리행 없는 뒤 블록이 열 1~2개 적으면 왼쪽을 빈 칸으로 채운다.
     """

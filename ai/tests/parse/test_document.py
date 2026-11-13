@@ -188,7 +188,7 @@ def test_pdf_bytes_reach_postprocess_only_for_pdf(monkeypatch: pytest.MonkeyPatc
     """표 행 괘선(269)은 PDF 원본에서 읽는다. HWP·HWPX는 넘기지 않는다."""
     seen: list[bytes | None] = []
 
-    def fake_build(response, document_id, content_hash, *, pdf=None):  # noqa: ANN001, ANN202
+    def fake_build(response, document_id, content_hash, *, pdf=None):
         seen.append(pdf)
         return [], {}
 

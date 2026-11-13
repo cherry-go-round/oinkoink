@@ -7,7 +7,7 @@
 
 이미지 주소는 화면과 같이 `POST /lhapply/getFilePath.do`(`cmnAhflSn`)로 경로를 받아 `/upload` +
 `cmnAhflPth` + `cmnPhyAhflNm`으로 만든다. `robots.txt`가 막는 `/lhapply/lhFile.do`는 쓰지 않는다.
-기존 단지 예비입주자 모집 공고는 배열이 비어 있는 일이 많다(11/09 표본 45건 중 14건만 있음).
+기존 단지 예비입주자 모집 공고는 배열이 비어 있는 일이 많다(표본 45건 중 14건만 있음).
 
 배열 바깥 칸이 단지 탭이다. 탭 수가 우리 단지(`notice_complex`, 상세 API `dsSbd` 순서) 수와
 같으면 같은 순서로 보고 단지 이름을 붙인다(628). 다르면 비운다.

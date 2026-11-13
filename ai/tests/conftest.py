@@ -89,9 +89,9 @@ def jeju_bundles(jeju_notice, jeju_qna):
 
 @pytest.fixture(scope="session")
 def jeju_bundles_226(jeju_notice, jeju_qna):
-    """226 기록(10/28)을 받은 때의 분류로 묶는다.
+    """226 기록을 받은 때의 분류로 묶는다.
 
-    512부터 「■ 소득 · 자산 산정방법」(B06)은 안내 묶음이라 기준표 참조가 붙지 않는다. 11/06 기록
+    512부터 「■ 소득 · 자산 산정방법」(B06)은 안내 묶음이라 기준표 참조가 붙지 않는다. 기록
     (408·493)에서 이 묶음의 규칙은 0개이고 소득·자산 규칙은 B04가 뽑는다. 기록된 출력의 변환·검증
     경로를 보려고 그때처럼 조건 묶음으로 둔다.
     """
@@ -162,7 +162,7 @@ def make_document():
     return _make_document
 
 
-# 10/28 기록(fixtures/llm_outputs)의 임시 칼럼 목록(S15P31A303-415 전). 기록은 이 이름으로 답했다
+# 226 기록(fixtures/llm_outputs)의 임시 칼럼 목록(S15P31A303-415 전). 기록은 이 이름으로 답했다
 RECORDED_USER_COLUMNS = frozenset(
     {
         "birth_date",

@@ -1,6 +1,6 @@
 """ai-worker 진입점. `python -m oinkoink_ai.worker [serve | run-local …]`.
 
-- `serve`(기본): 계속 떠 있으면서 몇십 초마다 대기 배치(batch_job)를 하나씩 가져간다(10/29 B안).
+- `serve`(기본): 계속 떠 있으면서 몇십 초마다 대기 배치(batch_job)를 하나씩 가져간다.
   가져간 배치는 `batch.run_batch`가 수집 → 상품 분류 → 공고별 run_notice로 돈다(294). 배치가
   예상하지 못한 예외로 끝나면 그 배치를 FAILED로 닫는다(RUNNING으로 남기지 않는다).
   시작할 때 필요한 환경 변수가 비었거나 DB에 붙지 못하면 0이 아닌 코드로 끝난다(배포가 실패로

@@ -6,7 +6,7 @@
   중복 제한·공고 행동은 `extract_conversion_rules`·`extract_duplicate_restrictions`·
   `extract_notice_actions`(286)다. 재시도·재추출·기록은 모두 같다.
 - 추출 호출은 SDK 재시도를 끈다(`create_extract_client`). GMS가 늦게 답할 때 SDK가 다시
-  보내면 앞 요청도 과금됐다(PoC 154, 10/26). 그래서 일시 오류 재시도는 여기서 한다(229):
+  보내면 앞 요청도 과금됐다(PoC 154). 그래서 일시 오류 재시도는 여기서 한다(229):
   429·5xx·연결 오류만 `max_attempts`번까지(지수 대기). 타임아웃은 GMS가 이미 처리 중일 수 있어
   다시 보내지 않는다. 남은 오류는 `ExternalServiceError(retryable=True)`로 올리고, 그 공고를
   다음 배치로 미룰지는 worker가 정한다.
@@ -107,15 +107,15 @@ logger = logging.getLogger(__name__)
 # 잘린 JSON은 형식 검사에서 떨어지고 사용량이 남지 않는다
 MAX_TOKENS = 32000
 EFFORT = "medium"
-# 크레딧(1k 토큰당 입력, 출력). 1크레딧 = $0.0001이고 GMS 크레딧은 Claude API 정가와 같다(10/30
-# 호출별 대조, 11/07 콘솔: Haiku 5.5 1천 토큰당 1.0·5.0, 515). 실제 청구와 다를 수 있어 기록용이다
+# 크레딧(1k 토큰당 입력, 출력). 1크레딧 = $0.0001이고 GMS 크레딧은 Claude API 정가와 같다(호출별
+# 대조, 콘솔: Haiku 5.5 1천 토큰당 1.0·5.0, 515). 실제 청구와 다를 수 있어 기록용이다
 _CREDITS_PER_KTOK = {
     "claude-sonnet-5-5": (20, 100),
     "claude-opus-5-5": (40, 200),
     "claude-haiku-5-5": (1.0, 5.0),
 }
 # 프롬프트 캐시(515): 1시간 캐시 쓰기는 입력 단가의 2배, 읽기는 0.1배. Message Batches는 전부 0.5배.
-# GMS는 캐시 토큰도 입력 단가 그대로 센다(11/07 콘솔). GMS 호출에는 캐시 표시를 붙이지 않아 0이다
+# GMS는 캐시 토큰도 입력 단가 그대로 센다(콘솔). GMS 호출에는 캐시 표시를 붙이지 않아 0이다
 CACHE_WRITE_RATE = 2.0
 CACHE_READ_RATE = 0.1
 BATCH_RATE = 0.5
