@@ -75,7 +75,7 @@ function createParentIncomeQuestion(order: number): AdditionalQuestion {
   return createQuestion({
     questionId: 'Q22-1:parents-together',
     label: '부모 월소득',
-    title: '같이 사는 부모님의 월평균 소득은 얼마인가요?',
+    title: '함께 거주하는 부모님의 월평균 소득은 얼마인가요?',
     reason: '두 분이면 합쳐서 적어 주세요.',
     order,
     target: 'PARENT',
@@ -187,7 +187,7 @@ function listAllQuestions(): AdditionalQuestion[] {
     createQuestion({
       questionId: 'Q06-1p',
       label: '주택 처분 여부',
-      title: '가지고 있던 집을 팔거나 넘긴 적이 있나요?',
+      title: '이전에 소유했던 주택을 팔거나 다른 사람에게 넘긴 적이 있나요?',
       order: 5,
       inputType: 'YES_NO',
       fields: [createField('house_disposed')],
@@ -243,7 +243,7 @@ function listAllQuestions(): AdditionalQuestion[] {
     createQuestion({
       questionId: 'Q19-1',
       label: '입양 여부',
-      title: '입양한 자녀인가요?',
+      title: '해당 자녀는 입양한 자녀인가요?',
       reason: '자녀별로 확인해 주세요.',
       order: 10,
       target: 'CHILD',
@@ -272,7 +272,7 @@ function listAllQuestions(): AdditionalQuestion[] {
     createQuestion({
       questionId: 'Q05-1',
       label: '세대 구성원',
-      title: '함께 확인할 가족을 알려주세요',
+      title: '신청 자격을 함께 확인할 가족(세대원)을 알려주세요.',
       order: 12,
       allowUnknown: false,
       target: 'HOUSEHOLD_MEMBER',
