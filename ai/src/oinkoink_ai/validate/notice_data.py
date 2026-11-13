@@ -150,7 +150,31 @@ def _merge_units(
     _merge_same_address_units(kept, renamed, report)
     if not kept:
         return list(prep.recruit_units), {}
+    _set_stable_unit_ids(kept, renamed)
     return list(kept.values()), renamed
+
+
+def _set_stable_unit_ids(kept: dict[str, RecruitUnit], renamed: dict[str, str]) -> None:
+    """남긴 모집단위의 id를 `RU-{공고 버전}-{이름표 해시 8자}`로 다시 붙인다(770).
+
+    임시 id는 문서 해시·묶음 번호·LLM이 낸 순번이라 재추출하면 같은 주택도 id가 바뀐다. 화면이
+    이 id로 주택을 찾으므로, 재추출해도 같은 이름표(natural_key)는 같은 id가 되게 한다. 띄어쓰기만
+    다른 이름도 같게 보려고 공백을 뺀 이름표를 해시한다. 해시가 겹치면 이름표 순서로 번호를 붙인다.
+    """
+    new_ids: dict[str, str] = {}
+    used: set[str] = set()
+    for key in sorted(kept):
+        unit = kept[key]
+        core = unit.notice_version_id.removeprefix("NV-")
+        digest = hashlib.sha1("".join(key.split()).encode()).hexdigest()[:8]
+        new_id, n = f"RU-{core}-{digest}", 2
+        while new_id in used:
+            new_id, n = f"RU-{core}-{digest}-{n}", n + 1
+        used.add(new_id)
+        new_ids[unit.recruit_unit_id] = new_id
+        kept[key] = unit.model_copy(update={"recruit_unit_id": new_id})
+    for old, new in renamed.items():
+        renamed[old] = new_ids.get(new, new)
 
 
 def _drop_bundle_id_units(
