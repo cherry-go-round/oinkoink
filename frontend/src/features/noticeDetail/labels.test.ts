@@ -732,13 +732,13 @@ function createNoticeFile(overrides: Partial<NoticeFile> = {}): NoticeFile {
   };
 }
 
-/** 줄 문구에서 제목·설명·필수만 꺼낸다. */
+/** 줄 문구에서 제목·설명만 꺼낸다. */
 function pickRowCopy(rows: ReturnType<typeof getNoticeFileSections>['documents']) {
-  return rows.map(({ title, description, isRequired }) => ({ title, description, isRequired }));
+  return rows.map(({ title, description }) => ({ title, description }));
 }
 
 describe('공고 정보 첨부 줄 문구', () => {
-  test('하나뿐인 종류는 종류 이름을 쓰고, 양식은 묶음으로 뺀다', () => {
+  test('하나뿐인 종류는 종류 이름을 쓰고 설명은 받을 형식이다. 양식은 묶음으로 뺀다', () => {
     const notice = createNoticeFile({
       fileId: 'n',
       kind: 'NOTICE',
@@ -747,16 +747,34 @@ describe('공고 정보 첨부 줄 문구', () => {
       openAction: 'PDF_VIEWER',
     });
     const form = createNoticeFile({ fileId: 'f' });
-    const sections = getNoticeFileSections([form, notice], '2026-11-02');
-    expect(pickRowCopy(sections.documents)).toEqual([
-      { title: '공고문', description: 'PDF · 현재 버전 · 2026.11.02', isRequired: false },
-    ]);
-    expect(pickRowCopy(sections.forms)).toEqual([
-      { title: '1. 청약신청서', description: 'HWPX · 내려받기', isRequired: false },
-    ]);
+    const sections = getNoticeFileSections([form, notice]);
+    expect(pickRowCopy(sections.documents)).toEqual([{ title: '공고문', description: 'PDF' }]);
+    expect(pickRowCopy(sections.forms)).toEqual([{ title: '1. 청약신청서', description: 'HWPX' }]);
   });
 
-  test('같은 종류가 여럿이고 형식이 다르면 종류와 형식으로 구분한다', () => {
+  test('원본도 받을 수 있는 PDF는 두 형식을 잇는다', () => {
+    const notice = createNoticeFile({
+      kind: 'NOTICE',
+      format: 'PDF',
+      openAction: 'PDF_VIEWER',
+      originalFile: {
+        fileId: 'n-original',
+        format: 'HWPX',
+        openAction: 'DOWNLOAD',
+        sourceUrl: 'https://example.com/n',
+      },
+    });
+    expect(getNoticeFileSections([notice]).documents[0].description).toBe('PDF · HWPX');
+  });
+
+  test('공고문을 다른 첨부보다 앞에 둔다', () => {
+    const houseList = createNoticeFile({ fileId: 'h', kind: 'HOUSE_LIST', format: 'XLSX' });
+    const notice = createNoticeFile({ fileId: 'n', kind: 'NOTICE', format: 'PDF' });
+    const { documents } = getNoticeFileSections([houseList, notice]);
+    expect(documents.map((row) => row.file.fileId)).toEqual(['n', 'h']);
+  });
+
+  test('같은 종류가 여럿이고 형식이 다르면 종류와 형식으로 구분하고, 받는 줄 설명은 겹쳐 뺀다', () => {
     const pdf = createNoticeFile({
       fileId: 'a',
       kind: 'NOTICE',
@@ -769,22 +787,22 @@ describe('공고 정보 첨부 줄 문구', () => {
       kind: 'NOTICE',
       fileName: '입주자모집공고문.hwpx',
     });
-    const { documents } = getNoticeFileSections([pdf, hwpx], null);
+    const { documents } = getNoticeFileSections([pdf, hwpx]);
     expect(pickRowCopy(documents)).toEqual([
-      { title: '공고문 PDF', description: '현재 버전', isRequired: false },
-      { title: '공고문 HWPX', description: '내려받기', isRequired: false },
+      { title: '공고문 PDF', description: null },
+      { title: '공고문 HWPX', description: null },
     ]);
   });
 
   test('같은 종류의 형식이 겹치면 정리한 파일명을 쓰고 설명 앞에 종류를 붙인다', () => {
     const first = createNoticeFile({ fileId: 'a', kind: 'QNA', fileName: '[참고]Q&A 1차.hwpx' });
     const second = createNoticeFile({ fileId: 'b', kind: 'QNA', fileName: 'Q&A 2차.hwpx' });
-    const { documents } = getNoticeFileSections([first, second], null);
+    const { documents } = getNoticeFileSections([first, second]);
     expect(documents.map((row) => row.title)).toEqual(['Q&A 1차', 'Q&A 2차']);
-    expect(documents[1].description).toBe('Q&A · HWPX · 내려받기');
+    expect(documents[1].description).toBe('Q&A · HWPX');
   });
 
-  test('양식은 머리말을 떼고 그 번호와 필수를 쓴다', () => {
+  test('양식은 머리말을 떼고 그 번호를 쓰며 「필수」는 쓰지 않는다', () => {
     const forms = [
       createNoticeFile({
         fileId: 'a',
@@ -793,14 +811,34 @@ describe('공고 정보 첨부 줄 문구', () => {
       createNoticeFile({ fileId: 'b', fileName: '[양식3-필수]자산보유사실확인서.hwpx' }),
       createNoticeFile({ fileId: 'c', fileName: '[양식4-선택]확인서.hwpx' }),
     ];
-    expect(pickRowCopy(getNoticeFileSections(forms, null).forms)).toEqual([
-      {
-        title: '1. 개인정보수집이용및제3자제공동의서(개정)',
-        description: 'HWPX · 내려받기',
-        isRequired: true,
+    const rows = getNoticeFileSections(forms).forms;
+    expect(pickRowCopy(rows)).toEqual([
+      { title: '1. 개인정보수집이용및제3자제공동의서(개정)', description: 'HWPX' },
+      { title: '3. 자산보유사실확인서', description: 'HWPX' },
+      { title: '4. 확인서', description: 'HWPX' },
+    ]);
+    expect(rows[0]).not.toHaveProperty('isRequired');
+  });
+
+  test('보기용 PDF로 바뀐 양식은 원본을 받고, 원본이 없는 PDF 양식은 그 파일을 받는다', () => {
+    const converted = createNoticeFile({
+      fileId: 'a',
+      format: 'PDF',
+      openAction: 'PDF_VIEWER',
+      originalFile: {
+        fileId: 'a-original',
+        format: 'HWPX',
+        openAction: 'DOWNLOAD',
+        sourceUrl: 'https://example.com/a',
       },
-      { title: '3. 자산보유사실확인서', description: 'HWPX · 내려받기', isRequired: true },
-      { title: '4. 확인서', description: 'HWPX · 내려받기', isRequired: false },
+    });
+    const pdfOnly = createNoticeFile({ fileId: 'b', format: 'PDF', openAction: 'PDF_VIEWER' });
+    const external = createNoticeFile({ fileId: 'c', openAction: 'EXTERNAL_LINK' });
+    const rows = getNoticeFileSections([converted, pdfOnly, external]).forms;
+    expect(rows.map((row) => [row.target.fileId, row.target.openAction, row.description])).toEqual([
+      ['a-original', 'DOWNLOAD', 'HWPX'],
+      ['b', 'DOWNLOAD', 'PDF'],
+      ['c', 'EXTERNAL_LINK', '기관 사이트에서 열기'],
     ]);
   });
 
@@ -809,49 +847,71 @@ describe('공고 정보 첨부 줄 문구', () => {
       createNoticeFile({ fileId: 'a', fileName: '[양식2]금융정보제공동의서.hwpx' }),
       createNoticeFile({ fileId: 'b', fileName: '청약신청서.hwpx' }),
     ];
-    expect(getNoticeFileSections(forms, null).forms.map((row) => row.title)).toEqual([
+    expect(getNoticeFileSections(forms).forms.map((row) => row.title)).toEqual([
       '1. 금융정보제공동의서',
       '2. 청약신청서',
     ]);
   });
 
-  test('기타는 정리한 파일명을 쓰고 설명에 종류를 붙이지 않는다', () => {
-    const other = createNoticeFile({ kind: 'OTHER', fileName: '단지 카탈로그.pdf', format: 'PDF' });
-    expect(pickRowCopy(getNoticeFileSections([other], null).documents)).toEqual([
-      { title: '단지 카탈로그', description: 'PDF · 내려받기', isRequired: false },
+  test('기관이 「기타」로 붙인 첨부(단지 그림·카탈로그 등)는 보이지 않는다', () => {
+    const notice = createNoticeFile({ fileId: 'n', kind: 'NOTICE', format: 'PDF' });
+    const image = createNoticeFile({
+      fileId: 'i',
+      kind: 'OTHER',
+      format: 'OTHER',
+      categoryLabel: '단지조감도',
+      fileName: '완주삼례_단지조감도.JPG',
+    });
+    const catalog = createNoticeFile({
+      fileId: 'c',
+      kind: 'OTHER',
+      format: 'PDF',
+      categoryLabel: '카탈로그',
+      fileName: '팸플릿.pdf',
+      openAction: 'EXTERNAL_LINK',
+    });
+    const { documents } = getNoticeFileSections([image, notice, catalog]);
+    expect(documents.map((row) => row.file.fileId)).toEqual(['n']);
+  });
+
+  test('기관 원문으로 가는 줄은 「기관 사이트에서 열기」다', () => {
+    const houseList = createNoticeFile({
+      kind: 'HOUSE_LIST',
+      format: 'PDF',
+      fileName: '공급대상주택.pdf',
+      openAction: 'EXTERNAL_LINK',
+    });
+    expect(pickRowCopy(getNoticeFileSections([houseList]).documents)).toEqual([
+      { title: '주택목록', description: '기관 사이트에서 열기' },
     ]);
   });
 
-  test('형식이 OTHER면 코드 대신 파일명 확장자를 쓰고, 확장자도 없으면 형식을 뺀다', () => {
+  test('형식이 OTHER면 코드 대신 파일명 확장자를 쓰고, 확장자도 없으면 설명이 없다', () => {
     const image = createNoticeFile({
       fileId: 'a',
-      kind: 'OTHER',
+      kind: 'APPENDIX',
       format: 'OTHER',
-      fileName: '완주삼례_위치도.jpg',
+      fileName: '별표1_소득기준.jpg',
     });
     const noExtension = createNoticeFile({
       fileId: 'b',
-      kind: 'OTHER',
+      kind: 'QNA',
       format: 'OTHER',
-      fileName: '배치도',
+      fileName: 'Q&A',
     });
-    expect(pickRowCopy(getNoticeFileSections([image, noExtension], null).documents)).toEqual([
-      { title: '완주삼례_위치도', description: 'JPG · 내려받기', isRequired: false },
-      { title: '배치도', description: '내려받기', isRequired: false },
+    expect(pickRowCopy(getNoticeFileSections([image, noExtension]).documents)).toEqual([
+      { title: '별표', description: 'JPG' },
+      { title: 'Q&A', description: null },
     ]);
   });
 
-  test('파일명이 비었으면 기관 라벨 → 종류 이름으로 돌아간다', () => {
-    const form = createNoticeFile({ fileId: 'a', fileName: '' });
-    const other = createNoticeFile({
-      fileId: 'b',
-      kind: 'OTHER',
-      fileName: '',
-      categoryLabel: '기타 자료',
-    });
-    const sections = getNoticeFileSections([form, other], null);
-    expect(sections.forms[0].title).toBe('1. 양식');
-    expect(sections.documents[0].title).toBe('기타 자료');
+  test('양식 파일명이 비었으면 기관 라벨 → 「양식」으로 돌아간다', () => {
+    const empty = createNoticeFile({ fileId: 'a', fileName: '' });
+    const labeled = createNoticeFile({ fileId: 'b', fileName: '', categoryLabel: '제출서류' });
+    expect(getNoticeFileSections([empty, labeled]).forms.map((row) => row.title)).toEqual([
+      '1. 양식',
+      '2. 제출서류',
+    ]);
   });
 });
 

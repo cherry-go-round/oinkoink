@@ -21,6 +21,7 @@ const ICON_SOURCES = {
   plus: require('@/assets/icons/lucide/plus.svg'),
   search: require('@/assets/icons/lucide/search.svg'),
   copy: require('@/assets/icons/lucide/copy.svg'),
+  download: require('@/assets/icons/lucide/download.svg'),
   'arrow-left-right': require('@/assets/icons/lucide/arrow-left-right.svg'),
 } as const;
 
