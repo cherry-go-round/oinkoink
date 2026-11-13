@@ -2,8 +2,10 @@
 // 문구는 Jira -538 「11/09 화면 결정」·「11/10 카드 항목 결정」을 따른다.
 
 import { ApiError } from '@/api/apiError';
-import { getHouseTypeKey, listUnitFloorPlans } from '@/features/noticeDetail/floorPlans';
+import { getHouseTypeKey } from '@/features/noticeDetail/floorPlans';
+import { getUnitDisplayName } from '@/features/noticeDetail/complexMap';
 import { formatWon, formatWonRange } from '@/features/noticeDetail/labels';
+import { listUnitPlansWithComplex } from '@/features/noticeDetail/photoSlides';
 import type { FloorPlanItem } from '@/features/noticeDetail/types';
 import { getAsOfDate, getDayDiff } from '@/utils/date';
 
@@ -165,12 +167,13 @@ export function getHouseRentLine(house: HouseLike): string {
 }
 
 /**
- * 카드 제목 「단지 · 주택형」. 예: 「방화스카이포레 · 29㎡」, 「B04-1 · 16A」.
+ * 카드 제목 「단지 · 주택형」. 예: 「방화스카이포레 · 29㎡」, 「과천지식정보타운 S12블록 행복주택 B04-1 · 16A」.
+ * 단지는 화면 이름(`getUnitDisplayName`, -767)이라 코드뿐인 이름에는 F1이 이어 준 기관 단지명이 앞에 붙는다.
  * 찜 하나가 단지 × 주택형이라(-538 「11/09 결정」, Figma 09 04~04-3) 실제 전용면적이 아니라 주택형으로 가른다.
  * 실제 전용면적은 저장 확인의 「전용면적」 줄에 따로 보인다(-560).
  */
 export function getHouseTitle(house: HouseLike): string {
-  return `${house.name} · ${getHouseTypeLabel(house.houseType)}`;
+  return `${getUnitDisplayName(house.name, house.complex?.name)} · ${getHouseTypeLabel(house.houseType)}`;
 }
 
 /** 주택형 표기. 숫자뿐이면(「29」) 「29㎡」, 그 밖(「26A」·「29S」)은 원문 그대로 */
@@ -180,14 +183,15 @@ function getHouseTypeLabel(houseType: string): string {
 
 /**
  * 카드 사진 묶음에 넣을 평면도 한 장(-739, -608 FE 안내 5-1절). 주택 상세와 같은 규칙으로 이 모집단위 단지의 평면도를
- * 고르고(`listUnitFloorPlans`), 평면도에 단지 이름이 있으면 F1이 이어 준 단지(`complex.name`)와 같은 것만 남긴 뒤,
+ * 고르고(`listUnitPlansWithComplex`: 이름으로 못 고르면 F1이 이어 준 단지 이름으로, -767), 평면도에 단지 이름이
+ * 있으면 F1이 이어 준 단지(`complex.name`)와 같은 것만 남긴 뒤,
  * 주택형이 같은 첫 장이다. 주택형 없는 「단지 평면도」와 받지 못한 평면도(`imageUrl` 없음)는 쓰지 않는다.
  */
 export function findCardFloorPlan(
   floorPlans: readonly FloorPlanItem[],
   house: HouseLike,
 ): FloorPlanItem | undefined {
-  let plans = listUnitFloorPlans(floorPlans, house.name);
+  let plans = listUnitPlansWithComplex(floorPlans, house.name, house.complex);
   const complexName = house.complex?.name;
   if (complexName && plans.some((plan) => plan.complexName)) {
     plans = plans.filter((plan) => plan.complexName === complexName);

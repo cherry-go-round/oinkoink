@@ -54,12 +54,12 @@ export function listPhotoSlides(
  * 모집단위의 평면도. 이름으로 고른 평면도(`listUnitFloorPlans`)가 없으면, 이 모집단위에 이은 단지(A28,
  * `findComplexForUnit`)의 이름과 같은 평면도를 쓴다. 모집단위 이름이 단지 이름과 달라도(「영구임대주택 (서하로194번길 6)」
  * ↔ 「광주 오치1」) 공고의 단지가 하나면 그 단지로 이어지기 때문이다. `houseTypes`(모집단위·임대 조건 주택형)로
- * 주택형이 맞는 평면도만 남긴다(-743, `listUnitFloorPlans`).
+ * 주택형이 맞는 평면도만 남긴다(-743, `listUnitFloorPlans`). 찜 카드(F1 `complex`)도 같은 규칙을 쓴다(-767).
  */
 export function listUnitPlansWithComplex(
   floorPlans: readonly FloorPlanItem[],
   unitName: string | null,
-  complex: NoticeComplex | null,
+  complex: Pick<NoticeComplex, 'name'> | null,
   houseTypes: readonly (string | null)[] = [],
 ): FloorPlanItem[] {
   const plans = listUnitFloorPlans(floorPlans, unitName, houseTypes);
