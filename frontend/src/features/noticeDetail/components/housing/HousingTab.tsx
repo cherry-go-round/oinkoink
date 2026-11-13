@@ -6,7 +6,7 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { findComplexForUnit } from '../../complexMap';
+import { findComplexForUnit, getUnitDisplayName } from '../../complexMap';
 import { filterFloorPlansByHouseTypes } from '../../floorPlans';
 import { useFloorPlans } from '../../hooks/useFloorPlans';
 import { listPhotoSlides, listUnitPlansWithComplex } from '../../photoSlides';
@@ -80,8 +80,7 @@ export function HousingTab({
   // 카드 대표 이미지의 평면도(A30, -739). 주택 상세와 같은 캐시라 공고마다 한 번 받는다. 실패하면 사진만 쓴다.
   const floorPlans = useFloorPlans(noticeId).data?.floorPlans ?? [];
 
-  function findCoverImage(unit: RecruitUnit) {
-    const complex = findComplexForUnit(complexes, unit.name);
+  function findCoverImage(unit: RecruitUnit, complex: NoticeComplex | null) {
     // 평면도는 이 모집단위 주택형과 맞는 것만 쓴다(-749). 단지 이름 없는 여러 블록 공고에서 카드가 모두 같아지지 않게
     const unitPlans = filterFloorPlansByHouseTypes(
       listUnitPlansWithComplex(floorPlans, unit.name, complex),
@@ -117,26 +116,31 @@ export function HousingTab({
               >{`${group.name ?? '기타'} ${group.units.length}곳`}</Text>
             ) : null}
             <View style={styles.list}>
-              {group.units.map((unit) => (
-                <RecruitUnitCard
-                  key={unit.recruitUnitId}
-                  unit={unit}
-                  isSaved={unit.recruitUnitId === savedRecruitUnitId}
-                  coverImage={findCoverImage(unit)}
-                  supplyFrame={list.supplyFrame}
-                  onPress={() => onUnitPress(unit.recruitUnitId)}
-                  likeButton={
-                    <HouseLikeButton
-                      noticeId={noticeId}
-                      trackId={trackId}
-                      recruitUnitId={unit.recruitUnitId}
-                      houseTypes={unit.houseTypes}
-                      unitName={unit.name}
-                      onMessage={onMessage}
-                    />
-                  }
-                />
-              ))}
+              {group.units.map((unit) => {
+                const complex = findComplexForUnit(complexes, unit.name);
+                const displayName = getUnitDisplayName(unit.name, complex?.name);
+                return (
+                  <RecruitUnitCard
+                    key={unit.recruitUnitId}
+                    unit={unit}
+                    displayName={displayName}
+                    isSaved={unit.recruitUnitId === savedRecruitUnitId}
+                    coverImage={findCoverImage(unit, complex)}
+                    supplyFrame={list.supplyFrame}
+                    onPress={() => onUnitPress(unit.recruitUnitId)}
+                    likeButton={
+                      <HouseLikeButton
+                        noticeId={noticeId}
+                        trackId={trackId}
+                        recruitUnitId={unit.recruitUnitId}
+                        houseTypes={unit.houseTypes}
+                        unitName={displayName}
+                        onMessage={onMessage}
+                      />
+                    }
+                  />
+                );
+              })}
             </View>
           </View>
         ))

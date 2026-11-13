@@ -158,6 +158,30 @@ export function getComplexDisplayName(name: string): string {
   return cleaned || name.trim();
 }
 
+/**
+ * 화면에 보일 모집단위 이름(-767). 추출은 공고문 표가 단지를 코드로만 적으면 그 코드를 이름으로 둔다(「B04-1」).
+ * 지명 부분(`getNameCore`)이 없는 이름이고 이어진 기관 단지가 있으면 「기관 단지명 코드」로 보인다
+ * (「과천지식정보타운 S12블록 행복주택 B04-1」). 같은 단지에 코드만 다른 모집단위가 있어 코드는 남기고,
+ * 기관 단지명에 같은 블록 번호가 이미 있으면 붙이지 않는다. 찜 키가 이름이라 데이터는 바꾸지 않고 보이는 이름만 바꾼다.
+ *
+ * @param complexName 이 모집단위에 이은 기관 단지(A28)의 이름. 잇지 못했으면 null
+ */
+export function getUnitDisplayName(
+  unitName: string,
+  complexName: string | null | undefined,
+): string {
+  const code = unitName.trim();
+  if (!complexName || getNameCore(code).length > 0) {
+    return unitName;
+  }
+  const complexDisplayName = getComplexDisplayName(complexName);
+  const unitBlock = getBlockCode(code);
+  const hasCode =
+    complexDisplayName.includes(code) ||
+    (unitBlock !== null && getBlockCode(complexDisplayName) === unitBlock);
+  return hasCode ? complexDisplayName : `${complexDisplayName} ${code}`;
+}
+
 /** 단지 이름의 지명 부분. 평면도 단지 맞추기(-628)도 같은 규칙을 쓴다. */
 export function getNameCore(name: string): string {
   let core = name.replace(/\([^)]*\)/g, '').replace(/[^가-힣]/g, '');

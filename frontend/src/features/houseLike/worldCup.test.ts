@@ -63,6 +63,13 @@ function createHouse(name: string, house: Partial<HouseLike> = {}): HouseLike {
   };
 }
 
+// 개발 DB 과천지식정보타운 공고: 모집단위 이름은 「B04-1」, 기관 단지명은 이것이다(-608 안내)
+const GWACHEON_COMPLEX = '과천지식정보타운 S12블록 행복주택';
+
+function createComplex(name: string): NonNullable<HouseLike['complex']> {
+  return { name, address: null, latitude: null, longitude: null, nearby: [], photo: null };
+}
+
 function withNearby(name: string, nearby: HouseLikeNearby[]): HouseLike {
   return createHouse(name, {
     complex: {
@@ -176,6 +183,12 @@ describe('카드 글자', () => {
       'B04-1 · 16A',
     );
     expect(getHouseTitle(createHouse('강동', { houseType: '29S' }))).toBe('강동 · 29S');
+    // 이름이 코드뿐이면 F1이 이어 준 기관 단지명을 앞에 붙인다(-767)
+    expect(
+      getHouseTitle(
+        createHouse('B04-1', { houseType: '16A', complex: createComplex(GWACHEON_COMPLEX) }),
+      ),
+    ).toBe('과천지식정보타운 S12블록 행복주택 B04-1 · 16A');
     expect(getHouseDistrict(house)).toBe('강서구');
     expect(getHouseDistrict(createHouse('가', { regionLabel: null }))).toBeNull();
   });
@@ -259,6 +272,20 @@ describe('findCardFloorPlan', () => {
     });
 
     expect(findCardFloorPlan(plans, house)?.fileId).toBe('plan-b6');
+  });
+
+  // 코드뿐인 이름(「B04-1」)은 지명이 없어 이름으로 못 고른다. 이어진 기관 단지명으로 다시 고른다(-767)
+  it('falls back to the joined complex name when the unit name is only a code', () => {
+    const plans = [
+      createPlan('plan-other', '26A', '과천지식정보타운 S9블록'),
+      createPlan('plan-s12', '26A', GWACHEON_COMPLEX),
+    ];
+    const house = createHouse('B04-1', {
+      houseType: '26A',
+      complex: createComplex(GWACHEON_COMPLEX),
+    });
+
+    expect(findCardFloorPlan(plans, house)?.fileId).toBe('plan-s12');
   });
 
   it('skips plans without a house type or without an image', () => {
