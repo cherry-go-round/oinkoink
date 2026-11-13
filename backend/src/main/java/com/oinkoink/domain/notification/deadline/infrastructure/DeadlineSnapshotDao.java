@@ -36,7 +36,7 @@ public class DeadlineSnapshotDao {
             select member_id, application_id, notification_type, deduplication_key
             from housing.deadline_notification_target where run_date = :date
             order by member_id, application_id, deduplication_key
-            """).param("date", date).query((rs, row) -> new PushNotification(rs.getLong("member_id"),
+            """).param("date", date).query((rs, _) -> new PushNotification(rs.getLong("member_id"),
                 rs.getString("deduplication_key"), PushNotification.Type.valueOf(rs.getString("notification_type")),
                 title(rs.getString("deduplication_key"), rs.getString("notification_type")),
                 "신청 기록에서 일정을 확인해 주세요.",

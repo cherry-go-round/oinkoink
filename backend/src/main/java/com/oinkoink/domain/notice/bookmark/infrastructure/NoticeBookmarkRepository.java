@@ -44,7 +44,7 @@ public class NoticeBookmarkRepository {
             join housing.notice n on n.notice_id = b.notice_id
             where b.member_id = :memberId and n.service_notice_id = :noticeId
             """).param("memberId", memberId).param("noticeId", noticeId)
-            .query((rs, row) -> new NoticeBookmark(memberId, noticeId,
+            .query((rs, _) -> new NoticeBookmark(memberId, noticeId,
                 Objects.requireNonNull(rs.getObject("created_at", OffsetDateTime.class)))).optional();
     }
 
@@ -63,7 +63,8 @@ public class NoticeBookmarkRepository {
             select n.service_notice_id from housing.notice_bookmark b
             join housing.notice n on n.notice_id = b.notice_id
             where b.member_id = :memberId and n.service_notice_id in (:noticeIds)
-            """).param("memberId", memberId).param("noticeIds", noticeIds).query(String.class).list());
+            """).param("memberId", memberId).param("noticeIds", noticeIds)
+            .query((rs, _) -> Objects.requireNonNull(rs.getString("service_notice_id"))).list());
     }
 
     public List<String> findNoticeIds(long memberId, int page, int size) {
@@ -74,7 +75,7 @@ public class NoticeBookmarkRepository {
             order by b.created_at desc, b.notice_id desc
             limit :size offset :offset
             """).param("memberId", memberId).param("size", size).param("offset", (long) page * size)
-            .query(String.class).list().stream().map(Objects::requireNonNull).toList();
+            .query((rs, _) -> Objects.requireNonNull(rs.getString("service_notice_id"))).list();
     }
 
     public long count(long memberId) {

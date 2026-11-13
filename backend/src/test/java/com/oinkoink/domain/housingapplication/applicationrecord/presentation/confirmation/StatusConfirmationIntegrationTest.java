@@ -83,7 +83,7 @@ class StatusConfirmationIntegrationTest {
 
         StatusConfirmationResponse response = service("2027-02-01").findConfirmations(MEMBER);
         assertThat(response.items()).extracting(Item::applicationId).containsExactly("990101", "990102");
-        Item reviewed = response.items().get(0);
+        Item reviewed = response.items().getFirst();
         assertThat(reviewed.confirmationKey()).isEqualTo("DOCUMENT_TARGET:WINNER_ANNOUNCE");
         assertThat(reviewed.statusFlow()).isEqualTo("STANDARD");
         assertThat(reviewed.schedule().date()).isEqualTo(LocalDate.of(2026, 12, 14));
@@ -199,17 +199,21 @@ class StatusConfirmationIntegrationTest {
     private void postponeM08WinnerAnnouncementTo(String date) {
         jdbc.sql("""
             insert into housing.notice_revision overriding system value
-            select (jsonb_populate_record(null::housing.notice_revision, to_jsonb(r)
-                || '{"notice_revision_id": 990021, "rule_revision": 1, "published_at": null}'::jsonb)).*
-            from housing.notice_revision r where r.notice_version_id = 900001 and r.rule_revision = 0
+            select copied.*
+            from housing.notice_revision r
+            cross join lateral jsonb_populate_record(null::housing.notice_revision, to_jsonb(r)
+                || '{"notice_revision_id": 990021, "rule_revision": 1, "published_at": null}'::jsonb) copied
+            where r.notice_version_id = 900001 and r.rule_revision = 0
             """).update();
         jdbc.sql("""
             insert into housing.notice_schedule overriding system value
-            select (jsonb_populate_record(null::housing.notice_schedule, to_jsonb(s)
+            select copied.*
+            from housing.notice_schedule s
+            cross join lateral jsonb_populate_record(null::housing.notice_schedule, to_jsonb(s)
                 || jsonb_build_object('schedule_item_id', s.schedule_item_id + 90000, 'rule_revision', 1)
                 || case when s.event = 'WINNER_ANNOUNCE'
-                    then jsonb_build_object('date_value', cast(:date as text)) else '{}'::jsonb end)).*
-            from housing.notice_schedule s where s.notice_version_id = 900001 and s.rule_revision = 0
+                    then jsonb_build_object('date_value', cast(:date as text)) else '{}'::jsonb end) copied
+            where s.notice_version_id = 900001 and s.rule_revision = 0
             """).param("date", date).update();
         jdbc.sql("select housing.activate_notice_revision(900001, 1)").query().listOfRows();
     }

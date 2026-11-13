@@ -78,7 +78,7 @@ public interface HouseLikeApi {
             description = "신청 구분 ID(A15·A17과 같음). 공고 상세에서 고른 신청 구분",
             example = "AT-SH428-1-youth-general"
         )
-        @RequestParam(name = "trackId", required = false)
+        @RequestParam(name = "trackId")
         @Nullable String trackId
     );
 
@@ -144,7 +144,7 @@ public interface HouseLikeApi {
             description = "신청 구분 ID. 주면 그 신청 구분 배정이 있는 주택만 찜할 수 있다",
             example = "AT-SH428-1-youth-general"
         )
-        @RequestParam(name = "trackId", required = false)
+        @RequestParam(name = "trackId")
         @Nullable String trackId
     );
 
@@ -209,7 +209,7 @@ public interface HouseLikeApi {
             description = "신청 구분 ID. 응답 likeCount를 셀 때만 쓴다",
             example = "AT-SH428-1-youth-general"
         )
-        @RequestParam(name = "trackId", required = false)
+        @RequestParam(name = "trackId")
         @Nullable String trackId
     );
 }

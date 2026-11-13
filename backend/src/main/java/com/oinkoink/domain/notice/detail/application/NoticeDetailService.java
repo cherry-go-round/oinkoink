@@ -236,7 +236,7 @@ public class NoticeDetailService {
         return objects.recruitGroups().stream().collect(Collectors.toMap(
             NoticeQueryRepository.RecruitGroup::recruitGroupId,
             group -> new RecruitGroup(group.recruitGroupId(), group.name()),
-            (first, second) -> first));
+            (first, _) -> first));
     }
 
     private static @Nullable Long maxSupportLimit(SupportingObjects objects) {

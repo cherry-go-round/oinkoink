@@ -14,6 +14,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
+import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Guidance;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Label;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Procedure;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Record;
@@ -54,7 +55,7 @@ class MultipleApplicationRuleTest {
     @DisplayName("제출 사실이 없는 서류제출 대상은 앞으로 영향으로 안내한다")
     void removingSubmissionFactRestoresFutureImpact() {
         assertThat(review(record(ApplicationStatus.DOCUMENT_TARGET, false), restriction("DOC_SUBMITTED")))
-            .singleElement().extracting(result -> result.label()).isEqualTo(Label.FUTURE_IMPACT);
+            .singleElement().extracting(Guidance::label).isEqualTo(Label.FUTURE_IMPACT);
     }
 
     @Test
@@ -63,7 +64,7 @@ class MultipleApplicationRuleTest {
         var submitted = record(ApplicationStatus.SUBMITTED, false);
         assertThat(MultipleApplicationRule.review(submitted, Procedure.DOCS_AT_APPLY,
             restriction("DOC_SUBMITTED"), "LH:YOUTH", TODAY)).singleElement()
-            .extracting(result -> result.label()).isEqualTo(Label.CURRENT_RESTRICTION);
+            .extracting(Guidance::label).isEqualTo(Label.CURRENT_RESTRICTION);
         for (var procedure : List.of(Procedure.WIN_FIRST, Procedure.UNKNOWN)) {
             assertThat(MultipleApplicationRule.review(submitted, procedure,
                 restriction("DOC_SUBMITTED"), "LH:YOUTH", TODAY)).isEmpty();
@@ -121,7 +122,7 @@ class MultipleApplicationRuleTest {
         var submitted = record(ApplicationStatus.DOCUMENT_TARGET, true);
         assertThat(MultipleApplicationRule.review(submitted, Procedure.DOCS_FIRST,
             restriction("DOC_SUBMITTED"), "LH:YOUTH", ANNOUNCEMENT)).singleElement()
-            .extracting(result -> result.label()).isEqualTo(Label.CURRENT_RESTRICTION);
+            .extracting(Guidance::label).isEqualTo(Label.CURRENT_RESTRICTION);
         assertThat(MultipleApplicationRule.review(submitted, Procedure.DOCS_FIRST,
             restriction("DOC_SUBMITTED"), "LH:YOUTH", ANNOUNCEMENT.plusDays(1))).singleElement()
             .satisfies(result -> {

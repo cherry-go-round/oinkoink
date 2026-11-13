@@ -52,10 +52,10 @@ class NoticeComplexServiceTest {
         NoticeComplexesResponse response = service.getComplexes("N-LH-1");
 
         assertThat(response.noticeId()).isEqualTo("N-LH-1");
-        Complex located = response.complexes().get(0);
+        Complex located = response.complexes().getFirst();
         assertThat(located.latitude()).isEqualTo(37.4);
         assertThat(located.nearby()).isNotNull();
-        assertThat(located.nearby().categories().get(0).places().get(0).distanceM()).isEqualTo(246);
+        assertThat(located.nearby().categories().getFirst().places().getFirst().distanceM()).isEqualTo(246);
         Complex missing = response.complexes().get(1);
         assertThat(missing.latitude()).isNull();
         assertThat(missing.longitude()).isNull();
@@ -77,7 +77,7 @@ class NoticeComplexServiceTest {
         OffsetDateTime expiresAt = OffsetDateTime.parse("2026-11-12T10:05:00+09:00");
         when(signer.sign("raw/view.jpg")).thenReturn(Optional.of(new SignedUrl("https://s3/raw/view.jpg", expiresAt)));
 
-        NoticeComplexesResponse.Photo photo = service.getComplexes("N-LH-3").complexes().get(0).photo();
+        NoticeComplexesResponse.Photo photo = service.getComplexes("N-LH-3").complexes().getFirst().photo();
 
         assertThat(photo).isNotNull();
         assertThat(photo.fileId()).isEqualTo("DOC-view");
@@ -93,7 +93,7 @@ class NoticeComplexServiceTest {
         when(complexQuery.findComplexImages(VERSION_ID)).thenReturn(List.of(
             new ComplexImage("DOC-plan", "평면도", "raw/plan.jpg")));
 
-        assertThat(service.getComplexes("N-LH-4").complexes().get(0).photo()).isNull();
+        assertThat(service.getComplexes("N-LH-4").complexes().getFirst().photo()).isNull();
     }
 
     @Test
@@ -104,7 +104,7 @@ class NoticeComplexServiceTest {
             new ComplexImage("DOC-bird", "단지조감도", "raw/bird.jpg")));
         when(signer.sign("raw/bird.jpg")).thenReturn(Optional.empty());
 
-        NoticeComplexesResponse.Photo photo = service.getComplexes("N-LH-5").complexes().get(0).photo();
+        NoticeComplexesResponse.Photo photo = service.getComplexes("N-LH-5").complexes().getFirst().photo();
 
         assertThat(photo).isNotNull();
         assertThat(photo.fileId()).isEqualTo("DOC-bird");

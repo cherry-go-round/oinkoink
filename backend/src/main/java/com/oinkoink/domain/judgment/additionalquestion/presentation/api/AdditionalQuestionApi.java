@@ -56,7 +56,7 @@ public interface AdditionalQuestionApi {
         @Parameter(description = "공고 ID", example = "N-M08")
         @PathVariable("noticeId") @Pattern(regexp = NoticeAssessmentApi.NOTICE_ID_PATTERN) String noticeId,
         @Parameter(description = "이 질문만 받기(반복 전달)", example = "Q22-1:parents-together")
-        @RequestParam(name = "questionIds", required = false) @Nullable List<String> questionIds);
+        @RequestParam(name = "questionIds") @Nullable List<String> questionIds);
 
     @PutMapping("/api/me/notices/{noticeId}/additional-questions/{questionId}/answer")
     @Operation(summary = "추가 질문 답 저장(A23)",

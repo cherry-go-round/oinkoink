@@ -27,7 +27,7 @@ public class JdbcRegionNameQueryRepository implements RegionNameQueryRepository 
         Map<String, String> names = new LinkedHashMap<>();
         jdbcClient.sql("select region_code, full_name from housing.region where region_code in (:codes)")
             .param("codes", codes)
-            .query((rs, rowNum) -> Map.entry(rs.getString("region_code"), rs.getString("full_name")))
+            .query((rs, _) -> Map.entry(rs.getString("region_code"), rs.getString("full_name")))
             .list()
             .forEach(entry -> names.put(entry.getKey(), entry.getValue()));
         return names;

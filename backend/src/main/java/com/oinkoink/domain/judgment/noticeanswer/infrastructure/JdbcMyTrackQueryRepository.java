@@ -47,7 +47,7 @@ public class JdbcMyTrackQueryRepository implements MyTrackQueryRepository {
                 """)
             .param("memberId", memberId)
             .param("noticeIds", noticeIds)
-            .query((rs, rowNum) -> Map.entry(rs.getLong("notice_id"), rs.getString("source_apply_track_id")))
+            .query((rs, _) -> Map.entry(rs.getLong("notice_id"), rs.getString("source_apply_track_id")))
             .list()
             .stream()
             .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));

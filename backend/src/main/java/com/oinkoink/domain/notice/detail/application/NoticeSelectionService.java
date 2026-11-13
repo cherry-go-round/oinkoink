@@ -1,8 +1,9 @@
 package com.oinkoink.domain.notice.detail.application;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -49,9 +50,13 @@ public class NoticeSelectionService {
             return new SelectionMethodsResponse(noticeId, version.noticeDate(), List.of());
         }
         long versionId = version.noticeVersionId();
-        Map<String, List<RankRule>> rulesByTrack = noticeQueryRepository.findRankRules(versionId, revision).stream()
-            .filter(rule -> rule.trackId() != null)
-            .collect(Collectors.groupingBy(rule -> Objects.requireNonNull(rule.trackId())));
+        Map<String, List<RankRule>> rulesByTrack = new HashMap<>();
+        for (RankRule rule : noticeQueryRepository.findRankRules(versionId, revision)) {
+            String trackId = rule.trackId();
+            if (trackId != null) {
+                rulesByTrack.computeIfAbsent(trackId, _ -> new ArrayList<>()).add(rule);
+            }
+        }
         Set<String> trackIds = trackQueryRepository.findTracks(versionId, revision).stream()
             .map(NoticeTrackQueryRepository.NoticeTrack::trackId)
             .collect(Collectors.toSet());

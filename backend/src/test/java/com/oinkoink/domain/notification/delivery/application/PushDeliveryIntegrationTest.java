@@ -42,6 +42,8 @@ class PushDeliveryIntegrationTest {
 
     @BeforeEach
     void clearDeliveries() {
+        // 테스트마다 임시 DB의 발송 작업을 비워 서로 영향을 주지 않게 한다.
+        //noinspection SqlWithoutWhere
         jdbc.sql("delete from housing.push_delivery").update();
     }
 
@@ -68,7 +70,7 @@ class PushDeliveryIntegrationTest {
     @Test
     void deletedApplicationCancelsQueuedDeadlineBeforeGatewayCall() {
         long member = member();
-        preferences(member, true);
+        enableApplicationSchedule(member);
         device(member, "deadline");
         service.enqueue(new PushNotification(member, "deadline:v1:999999:APPLICATION_DEADLINE:APPLY:2026-11-13:none:D3",
             PushNotification.Type.APPLICATION_DEADLINE, "title", "body", "999999", null));
@@ -87,7 +89,7 @@ class PushDeliveryIntegrationTest {
         PushNotification notification = notification(member);
         service.enqueue(notification);
         assertThat(count(member)).isZero();
-        preferences(member, true);
+        enableApplicationSchedule(member);
         service.enqueue(notification);
         service.enqueue(notification);
         assertThat(count(member)).isEqualTo(2);
@@ -111,7 +113,7 @@ class PushDeliveryIntegrationTest {
     @Test
     void concurrentRequestsAndClaimsCannotDuplicateWork() throws Exception {
         long member = member();
-        preferences(member, true);
+        enableApplicationSchedule(member);
         device(member, "concurrent");
         PushNotification notification = notification(member);
         CountDownLatch start = new CountDownLatch(1);
@@ -146,10 +148,10 @@ class PushDeliveryIntegrationTest {
     @Test
     void invalidOldTokenDoesNotDeleteReplacementAndRetryDoesNotEscape() {
         long member = member();
-        preferences(member, true);
+        enableApplicationSchedule(member);
         UUID installation = device(member, "old");
         service.enqueue(notification(member));
-        when(gateway.send(anyString(), any())).thenAnswer(call -> {
+        when(gateway.send(anyString(), any())).thenAnswer(_ -> {
             jdbc.sql("update housing.push_device set push_token = :token where installation_id = :id")
                 .param("token", "ExponentPushToken[new-" + UUID.randomUUID() + "]")
                 .param("id", installation).update();
@@ -164,7 +166,7 @@ class PushDeliveryIntegrationTest {
     @Test
     void retryableFailureIsRecordedAndReceiptFailureDoesNotResend() {
         long member = member();
-        preferences(member, true);
+        enableApplicationSchedule(member);
         device(member, "retry");
         service.enqueue(notification(member));
         when(gateway.send(anyString(), any()))
@@ -186,7 +188,7 @@ class PushDeliveryIntegrationTest {
     @Test
     void lateInvalidReceiptDoesNotDeleteReregisteredSameToken() {
         long member = member();
-        preferences(member, true);
+        enableApplicationSchedule(member);
         UUID installation = device(member, "reregistered");
         service.enqueue(notification(member));
         when(gateway.send(anyString(), any()))
@@ -206,7 +208,7 @@ class PushDeliveryIntegrationTest {
     @Test
     void callerRollbackDoesNotQueueNotification() {
         long member = member();
-        preferences(member, true);
+        enableApplicationSchedule(member);
         device(member, "rollback");
         PushNotification notification = notification(member);
         transaction.executeWithoutResult(status -> {
@@ -214,14 +216,14 @@ class PushDeliveryIntegrationTest {
             status.setRollbackOnly();
         });
         assertThat(count(member)).isZero();
-        transaction.executeWithoutResult(status -> service.enqueue(notification));
+        transaction.executeWithoutResult(_ -> service.enqueue(notification));
         assertThat(count(member)).isEqualTo(1);
     }
 
     @Test
     void disabledSettingCancelsPendingAndInvalidTokenIsRemoved() {
         long member = member();
-        preferences(member, true);
+        enableApplicationSchedule(member);
         UUID installation = device(member, "invalid");
         service.enqueue(notification(member));
         jdbc.sql("update housing.notification_preference set application_schedule = false where member_id = :id")
@@ -245,9 +247,9 @@ class PushDeliveryIntegrationTest {
         return jwt.parseMemberId(tokens.accessToken());
     }
 
-    private void preferences(long member, boolean enabled) {
-        jdbc.sql("insert into housing.notification_preference values (:member, :enabled, false, false)")
-            .param("member", member).param("enabled", enabled).update();
+    private void enableApplicationSchedule(long member) {
+        jdbc.sql("insert into housing.notification_preference values (:member, true, false, false)")
+            .param("member", member).update();
     }
 
     private UUID device(long member, String name) {

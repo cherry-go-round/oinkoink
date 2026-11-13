@@ -57,9 +57,10 @@ class NoticeDetailRentOrderTest {
         assertThat(rows).extracting(Row::rentConditionId)
             .containsExactly("RC-income-none", "RC-all", "RC-rank1", "RC-income-present");
         assertThat(rows.get(1).condition()).isNull();
-        assertThat(rows.get(2).condition()).isNotNull();
-        assertThat(rows.get(2).condition().appliesToMe()).isEqualTo("UNKNOWN");
-        assertThat(rows.get(2).condition().missingFields()).containsExactly(income);
+        var condition = rows.get(2).condition();
+        assertThat(condition).isNotNull();
+        assertThat(condition.appliesToMe()).isEqualTo("UNKNOWN");
+        assertThat(condition.missingFields()).containsExactly(income);
     }
 
     private static NoticeVersion version() {

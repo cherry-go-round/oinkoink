@@ -8,8 +8,10 @@ import com.oinkoink.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /** 홈 진행 중 신청 기록(A22)의 HTTP 계약과 문서. 실행은 {@code HomeApplicationsController}가 담당한다. */
+@Tag(name = "홈")
 public interface HomeApplicationsApi {
 
     @GetMapping("/api/me/home/applications")

@@ -31,6 +31,8 @@ class ManualNoticeTest {
 
     @Test
     void onlyHttpAndHttpsUrlsWithAHostAreAccepted() {
+        // HTTP 주소도 수동 공고로 저장할 수 있는지 확인하며 실제 접속은 하지 않는다.
+        //noinspection HttpUrlsUsage
         assertThat(ManualNotice.of("공고", null, "http://example.com").url()).isEqualTo("http://example.com");
         assertThat(ManualNotice.of("공고", null, "HTTPS://example.com/a").url()).isEqualTo("HTTPS://example.com/a");
 

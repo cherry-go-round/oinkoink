@@ -143,7 +143,7 @@ class SavedHouseIntegrationTest {
         assertThat(item.recruitUnitId()).isEqualTo(GANGDONG);
         assertThat(item.houseType()).isEqualTo("29S");
         assertThat(item.savedAt().getOffset()).isEqualTo(ZoneOffset.ofHours(9));
-        assertThat(item.nextSchedule()).as("공통 접수 일정의 끝 날짜")
+        assertThat(item.nextSchedule()).as("공통 접수 일정의 끝 날짜").isNotNull()
             .extracting(NextSchedule::event, NextSchedule::point, NextSchedule::date)
             .containsExactly("APPLY", "END", LocalDate.of(2026, 9, 11));
     }

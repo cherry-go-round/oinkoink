@@ -92,7 +92,7 @@ public class HouseLikeService {
             return new HouseLikesResponse(noticeId, trackId, 0, List.of());
         }
         Map<String, Unit> units = noticeDetailService.getRecruitUnits(noticeId, trackId).units().stream()
-            .collect(Collectors.toMap(Unit::recruitUnitId, Function.identity(), (first, second) -> first));
+            .collect(Collectors.toMap(Unit::recruitUnitId, Function.identity(), (first, _) -> first));
         NoticeComplexes complexes = getNoticeComplexes(version);
         Map<String, List<Row>> rowsByUnit = new HashMap<>();
         List<Like> likes = visible.stream()

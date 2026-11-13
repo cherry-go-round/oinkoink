@@ -234,6 +234,7 @@ class ReserveReplacementRuleTest {
             .satisfies(result -> {
                 assertThat(result.applicationId()).isEqualTo(1);
                 assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_ONE_OF_TWO);
+                assertThat(result.guidance().futureReserveImpact()).isNotNull();
                 assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isNull();
             });
     }
@@ -251,6 +252,7 @@ class ReserveReplacementRuleTest {
             .allSatisfy(result -> {
                 assertThat(result.guidance().label()).isEqualTo(Label.FUTURE_IMPACT);
                 assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_MAY_BE_REPLACED);
+                assertThat(result.guidance().futureReserveImpact()).isNotNull();
                 assertThat(result.guidance().futureReserveImpact().affectedNoticeId())
                     .isEqualTo(result.applicationId() == 1 ? "N-A" : "N-T");
                 assertThat(result.guidance().recordNoticeId()).isEqualTo(result.applicationId() == 1 ? "N-A" : "N-B");
@@ -280,6 +282,7 @@ class ReserveReplacementRuleTest {
             var record = candidate(1, "N-A", currentFacts, false);
             assertThat(ReserveReplacementRule.pair(List.of(record), target)).singleElement().satisfies(result -> {
                 assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_ONE_OF_TWO);
+                assertThat(result.guidance().futureReserveImpact()).isNotNull();
                 assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isNull();
                 assertThat(result.guidance().futureReserveImpact().affectedNoticeName()).isNull();
             });
@@ -304,6 +307,7 @@ class ReserveReplacementRuleTest {
         for (var target : List.of(earlierApply, earlierAnnouncement)) {
             assertThat(ReserveReplacementRule.pair(List.of(record), target)).singleElement().satisfies(result -> {
                 assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_MAY_BE_REPLACED);
+                assertThat(result.guidance().futureReserveImpact()).isNotNull();
                 assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-T");
             });
         }
@@ -317,6 +321,7 @@ class ReserveReplacementRuleTest {
         var target = candidate(0, "N-T", facts(type, D2, D1, D1), true);
         assertThat(ReserveReplacementRule.pair(List.of(record), target)).singleElement().satisfies(result -> {
             assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-T");
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-A");
         });
     }
@@ -344,6 +349,7 @@ class ReserveReplacementRuleTest {
         var target = candidate(0, "N-T", facts("NATIONAL", D2, D1, D1), false);
         assertThat(ReserveReplacementRule.pair(List.of(record), target)).singleElement().satisfies(result -> {
             assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_MAY_BE_REPLACED);
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-A");
         });
     }

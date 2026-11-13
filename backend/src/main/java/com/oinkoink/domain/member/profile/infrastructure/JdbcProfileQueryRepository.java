@@ -48,7 +48,7 @@ public class JdbcProfileQueryRepository implements ProfileQueryRepository {
     public Optional<StoredSection> findSection(long memberId, ProfileSection section) {
         return jdbcClient.sql("select * from housing." + section.getTableName() + " where member_id = :memberId")
             .param("memberId", memberId)
-            .query((rs, rowNum) -> new StoredSection(
+            .query((rs, _) -> new StoredSection(
                 rowMapper.readSectionAnswers(rs, section),
                 rowMapper.readNoticeAnsweredKeys(rs)))
             .optional();
@@ -63,7 +63,7 @@ public class JdbcProfileQueryRepository implements ProfileQueryRepository {
                 order by person_id
                 """)
             .param("memberId", memberId)
-            .query((rs, rowNum) -> new StoredChild(rs.getLong("person_id"), new ChildProfile(
+            .query((rs, _) -> new StoredChild(rs.getLong("person_id"), new ChildProfile(
                 rs.getObject("birth_date", LocalDate.class),
                 rs.getObject("is_resident_together", Boolean.class),
                 AnswerState.valueOf(rs.getString("is_resident_together_state")))))
@@ -78,7 +78,7 @@ public class JdbcProfileQueryRepository implements ProfileQueryRepository {
                 order by person_id
                 """)
             .param("memberId", memberId)
-            .query((rs, rowNum) -> readMember(rs))
+            .query((rs, _) -> readMember(rs))
             .list();
     }
 
@@ -90,7 +90,7 @@ public class JdbcProfileQueryRepository implements ProfileQueryRepository {
                 order by person_id
                 """)
             .param("memberId", memberId)
-            .query((rs, rowNum) -> new HouseholdPerson(
+            .query((rs, _) -> new HouseholdPerson(
                 rs.getLong("person_id"),
                 HouseholdPerson.Type.valueOf(rs.getString("person_type")),
                 rs.getString("relation"),
@@ -104,7 +104,7 @@ public class JdbcProfileQueryRepository implements ProfileQueryRepository {
                 select profile_completed_at, profile_updated_at from housing.member where member_id = :memberId
                 """)
             .param("memberId", memberId)
-            .query((rs, rowNum) -> new ProfileStatus(
+            .query((rs, _) -> new ProfileStatus(
                 rs.getObject("profile_completed_at", OffsetDateTime.class),
                 rs.getObject("profile_updated_at", OffsetDateTime.class)))
             .optional();
@@ -117,7 +117,7 @@ public class JdbcProfileQueryRepository implements ProfileQueryRepository {
                 from housing.member where member_id = :memberId
                 """)
             .param("memberId", memberId)
-            .query((rs, rowNum) -> new ProfileHeader(
+            .query((rs, _) -> new ProfileHeader(
                 rs.getObject("profile_completed_at", OffsetDateTime.class),
                 rs.getLong("input_version"),
                 rs.getString("history_awareness")))
@@ -136,7 +136,7 @@ public class JdbcProfileQueryRepository implements ProfileQueryRepository {
                 order by field_key, effective_from
                 """)
             .param("memberId", memberId)
-            .query((rs, rowNum) -> Map.entry(rs.getString("field_key"), rowMapper.readFactRecord(rs)))
+            .query((rs, _) -> Map.entry(rs.getString("field_key"), rowMapper.readFactRecord(rs)))
             .list()
             .forEach(entry -> history.computeIfAbsent(entry.getKey(), ignored -> new ArrayList<>())
                 .add(entry.getValue()));

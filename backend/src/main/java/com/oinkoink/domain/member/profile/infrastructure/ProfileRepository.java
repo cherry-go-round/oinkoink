@@ -66,7 +66,7 @@ public class ProfileRepository {
             // 행이 없는 표(아직 묻지 않음)는 건너뛴다
             jdbcClient.sql("select * from housing." + section.getTableName() + " where member_id = :memberId")
                 .param("memberId", memberId)
-                .query((rs, rowNum) -> {
+                .query((rs, _) -> {
                     answers.putAll(rowMapper.readSectionAnswers(rs, section));
                     noticeAnsweredKeys.addAll(rowMapper.readNoticeAnsweredKeys(rs));
                     return section;
@@ -84,7 +84,7 @@ public class ProfileRepository {
                 order by person_id
                 """)
             .param("memberId", memberId)
-            .query((rs, rowNum) -> {
+            .query((rs, _) -> {
                 String origin = rs.getString("origin");
                 return new ProfilePerson(
                     rs.getLong("person_id"),
@@ -108,7 +108,7 @@ public class ProfileRepository {
                 order by field_key, effective_from desc
                 """)
             .param("memberId", memberId)
-            .query((rs, rowNum) -> Map.entry(rs.getString("field_key"), rowMapper.readFactRecord(rs)))
+            .query((rs, _) -> Map.entry(rs.getString("field_key"), rowMapper.readFactRecord(rs)))
             .list()
             .forEach(entry -> latest.put(entry.getKey(), entry.getValue()));
         return latest;

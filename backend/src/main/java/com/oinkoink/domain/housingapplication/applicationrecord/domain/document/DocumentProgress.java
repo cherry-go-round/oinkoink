@@ -23,7 +23,7 @@ public record DocumentProgress(int prepared, int total, List<GroupProgress> grou
         Map<String, List<CheckTarget>> byGroup = new LinkedHashMap<>();
         targets.stream()
             .filter(CheckTarget::counted)
-            .forEach(target -> byGroup.computeIfAbsent(target.group(), group -> new ArrayList<>()).add(target));
+            .forEach(target -> byGroup.computeIfAbsent(target.group(), _ -> new ArrayList<>()).add(target));
         List<GroupProgress> groups = byGroup.entrySet().stream()
             .map(entry -> new GroupProgress(entry.getKey(), countPrepared(entry.getValue()), entry.getValue().size()))
             .toList();

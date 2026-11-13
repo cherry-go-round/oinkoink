@@ -88,6 +88,8 @@ class HousingApplicationRecordTest {
 
     @Test
     void closeNeedsAReason() {
+        // null을 전달했을 때 예외가 발생하는지 검증한다.
+        //noinspection DataFlowIssue
         assertThatThrownBy(() -> open(ApplicationStatus.SUBMITTED).close(null))
             .isInstanceOf(InvalidApplicationRecordException.class);
     }

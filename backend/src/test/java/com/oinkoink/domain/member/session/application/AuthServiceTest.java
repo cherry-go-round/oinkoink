@@ -48,7 +48,7 @@ import io.jsonwebtoken.JwtException;
 
 /**
  * 로그인 분기(신규/기존, 인가 코드·앱 SDK 토큰), 가입(필수 동의·중복 가입), 토큰 회전, 로그아웃 후 재발급 실패, 카카오 실패 분류를 본다.
- * 카카오 호출과 저장소는 모킹한다. 실제 DB 저장·UNIQUE 제약은 {@link SignupIntegrationTest}에서 본다.
+ * 카카오 호출과 저장소는 모킹한다. 실제 DB 저장·UNIQUE 제약은 {@code SignupIntegrationTest}에서 본다.
  */
 class AuthServiceTest {
 

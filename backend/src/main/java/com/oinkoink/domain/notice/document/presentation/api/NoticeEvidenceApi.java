@@ -199,13 +199,13 @@ public interface NoticeEvidenceApi {
                 + "DOCUMENT_REQUIREMENT",
             example = "TRACK"
         )
-        @RequestParam(name = "subjectType", required = false)
+        @RequestParam(name = "subjectType")
         @Nullable String subjectType,
         @Parameter(
             description = "근거 대상 ID",
             example = "AT-M08-youth-general"
         )
-        @RequestParam(name = "subjectId", required = false)
+        @RequestParam(name = "subjectId")
         @Pattern(regexp = ID_PATTERN)
         @Nullable String subjectId
     );

@@ -1,9 +1,10 @@
 package com.oinkoink.domain.housingapplication.applicationrecord.application;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -121,9 +122,13 @@ public class HousingApplicationFormService {
      * 신청 구분 순서대로, 그 안은 순위 오름차순(같은 순위는 공고 기재 순서). 공고 공통 순위 규칙은 A5처럼 뺀다.
      */
     private static List<PriorityCategoryOption> toOptions(List<NoticeTrack> tracks, List<RankRule> rankRules) {
-        Map<String, List<RankRule>> rulesByTrack = rankRules.stream()
-            .filter(rule -> rule.trackId() != null)
-            .collect(Collectors.groupingBy(rule -> Objects.requireNonNull(rule.trackId())));
+        Map<String, List<RankRule>> rulesByTrack = new HashMap<>();
+        for (RankRule rule : rankRules) {
+            String trackId = rule.trackId();
+            if (trackId != null) {
+                rulesByTrack.computeIfAbsent(trackId, _ -> new ArrayList<>()).add(rule);
+            }
+        }
         return tracks.stream()
             .flatMap(track -> rulesByTrack.getOrDefault(track.trackId(), List.of()).stream()
                 .sorted(Comparator.comparingInt(RankRule::rank))

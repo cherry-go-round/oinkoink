@@ -38,7 +38,7 @@ class KakaoLoginTransactionBoundaryTest {
     @Test
     void kakaoCallRunsOutsideTransaction() {
         AtomicBoolean transactionActiveDuringKakaoCall = new AtomicBoolean(true);
-        when(kakaoAuthClient.fetchKakaoSubject(anyString(), any())).thenAnswer(invocation -> {
+        when(kakaoAuthClient.fetchKakaoSubject(anyString(), any())).thenAnswer(_ -> {
             transactionActiveDuringKakaoCall.set(TransactionSynchronizationManager.isActualTransactionActive());
             return "kakao-txn-boundary-" + UUID.randomUUID();
         });
@@ -53,7 +53,7 @@ class KakaoLoginTransactionBoundaryTest {
     @Test
     void kakaoTokenInfoCallRunsOutsideTransaction() {
         AtomicBoolean transactionActiveDuringKakaoCall = new AtomicBoolean(true);
-        when(kakaoAuthClient.fetchKakaoSubjectByAccessToken(anyString())).thenAnswer(invocation -> {
+        when(kakaoAuthClient.fetchKakaoSubjectByAccessToken(anyString())).thenAnswer(_ -> {
             transactionActiveDuringKakaoCall.set(TransactionSynchronizationManager.isActualTransactionActive());
             return "kakao-txn-boundary-" + UUID.randomUUID();
         });

@@ -62,7 +62,7 @@ public class PushDeliveryDao {
             """)
             .param("now", Timestamp.from(now)).param("claimId", claimId)
             .param("claimUntil", Timestamp.from(now.plusSeconds(120)))
-            .query((rs, row) -> new Claim(rs.getObject("id", UUID.class), rs.getObject("claim_id", UUID.class),
+            .query((rs, _) -> new Claim(rs.getObject("id", UUID.class), rs.getObject("claim_id", UUID.class),
                 rs.getLong("member_id"), rs.getObject("installation_id", UUID.class),
                 new PushNotification(rs.getLong("member_id"), rs.getString("deduplication_key"),
                     PushNotification.Type.valueOf(rs.getString("notification_type")), rs.getString("title"),
@@ -83,7 +83,7 @@ public class PushDeliveryDao {
             """).param("memberId", claim.memberId()).param("installationId", claim.installationId())
             .param("type", claim.notification().type().name())
             .param("key", claim.notification().deduplicationKey())
-            .query((rs, row) -> new Device(rs.getString("push_token"), rs.getTimestamp("updated_at").toInstant()))
+            .query((rs, _) -> new Device(rs.getString("push_token"), rs.getTimestamp("updated_at").toInstant()))
             .optional();
     }
 

@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationRecordQueryRepository;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.status.DocumentSubmissionQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.status.DocumentSubmissionQueryRepository.Submission;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentDeadlineRule;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.document.DocumentStageRule;
@@ -70,9 +71,11 @@ public class DeadlineCandidateService {
         var stage = DocumentStageRule.findCurrentStage(ApplicationStatus.valueOf(card.status()),
             ApplicationFlowRule.decide(version.supplyFrame(), schedule));
         var submittedStages = submissionQueryRepository.findSubmissions(applicationId).stream()
-            .map(item -> item.stage()).toList();
+            .map(Submission::stage).toList();
         boolean submitted = submittedStages.contains(stage.name());
         var documentDeadline = DocumentDeadlineRule.findDeadline(stage, card.trackId(), schedule);
+        // 일정과 제출 상태를 함께 비교해 알림 후보를 만든다.
+        //noinspection ExtractMethodRecommender
         List<Deadline> result = new ArrayList<>();
         for (ScheduleEntry entry : schedule) {
             boolean alreadySubmitted = switch (entry.event()) {
@@ -93,8 +96,8 @@ public class DeadlineCandidateService {
                 ScheduleEntry source = schedule.stream()
                     .filter(entry -> entry.trackId() == null || entry.trackId().equals(card.trackId()))
                     .filter(entry -> NextSchedule.of(entry).equals(deadline))
-                    .sorted(Comparator.comparing(entry -> !Objects.equals(entry.trackId(), card.trackId())))
-                    .findFirst().orElse(null);
+                    .min(Comparator.comparing(entry -> !Objects.equals(entry.trackId(), card.trackId())))
+                    .orElse(null);
                 add(result, deadline, source, card.title());
             });
         }
@@ -115,7 +118,7 @@ public class DeadlineCandidateService {
                 var setting = preferences.getPreferences(notification.memberId());
                 return deadlines.stream().filter(item -> item.type() == PushNotification.Type.DOCUMENT_DEADLINE)
                     .anyMatch(item -> item.sharedKey(applicationId).equals(key)
-                        && deadlines.stream().anyMatch(start -> item.matchesStart(start))
+                        && deadlines.stream().anyMatch(item::matchesStart)
                         && ((setting.applicationSchedule() && now.toLocalDate().equals(item.startDate()))
                             || (setting.documentDeadline() && !item.date().isBefore(now.toLocalDate())
                             && (!item.date().equals(now.toLocalDate()) || item.time() == null

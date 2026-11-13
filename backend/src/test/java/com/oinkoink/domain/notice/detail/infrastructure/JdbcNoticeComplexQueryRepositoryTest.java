@@ -70,14 +70,14 @@ class JdbcNoticeComplexQueryRepositoryTest {
         List<NoticeComplex> complexes = complexQuery.findComplexes(versionId);
 
         assertThat(complexes).extracting(NoticeComplex::name).containsExactly("인천논현3단지", "부산모라");
-        NoticeComplex located = complexes.get(0);
+        NoticeComplex located = complexes.getFirst();
         assertThat(located.address()).isEqualTo("인천광역시 남동구 논현로 45");
         assertThat(located.coordinates()).isEqualTo(new Coordinates(37.4, 126.72));
         assertThat(located.householdCount()).isEqualTo(1094);
         assertThat(located.nearby()).isNotNull();
         assertThat(located.nearby().radiusM()).isEqualTo(1000);
-        assertThat(located.nearby().categories().get(0).count()).isEqualTo(3);
-        assertThat(located.nearby().categories().get(0).places().get(0).distanceM()).isEqualTo(246);
+        assertThat(located.nearby().categories().getFirst().count()).isEqualTo(3);
+        assertThat(located.nearby().categories().get(0).places().getFirst().distanceM()).isEqualTo(246);
         assertThat(located.nearby().categories().get(0).radiusM()).isNull();
         assertThat(located.nearby().categories().get(1).code()).isEqualTo("BUS");
         assertThat(located.nearby().categories().get(1).radiusM()).isEqualTo(500);

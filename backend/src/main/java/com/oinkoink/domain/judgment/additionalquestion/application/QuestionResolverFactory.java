@@ -68,10 +68,6 @@ public class QuestionResolverFactory {
             .orElse(QuestionLinks.NONE);
     }
 
-    QuestionCatalog getQuestionCatalog() {
-        return questionCatalog;
-    }
-
     // 세대원은 카드 이름(「부모 1」), 자녀는 등록 순서로 「자녀 n」
     private Map<String, String> createPersonLabels(long memberId, CompletedProfile profile) {
         Map<String, String> labels = new LinkedHashMap<>();

@@ -32,7 +32,7 @@ public class JdbcConfirmationPreferenceQueryRepository implements ConfirmationPr
                 """)
             .param("memberId", memberId)
             .param("today", today)
-            .query((rs, rowNum) -> new HiddenConfirmation(
+            .query((rs, _) -> new HiddenConfirmation(
                 rs.getLong("housing_application_record_id"),
                 rs.getString("confirmation_key")))
             .list());

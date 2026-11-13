@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
@@ -71,6 +72,7 @@ public class NoticeJudgmentService implements NoticeJudgmentPort {
      * @param memberId 토큰의 회원 id. 외부 요청의 프로필 키는 받지 않는다
      */
     @Override
+    @NullMarked
     public List<Judgment> findJudgments(long memberId, List<String> noticeVersionIds) {
         List<JudgmentVersion> notices = trackQueryRepository.findJudgmentVersions(noticeVersionIds);
         Optional<JudgmentMember> member = memberProfiles.findInputVersion(memberId)
@@ -115,13 +117,11 @@ public class NoticeJudgmentService implements NoticeJudgmentPort {
     private static Judgment toJudgment(String noticeVersionId, JudgmentResult<BatchItem> result) {
         return switch (result) {
             case JudgmentResult.Success<BatchItem> success -> judged(noticeVersionId, success.response());
-            case JudgmentResult.NotReady<BatchItem> notReady ->
+            case JudgmentResult.NotReady<BatchItem> _ ->
                 Judgment.withoutResult(noticeVersionId, Status.UPDATING);
-            case JudgmentResult.NotSupported<BatchItem> notSupported ->
+            case JudgmentResult.NotSupported<BatchItem> _ ->
                 Judgment.withoutResult(noticeVersionId, Status.NOT_SUPPORTED);
-            case JudgmentResult.JudgmentError<BatchItem> error ->
-                Judgment.withoutResult(noticeVersionId, Status.FAILED);
-            case JudgmentResult.RequestFailure<BatchItem> failure ->
+            case JudgmentResult.JudgmentError<BatchItem> _, JudgmentResult.RequestFailure<BatchItem> _ ->
                 Judgment.withoutResult(noticeVersionId, Status.FAILED);
         };
     }

@@ -16,13 +16,13 @@ import com.oinkoink.global.response.ApiResponse;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class PushDeviceExceptionHandler {
     @ExceptionHandler(InvalidRefreshTokenException.class)
-    public ResponseEntity<ApiResponse<Void>> handleInvalidSession(InvalidRefreshTokenException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleInvalidSession() {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
             .body(ApiResponse.failure(ApiError.of("REFRESH_TOKEN_INVALID", "로그인이 만료되었습니다. 다시 로그인해 주세요.")));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleForbidden(AccessDeniedException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleForbidden() {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
             .body(ApiResponse.failure(ApiError.of("FORBIDDEN", "기기 등록 요청을 처리할 수 없습니다.")));
     }

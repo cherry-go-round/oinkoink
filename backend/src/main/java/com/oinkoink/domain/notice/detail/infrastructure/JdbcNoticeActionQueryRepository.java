@@ -45,7 +45,7 @@ public class JdbcNoticeActionQueryRepository implements NoticeActionQueryReposit
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> toAction(rs))
+            .query((rs, _) -> toAction(rs))
             .list();
     }
 

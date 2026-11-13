@@ -87,7 +87,7 @@ public class JdbcApplicationRecordWriter implements ApplicationRecordWriter {
                 """)
             .param("memberId", memberId)
             .param("id", applicationId)
-            .query((rs, rowNum) -> toStoredRecord(rs))
+            .query((rs, _) -> toStoredRecord(rs))
             .optional();
     }
 

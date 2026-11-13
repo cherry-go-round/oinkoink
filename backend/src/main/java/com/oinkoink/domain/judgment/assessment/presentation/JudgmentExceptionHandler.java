@@ -1,6 +1,7 @@
 package com.oinkoink.domain.judgment.assessment.presentation;
 
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -81,7 +82,7 @@ public class JudgmentExceptionHandler {
     }
 
     /**
-     * 토큰은 맞지만 회원 행이 없으면 다른 인증 실패와 같은 응답을 준다(A6 -358).
+     * 지원하지 않는 근거 대상 종류나 필수 대상 id 누락을 잘못된 요청으로 알린다.
      */
     @ExceptionHandler(InvalidEvidenceSubjectException.class)
     public ResponseEntity<ApiResponse<Void>> handleInvalidSubject(InvalidEvidenceSubjectException exception,
@@ -136,10 +137,11 @@ public class JudgmentExceptionHandler {
             ? "이 질문에서 받을 수 없는 답입니다."
             : "입력값을 확인해 주세요.";
         ApiError error = new ApiError(exception.getCode(), message,
-            field == null ? List.of() : List.of(new InputError(field, exception.getMessage())));
+            field == null ? List.of() : List.of(new InputError(field, Objects.requireNonNull(exception.getMessage()))));
         return respond(HttpStatus.BAD_REQUEST, error, request, exception);
     }
 
+    /** 토큰은 유효하지만 회원 행이 없으면 다른 인증 실패와 같은 응답을 준다(A6 -358). */
     @ExceptionHandler(MemberNotFoundException.class)
     public ResponseEntity<ApiResponse<Void>> handleMemberNotFound(MemberNotFoundException exception,
         HttpServletRequest request) {

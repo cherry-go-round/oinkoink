@@ -44,7 +44,7 @@ class ColumnCatalogFileReaderTest {
             .boxed()
             .toList();
         assertThat(sizes).containsExactly(8, 3, 5, 1, 2, 4, 2, 4);
-        assertThat(catalog.findOnboardingFields(1).get(0).key()).isEqualTo("birth_date");
+        assertThat(catalog.findOnboardingFields(1).getFirst().key()).isEqualTo("birth_date");
 
         // NOT_ALLOWED만 넘어가기 불가. PER_FIELD(8-1-1)와 2절(넘어가기 칸 없음)은 넘어갈 수 있다
         assertThat(catalog.getField("birth_date").skippable()).isFalse();
