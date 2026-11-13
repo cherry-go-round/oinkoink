@@ -61,6 +61,7 @@ export function findMockSummary(noticeId: string): NoticeSummaryResponse {
     corrected: false,
     applyUrl: LH_APPLY_URL,
     noticeFileId: JEJU_NOTICE_FILE_ID,
+    bookmarked: false,
   };
 }
 

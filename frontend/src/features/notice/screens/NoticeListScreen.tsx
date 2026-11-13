@@ -1,5 +1,5 @@
 import { router, useNavigation, useScrollToTop } from 'expo-router';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -16,6 +16,7 @@ import { ErrorState } from '@/components/ErrorState';
 import { FadeInView } from '@/components/FadeInView';
 import { Icon } from '@/components/Icon';
 import { InterestRegionSheet } from '@/components/InterestRegionSheet';
+import { Toast } from '@/components/Toast';
 import { toFilterContextParams } from '@/features/noticeDetail/filterContext';
 import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
 import { useCrossfadeText } from '@/hooks/useCrossfadeText';
@@ -34,6 +35,7 @@ import { FilterSheet } from '../components/FilterSheet';
 import { NoticeCardSkeletons } from '../components/NoticeCardSkeleton';
 import { StatusTabs } from '../components/StatusTabs';
 import { hasDetailFilters, type FilterGroupKey } from '../filters';
+import { useNoticeBookmark } from '../hooks/useNoticeBookmark';
 import { useNoticeList } from '../hooks/useNoticeList';
 import { NOTICE_EMPTY_MESSAGES, SORT_LABELS, STATUS_TAB_LABELS } from '../labels';
 import { initialFilters } from '../mocks';
@@ -68,6 +70,10 @@ export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScr
   // 칩 하나로 연 항목 시트(-708). 열려 있지 않으면 null
   const [openGroup, setOpenGroup] = useState<FilterGroupKey | null>(null);
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
+  // 스크랩 저장·해제 실패 안내(-778)
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const hideToast = useCallback(() => setToastMessage(null), []);
+  const bookmark = useNoticeBookmark(setToastMessage);
 
   // 저장된 관심 지역을 읽기 전·읽지 못했을 때는 부르지 않는다.
   const noticeList = useNoticeList(statusTab, interestRegions.regions === null ? null : filters);
@@ -207,6 +213,8 @@ export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScr
               notice={item}
               today={getAsOfDate(response?.asOf ?? '')}
               onPress={handleNoticePress}
+              onScrapPress={bookmark.toggleBookmark}
+              isScrapPending={bookmark.isPending(item.noticeId)}
             />
           </FadeInView>
         )}
@@ -285,6 +293,13 @@ export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScr
           initialFilters={filters}
           onApply={handleFilterApply}
           onClose={() => setOpenGroup(null)}
+        />
+      ) : null}
+      {toastMessage !== null ? (
+        <Toast
+          message={toastMessage}
+          bottomOffset={spacing[16] + bottomNavigationInset}
+          onHide={hideToast}
         />
       ) : null}
     </View>

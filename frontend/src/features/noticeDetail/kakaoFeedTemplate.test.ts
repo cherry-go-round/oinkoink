@@ -27,6 +27,7 @@ function createSummary(receipt: Partial<NoticeReceipt> = {}): NoticeSummaryRespo
     corrected: false,
     applyUrl: null,
     noticeFileId: null,
+    bookmarked: false,
   };
 }
 

@@ -22,6 +22,10 @@ const ICON_SOURCES = {
   search: require('@/assets/icons/lucide/search.svg'),
   copy: require('@/assets/icons/lucide/copy.svg'),
   download: require('@/assets/icons/lucide/download.svg'),
+  share: require('@/assets/icons/lucide/share.svg'),
+  bookmark: require('@/assets/icons/lucide/bookmark.svg'),
+  // 스크랩함: 같은 경로를 채운 모양(lucide `bookmark`에 fill만 더함)
+  'bookmark-filled': require('@/assets/icons/lucide/bookmark-filled.svg'),
   'arrow-left-right': require('@/assets/icons/lucide/arrow-left-right.svg'),
   info: require('@/assets/icons/lucide/info.svg'),
 } as const;
