@@ -1,0 +1,253 @@
+[
+ {
+  "dsSch": [
+   {
+    "PAN_ID": "0000061206",
+    "CCR_CNNT_SYS_DS_CD": "02",
+    "SPL_INF_TP_CD": "060",
+    "UPP_AIS_TP_CD": "06",
+    "AIS_TP_CD": "08"
+   }
+  ]
+ },
+ {
+  "dsSplScdl": [
+   {
+    "RMK": "인터넷접수",
+    "PZWR_ANC_DT": "20261123",
+    "CTRT_ED_DT": "",
+    "HS_SBSC_ACP_TRG_CD_NM": "무순위",
+    "ACP_DTTM": "2026.11.16 10:00 ~ 2026.11.16 17:00",
+    "PZWR_PPR_SBM_ST_DT": "20261124",
+    "SPL_SCD_GUD_FCTS": "",
+    "CTRT_ST_DT": "",
+    "PZWR_PPR_SBM_ED_DT": "20261130"
+   }
+  ],
+  "dsSbdAhflNm": [
+   {
+    "BZDT_NM": "단지명",
+    "AHFL_URL": "다운로드",
+    "SL_PAN_AHFL_DS_CD_NM": "파일구분명",
+    "CMN_AHFL_NM": "첨부파일명"
+   }
+  ],
+  "dsSbdNm": [
+   {
+    "LCT_ARA_DTL_ADR": "단지상세주소",
+    "BZDT_NM": "단지명",
+    "EDC_FCL_CTS": "교육환경",
+    "MIN_MAX_RSDN_DDO_AR": "전용면적",
+    "SUM_TOT_HSH_CNT": "총세대수",
+    "TFFC_FCL_CTS": "교통여건",
+    "LCT_ARA_ADR": "단지주소",
+    "CVN_FCL_CTS": "편의시설",
+    "HTN_FMLA_DS_CD_NM": "난방방식",
+    "IDT_FCL_CTS": "부대시설",
+    "SPL_INF_GUD_FCTS": "안내사항",
+    "MVIN_XPC_YM": "입주예정월"
+   }
+  ],
+  "dsEtcInfo": [
+   {
+    "ETC_FCTS": "",
+    "PAN_DTL_CTS": "*공고명과 첨부파일명 상이로 인한 모집공고일 오해 방지를 위해 첨부파일명 정정\n\n■ 공고문을 반드시 확인하신 후 청약신청하시기 바랍니다.\n- 금회 공급되는 주택은 청약통장가입여부, 소득기준 및 자산기준 충족여부는 불문합니다.\n- 과거 재당첨 제한 대상 주택에 당첨된 자의 세대에 속하여 재당첨 제한 기간 중에 있는 경우 청약 및 계약할 \n  수 없습니다.\n- 평택소사벌B-2BL, 평택고덕A-10BL, 평택고덕A-1BL, 안성아양B-4BL, 안성아양B-6BL 10년공공임대주택의 \n  기계약자 및 그 세대원은 동일 단지를 신청할 수 없습니다.\n- 예비입주자는 현재 공가 및 향후 해약이 발생할 경우를 대비하여 모집하는 것으로, 예비입주자로 선정되었다\n  하더라도  예비순번에 따라 실제 입주 시까지는 상당 기간이 소요될 수 있습니다. (분양전환이 개시되면 \n  예비자 자격이 별도의 통보 없이 자동소멸됨을 알려드립니다.)\n- 금회 모집주택중 일부 단지는 만기분양전환 예정일이 도래 예정임에 따라 예비입주자 계약체결시 임대차\n  계약기간이 1년이내 이거나 2년 이내일수 있으며 임대차계약 갱신은 불가합니다.\n- 본 단지의 청약은 인터넷 LH청약플러스(PC) 또는 모바일앱(App)에서만 가능하오니 신청접수일 전에 공인\n  인증서를 미리 발급받으시기 바랍니다\n\n■ 예비입주자 선정 방법\n- 신청자 전원을 대상으로 우리공사 입주자선정 전산시스템에 의해 무작위 추첨하여 당첨자(서류제출대상자) \n  순번을 결정합니다.\n- 당첨자(서류제출대상자) 발표일에 신청자 본인이 LH청약플러스 또는 ARS(1661-7700)를 통해 당첨여부를\n  확인하여야 하고, 대상자는 기한 내 해당서류를 제출해야 합니다.\n- 서류를 제출하지 않는 경우 청약의사가 없는 것으로 간주하여 당첨 취소됩니다. 서류제출후 입주자격심사 \n  후에 예비입주자 지위가 확정(당첨)됩니다. (약 1개월 소요)\n- 신청 접수시 신청자격을 확인(검증)하지 않고 신청자의 입력(기재)사항만으로 당첨자(서류제출대상자)를 \n  결정하므로, 순번 발표 후 자격심사 과정에서 유주택자로 판명될 경우 당첨이 취소될 수 있습니다. \n\n■ 모집일정\n   1. 공고일 : 2026. 11. 05(목)\n   2. 인터넷 접수일시 :2026. 11. 16(월) 10:00 ~ 17:00\n   3. 예비당첨자 발표일 : 2026. 11. 23(월) 17:00 이후\n   4. 예비당첨자 서류제출일 : 2026. 11. 24(화)∼11. 30(월) 등기우편제출\n     *2026.11.30(월) 우체국 등기우편소인분까지만 인정\n   5. 소명 및 계약체결일 : 추후 개별안내\n   6. 신청방법 : LH청약플러스(https://apply.lh.or.kr) 또는 모바일 신청\n     *만65세 이상 고령자 등 인터넷 사용이 어려운 분에 한하여 본인의\n      인증서를 휴대폰에 준비 해오시면 지사에서 모바일 접수를 도와드립니다."
+   }
+  ],
+  "dsAhflInfo": [
+   {
+    "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69325736",
+    "SL_PAN_AHFL_DS_CD_NM": "정정공고문(HWP)",
+    "CMN_AHFL_NM": "공고_261105_평택시.안성시지역10년공공임대주택예비입주자모집공고문(261105).hwpx"
+   },
+   {
+    "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69325753",
+    "SL_PAN_AHFL_DS_CD_NM": "정정공고문(PDF)",
+    "CMN_AHFL_NM": "공고_261105_평택시.안성시지역10년공공임대주택예비입주자모집공고문(261105).pdf"
+   },
+   {
+    "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69325756",
+    "SL_PAN_AHFL_DS_CD_NM": "정정카탈로그",
+    "CMN_AHFL_NM": "공고문첨부_팜플렛자료(261105공고)리츠5개지구.zip"
+   }
+  ],
+  "dsSbd": [
+   {
+    "LCT_ARA_DTL_ADR": "(아양동,서희스타힐스 NHF)",
+    "BZDT_NM": "안성아양B-4(공임리츠) B-4",
+    "EDC_FCL_CTS": "팜플렛참조",
+    "MIN_MAX_RSDN_DDO_AR": "74.93 ~ 84.91",
+    "SUM_TOT_HSH_CNT": "963",
+    "TFFC_FCL_CTS": "팜플렛참조",
+    "LCT_ARA_ADR": "경기도 안성시 아양로 73",
+    "CVN_FCL_CTS": "팜플렛참조",
+    "HTN_FMLA_DS_CD_NM": "개별난방",
+    "IDT_FCL_CTS": "팜플렛참조",
+    "SPL_INF_GUD_FCTS": "",
+    "MVIN_XPC_YM": "2017년 12월"
+   },
+   {
+    "LCT_ARA_DTL_ADR": "(비전동)",
+    "BZDT_NM": "평택소사벌B-2(공임리츠) B2",
+    "EDC_FCL_CTS": "팜플렛참조",
+    "MIN_MAX_RSDN_DDO_AR": "74.85 ~ 84.98",
+    "SUM_TOT_HSH_CNT": "632",
+    "TFFC_FCL_CTS": "팜플렛참조",
+    "LCT_ARA_ADR": "경기도 평택시 비전4로 175",
+    "CVN_FCL_CTS": "팜플렛참조",
+    "HTN_FMLA_DS_CD_NM": "지역난방",
+    "IDT_FCL_CTS": "팜플렛참조",
+    "SPL_INF_GUD_FCTS": "",
+    "MVIN_XPC_YM": "2017년 07월"
+   },
+   {
+    "LCT_ARA_DTL_ADR": "(고덕동,고덕신동아파밀리에엔에이치에프7단지)",
+    "BZDT_NM": "평택고덕AB-10(공임리츠) Ab-10",
+    "EDC_FCL_CTS": "팜플렛참조",
+    "MIN_MAX_RSDN_DDO_AR": "84.94 ~ 84.95",
+    "SUM_TOT_HSH_CNT": "719",
+    "TFFC_FCL_CTS": "팜플렛참조",
+    "LCT_ARA_ADR": "경기도 평택시 고덕국제2로 73",
+    "CVN_FCL_CTS": "팜플렛참조",
+    "HTN_FMLA_DS_CD_NM": "지역난방",
+    "IDT_FCL_CTS": "팜플렛참조",
+    "SPL_INF_GUD_FCTS": "",
+    "MVIN_XPC_YM": "2019년 09월"
+   },
+   {
+    "LCT_ARA_DTL_ADR": "(아양동,안성하우스디엔에이치에프)",
+    "BZDT_NM": "안성아양B-6(공임리츠) B-6",
+    "EDC_FCL_CTS": "팜플렛참조",
+    "MIN_MAX_RSDN_DDO_AR": "74.94 ~ 84.97",
+    "SUM_TOT_HSH_CNT": "443",
+    "TFFC_FCL_CTS": "팜플렛참조",
+    "LCT_ARA_ADR": "경기도 안성시 아양로 61-19",
+    "CVN_FCL_CTS": "팜플렛참조",
+    "HTN_FMLA_DS_CD_NM": "개별난방",
+    "IDT_FCL_CTS": "팜플렛참조",
+    "SPL_INF_GUD_FCTS": "",
+    "MVIN_XPC_YM": "2019년 05월"
+   },
+   {
+    "LCT_ARA_DTL_ADR": "(고덕동,평택고덕 센트레빌 엔에이치에프 3단지)",
+    "BZDT_NM": "평택고덕국제화계획 Aab1(공임리츠) A-1",
+    "EDC_FCL_CTS": "팜플렛참조",
+    "MIN_MAX_RSDN_DDO_AR": "51.27 ~ 84.75",
+    "SUM_TOT_HSH_CNT": "383",
+    "TFFC_FCL_CTS": "팜플렛참조",
+    "LCT_ARA_ADR": "경기도 평택시 고덕갈평3로 50",
+    "CVN_FCL_CTS": "팜플렛참조",
+    "HTN_FMLA_DS_CD_NM": "지역난방",
+    "IDT_FCL_CTS": "팜플렛참조",
+    "SPL_INF_GUD_FCTS": "",
+    "MVIN_XPC_YM": "2021년 08월"
+   }
+  ],
+  "dsSbdAhfl": [
+   {
+    "BZDT_NM": "평택고덕AB-10(공임리츠) Ab-10",
+    "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhImageView2.do?fileid=69325466",
+    "SL_PAN_AHFL_DS_CD_NM": "단지배치도",
+    "CMN_AHFL_NM": "단지배치도.JPG"
+   },
+   {
+    "BZDT_NM": "평택고덕AB-10(공임리츠) Ab-10",
+    "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhImageView2.do?fileid=69325467",
+    "SL_PAN_AHFL_DS_CD_NM": "단지조감도",
+    "CMN_AHFL_NM": "단지조감도.JPG"
+   },
+   {
+    "BZDT_NM": "평택고덕AB-10(공임리츠) Ab-10",
+    "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhImageView2.do?fileid=69325468",
+    "SL_PAN_AHFL_DS_CD_NM": "지역위치도",
+    "CMN_AHFL_NM": "지역위치도.JPG"
+   },
+   {
+    "BZDT_NM": "평택고덕AB-10(공임리츠) Ab-10",
+    "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhImageView2.do?fileid=69325469",
+    "SL_PAN_AHFL_DS_CD_NM": "토지이용계획도",
+    "CMN_AHFL_NM": "토지이용계획도.JPG"
+   },
+   {
+    "BZDT_NM": "안성아양B-6(공임리츠) B-6",
+    "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhImageView2.do?fileid=69325464",
+    "SL_PAN_AHFL_DS_CD_NM": "단지배치도",
+    "CMN_AHFL_NM": "안성아양B-6블록단지배치도.jpg"
+   },
+   {
+    "BZDT_NM": "안성아양B-6(공임리츠) B-6",
+    "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhImageView2.do?fileid=69325465",
+    "SL_PAN_AHFL_DS_CD_NM": "단지조감도",
+    "CMN_AHFL_NM": "안성아양B-6블록단지조감도.jpg"
+   },
+   {
+    "BZDT_NM": "평택고덕국제화계획 Aab1(공임리츠) A-1",
+    "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhImageView2.do?fileid=69325470",
+    "SL_PAN_AHFL_DS_CD_NM": "단지배치도",
+    "CMN_AHFL_NM": "단지배치도.png"
+   },
+   {
+    "BZDT_NM": "평택고덕국제화계획 Aab1(공임리츠) A-1",
+    "AHFL_URL": "https://apply.lh.or.kr/lhapply/lhImageView2.do?fileid=69325471",
+    "SL_PAN_AHFL_DS_CD_NM": "단지조감도",
+    "CMN_AHFL_NM": "단지조감도.png"
+   }
+  ],
+  "dsCtrtPlcNm": [
+   {
+    "SIL_OFC_BCLS_DT": "운영기간종료일시",
+    "CTRT_PLC_DTL_ADR": "접수처소재지상세주소",
+    "SIL_OFC_GUD_FCTS": "접수처안내사항",
+    "CTRT_PLC_ADR": "접수처소재지주소",
+    "SIL_OFC_DT": "운영기간",
+    "TSK_SCD_CTS": "일정내용",
+    "SIL_OFC_TLNO": "전화번호",
+    "SIL_OFC_OPEN_DT": "운영기간시작일시"
+   }
+  ],
+  "dsEtcInfoNm": [
+   {
+    "ETC_FCTS": "기타사항",
+    "PAN_DTL_CTS": "공고내용"
+   }
+  ],
+  "dsAhflInfoNm": [
+   {
+    "AHFL_URL": "다운로드",
+    "SL_PAN_AHFL_DS_CD_NM": "파일구분명",
+    "CMN_AHFL_NM": "첨부파일명"
+   }
+  ],
+  "dsCtrtPlc": [
+   {
+    "SIL_OFC_BCLS_DT": "2026.11.30 00:00",
+    "CTRT_PLC_DTL_ADR": "(서정동,신한헤센스마트 서정아트타워)",
+    "SIL_OFC_GUD_FCTS": "* 인터넷, 모바일로 청약신청 하여야 합니다.",
+    "CTRT_PLC_ADR": "경기도 평택시 정암로 10",
+    "SIL_OFC_DT": "2026.11.16~2026.11.30 (00:00~00:00)()",
+    "TSK_SCD_CTS": "",
+    "SIL_OFC_TLNO": "16001004",
+    "SIL_OFC_OPEN_DT": "2026.11.16 00:00"
+   }
+  ],
+  "dsSplScdlNm": [
+   {
+    "RMK": "신청방법",
+    "PZWR_ANC_DT": "당첨자발표일자",
+    "CTRT_ED_DT": "계약체결기간종료일",
+    "HS_SBSC_ACP_TRG_CD_NM": "구분",
+    "ACP_DTTM": "신청일시",
+    "PZWR_PPR_SBM_ST_DT": "당첨자서류제출기간시작일",
+    "SPL_SCD_GUD_FCTS": "공급일정안내사항",
+    "CTRT_ST_DT": "계약체결기간시작일",
+    "PZWR_PPR_SBM_ED_DT": "당첨자서류제출기간종료일"
+   }
+  ],
+  "resHeader": [
+   {
+    "RS_DTTM": "20261113044520",
+    "SS_CODE": "Y"
+   }
+  ]
+ }
+]

@@ -14,10 +14,10 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from typing import Protocol
+from typing import Any, Protocol
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from oinkoink_ai.collect.attachments import (
@@ -36,6 +36,7 @@ from oinkoink_ai.collect.models import (
     ComplexInfo,
     ListedNotice,
     NoticeDetail,
+    SourceResponseKind,
 )
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.schema.codes import (
@@ -222,7 +223,14 @@ def _collect_files(
         else:
             files.append(_download_file(collector, store, listed, ref, attempts))
 
-    return _notice(listed, collected_at, _decide_collect_status(files), files, detail.complexes)
+    return _notice(
+        listed,
+        collected_at,
+        _decide_collect_status(files),
+        files,
+        detail.complexes,
+        detail.source_responses,
+    )
 
 
 def _download_file(
@@ -338,6 +346,7 @@ def _file(ref: AttachmentRef, kind: DocumentKind, **values: object) -> Collected
         source_url=redact_url(ref.source_url),
         use=ref.use,
         document_kind=kind,
+        complex_name=ref.complex_name,
         **values,  # type: ignore[arg-type]
     )
 
@@ -348,6 +357,7 @@ def _notice(
     status: CollectStatus,
     files: list[CollectedFile],
     complexes: Sequence[ComplexInfo] = (),
+    source_responses: Mapping[SourceResponseKind, list[dict[str, Any]]] | None = None,
 ) -> CollectedNotice:
     return CollectedNotice(
         agency=listed.agency,
@@ -360,6 +370,7 @@ def _notice(
         files=files,
         listing=listed.listing,
         complexes=list(complexes),
+        source_responses=dict(source_responses or {}),
     )
 
 

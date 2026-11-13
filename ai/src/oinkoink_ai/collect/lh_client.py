@@ -68,6 +68,7 @@ class LHNoticeClient:
         self._key = unquote(key) if "%" in key else key
         self.list_url = settings.lh_list_url
         self.detail_url = settings.lh_detail_url
+        self.supply_url = settings.lh_supply_url
         self._interval = settings.lh_request_interval_seconds
         self._max_attempts = settings.lh_max_attempts
         self._wait_multiplier = wait_multiplier
@@ -108,6 +109,10 @@ class LHNoticeClient:
     def fetch_notice_detail(self, params: Mapping[str, str]) -> list[dict[str, Any]]:
         """공고 상세 응답 원값(블록 목록). `params`는 목록 행의 식별 코드들이다."""
         return self._get_json(self.detail_url, dict(params))
+
+    def fetch_notice_supply(self, params: Mapping[str, str]) -> list[dict[str, Any]]:
+        """공고 공급정보 응답 원값(블록 목록, 783). 요청 값은 상세와 같다."""
+        return self._get_json(self.supply_url, dict(params))
 
     def fetch_attachment(self, url: str) -> bytes:
         """첨부 주소(API가 준 `lhFile.do`, 이미지 뷰어·이미지 경로)의 바이트."""
