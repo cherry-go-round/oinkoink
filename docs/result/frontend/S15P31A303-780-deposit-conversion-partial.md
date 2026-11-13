@@ -43,7 +43,7 @@
 | 같은 화면 55A(추후 개별 안내) | 금액 칸 「추후 개별 안내」 아래 바로 「공고문에서 보기」. 값 상태 문장·단서 줄·보증금 전환 칸 없음 |
 
 - 생략·실행 불가 항목과 이유: 감액만 확정(기본이 오른쪽 끝)은 mock에 없어 화면으로 보지 않았어요(같은 코드 경로 `isBaseAtMax`). Android 실기기 확인은 범위 밖.
-- 최신 기준 브랜치 반영 여부: `origin/develop` f78e4c4f에서 분리. 결과 작성 시점 `git fetch`에 develop 커밋 13개가 더 있어 커밋 뒤 `git rebase origin/develop`로 반영하고 검사를 다시 돌린다.
+- 최신 기준 브랜치 반영 여부: `origin/develop` f78e4c4f에서 분리, 커밋 뒤 e532a662(-778 공고 북마크 머지)로 rebase했다. `HousingDetailScreen.tsx`가 겹쳤지만 충돌은 없었고, rebase 뒤 format:check·eslint(--no-cache)·typecheck 통과, `noticeDetail`·`houseLike` 테스트 24 suites · 315 tests 통과.
 
 ## 5. 남은 것·위험
 
@@ -53,4 +53,4 @@
   - 실제 공고(화성동탄 16A 등)는 서버 재추출(-754 후속) 전까지 증액만 보일 수 있어요. 이 화면이 그 상태를 안내해요.
   - `DepositSlider`의 빈 막대 모양(단계 1개 이하)은 이제 이 상자에서 쓰지 않지만 컴포넌트 동작으로 남겨 뒀어요.
   - `npm run lint`가 로컬에서만 실패해요(위 표).
-- 전달 상태: 미커밋. 커밋·push·MR은 각각 허락 후 진행.
+- 전달 상태: 커밋 완료(코드·문서 2개), develop 최신으로 rebase. push·MR은 허락 후 진행, 머지는 사람이.
