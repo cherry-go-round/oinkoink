@@ -59,6 +59,41 @@ describe('NoticeInfoTab', () => {
     expect(onFileDownload).toHaveBeenLastCalledWith(notice);
   });
 
+  it('따로 온 공고문 PDF·HWPX(실서버 LH 모양)도 한 줄로 보이고, HWPX를 고르면 기관 파일을 받는다(-768)', () => {
+    const pdf: NoticeFile = {
+      fileId: 'DOC-e45ec6cb0e0cfe9d',
+      kind: 'NOTICE',
+      format: 'PDF',
+      categoryLabel: '공고문(PDF)',
+      fileName: '공고문(광주하남1).pdf',
+      openAction: 'PDF_VIEWER',
+      sourceUrl: 'https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69173002',
+      originalFile: null,
+    };
+    const hwpx: NoticeFile = {
+      ...pdf,
+      fileId: 'DOC-URL-c7d094211281',
+      format: 'HWPX',
+      categoryLabel: '공고문(hwp)',
+      fileName: '공고문(광주하남1).hwpx',
+      openAction: 'EXTERNAL_LINK',
+      sourceUrl: 'https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69173001',
+    };
+    const { onFileDownload } = renderTab(createInfo({ files: [pdf, hwpx] }));
+
+    expect(screen.getByText('PDF · HWPX')).toBeTruthy();
+    expect(screen.queryByText('공고문 HWPX')).toBeNull();
+    expect(screen.queryByText(/기관 사이트에서 열기/)).toBeNull();
+    fireEvent.press(screen.getByLabelText('공고문 받기'));
+    fireEvent.press(screen.getByLabelText('공고문 HWPX 받기'));
+    expect(onFileDownload).toHaveBeenLastCalledWith({
+      fileId: hwpx.fileId,
+      format: 'HWPX',
+      openAction: 'EXTERNAL_LINK',
+      sourceUrl: hwpx.sourceUrl,
+    });
+  });
+
   it('형식이 하나인 공고문은 창 없이 바로 받는다', () => {
     const notice = { ...findMockNoticeFiles('N-1').files[0], originalFile: null };
     const { onFileDownload } = renderTab(createInfo({ files: [notice] }));

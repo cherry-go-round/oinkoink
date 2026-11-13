@@ -1099,24 +1099,60 @@ function getNoticeFileFormatName(format: NoticeFileFormat, fileName: string): st
 export type NoticeFileTarget = Pick<NoticeFile, 'fileId' | 'openAction' | 'sourceUrl'>;
 
 /**
- * 줄 설명(-758, Figma 05-4 확정 `2268:2454`). 받는 줄(앱이 받아 둔 파일)은 형식 이름만(오른쪽 내려받기 아이콘이
- * 받는다는 뜻), 기관 원문으로 가는 줄은 「기관 사이트에서 열기」.
+ * 줄 설명(-758·-768, Figma 05-4 확정 `2268:2454`). 받는 파일의 형식 이름만 쓴다(오른쪽 내려받기 아이콘이 받는다는 뜻).
+ * 앱이 받아 두지 못한 기관 원문(`EXTERNAL_LINK`)도 주소가 기관 파일 받기 주소(LH `lhFile.do` 등)라 같게 쓴다.
  */
 function getNoticeFileActionText(
-  target: Pick<NoticeFile, 'openAction' | 'format'>,
+  target: Pick<NoticeFile, 'format'>,
   fileName: string,
 ): string | null {
-  if (target.openAction === 'EXTERNAL_LINK') {
-    return '기관 사이트에서 열기';
-  }
   return getNoticeFileFormatName(target.format, fileName);
+}
+
+const ORIGINAL_DOCUMENT_FORMATS: readonly NoticeFileFormat[] = ['HWP', 'HWPX'];
+
+/** 확장자를 뺀 파일 이름(소문자). 짝 찾기에 쓴다 */
+function getFileNameStem(fileName: string): string {
+  return fileName
+    .trim()
+    .replace(/\.[A-Za-z0-9]{1,5}$/, '')
+    .toLowerCase();
+}
+
+/**
+ * 따로 온 원본을 보기용 PDF에 붙인다(-768). 같은 종류이고 확장자를 뺀 이름이 같은 HWP·HWPX가 있으면
+ * PDF의 `originalFile`로 붙이고 그 줄은 뺀다. LH는 공고문 PDF와 HWPX를 같은 이름으로 함께 올리는데, 수집은
+ * HWPX를 받지 않고(`EXTERNAL_LINK`) 따로 준다(11/13 실서버 71개 중 61개). 백엔드가 붙여 주면 할 일이 없다.
+ */
+function attachSeparateOriginals(files: readonly NoticeFile[]): NoticeFile[] {
+  const attachedIds = new Set<string>();
+  const attached = files.map((file) => {
+    const stem = getFileNameStem(file.fileName);
+    if (file.openAction !== 'PDF_VIEWER' || file.originalFile || stem === '') {
+      return file;
+    }
+    const original = files.find(
+      (candidate) =>
+        candidate.kind === file.kind &&
+        ORIGINAL_DOCUMENT_FORMATS.includes(candidate.format) &&
+        !attachedIds.has(candidate.fileId) &&
+        getFileNameStem(candidate.fileName) === stem,
+    );
+    if (!original) {
+      return file;
+    }
+    attachedIds.add(original.fileId);
+    const { fileId, format, openAction, sourceUrl } = original;
+    return { ...file, originalFile: { fileId, format, openAction, sourceUrl } };
+  });
+  return attached.filter((file) => !attachedIds.has(file.fileId));
 }
 
 /** 문서 줄 설명. 원본도 받을 수 있으면 형식을 잇는다. 예: 'PDF · HWPX' */
 function getDocumentActionText(file: NoticeFile): string | null {
   const text = getNoticeFileActionText(file, file.fileName);
   const original = file.originalFile;
-  if (!text || !original || file.openAction === 'EXTERNAL_LINK') {
+  if (!text || !original) {
     return text;
   }
   const originalFormat = getNoticeFileFormatName(original.format, '');
@@ -1153,11 +1189,13 @@ export interface NoticeFileSections {
  * 파일명이 비었으면 종류 이름 → 기관 라벨 순으로 쓴다.
  */
 export function getNoticeFileSections(files: readonly NoticeFile[]): NoticeFileSections {
-  const documentFiles = files.filter((file) => file.kind !== 'FORM' && file.kind !== 'OTHER');
+  const documentFiles = attachSeparateOriginals(
+    files.filter((file) => file.kind !== 'FORM' && file.kind !== 'OTHER'),
+  );
   const documents = [
     ...documentFiles.filter((file) => file.kind === 'NOTICE'),
     ...documentFiles.filter((file) => file.kind !== 'NOTICE'),
-  ].map((file) => getDocumentRowCopy(file, files));
+  ].map((file) => getDocumentRowCopy(file, documentFiles));
   const formFiles = files.filter((file) => file.kind === 'FORM');
   const parsedForms = formFiles.map((file) => parseNoticeFileName(file.fileName));
   const hasAllNumbers = parsedForms.every((parsed) => parsed.number !== null);
@@ -1174,10 +1212,7 @@ export function getNoticeFileSections(files: readonly NoticeFile[]): NoticeFileS
     };
     const description = original
       ? getNoticeFileActionText(original, '')
-      : getNoticeFileActionText(
-          { openAction: target.openAction, format: file.format },
-          file.fileName,
-        );
+      : getNoticeFileActionText(file, file.fileName);
     return { file, title: `${number}. ${name}`, description, target };
   });
   return { documents, forms };
@@ -1205,12 +1240,8 @@ function getDocumentRowCopy(file: NoticeFile, files: readonly NoticeFile[]): Not
   if (hasDistinctFormats) {
     const formatName = getNoticeFileFormatName(file.format, file.fileName);
     const title = formatName ? `${kindName} ${formatName}` : kindName;
-    // 제목에 형식이 있어 받는 줄 설명(형식 이름)은 겹친다.
-    return {
-      file,
-      title,
-      description: file.openAction === 'EXTERNAL_LINK' ? actionText : null,
-    };
+    // 제목에 형식이 있어 설명(형식 이름)은 겹친다.
+    return { file, title, description: null };
   }
   return parsedName
     ? { file, title: parsedName, description: [kindName, actionText].filter(Boolean).join(' · ') }

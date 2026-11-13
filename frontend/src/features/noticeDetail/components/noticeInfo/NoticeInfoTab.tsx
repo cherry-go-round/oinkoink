@@ -67,8 +67,9 @@ interface FormatChoice {
 /**
  * 공고 정보 탭(Figma 05-4 확정 `2268:2454`, -758): 공고 정보(A14·A10) → 원문·첨부파일 → 제출 양식(A10).
  * 카드·구분선 없이 흰 바탕에 줄만 둔다. 읽고 내는 문서만 보이고 기관이 「기타」로 붙인 첨부는 뺀다(`getNoticeFileSections`).
- * - 파일 줄은 모두 오른쪽 내려받기 아이콘이고 누르면 받는다. 형식이 둘이면(공고문 PDF + 원본 HWP·HWPX)
- *   「공고문 받기」 창(`FileFormatDialog`)에서 고른다. 기관 원문으로만 가는 첨부는 ›.
+ * - 파일 줄은 모두 오른쪽 내려받기 아이콘이고 누르면 받는다. 앱이 받아 두지 못한 기관 원문도 기관 파일 주소를 연다.
+ *   형식이 둘이면(공고문 PDF + 원본 HWP·HWPX, 따로 와도 `getNoticeFileSections`가 붙인다) 「공고문 받기」 창
+ *   (`FileFormatDialog`)에서 고른다(-768).
  * - 앱 안에서 공고문 보기는 화면 아래 「공고 원문 보기」가 맡아 이 탭에는 보기 줄이 없다.
  * - 「기관 공고 페이지」는 기관 게시글 주소(`applyUrl`)라 신청 페이지라 부르지 않는다. 주소가 없으면 줄을 뺀다.
  * 모집지역·문의처·유의사항은 API에 칸이 없어 두지 않는다(-347). 정정 요약은 -214에서 다룬다.
@@ -96,7 +97,7 @@ export function NoticeInfoTab({ info, onFileDownload, onLinkOpen }: NoticeInfoTa
 
   function handleDocumentPress({ file, title }: NoticeFileRowCopy) {
     const { originalFile } = file;
-    if (originalFile && file.openAction !== 'EXTERNAL_LINK') {
+    if (originalFile) {
       setFormatChoice({
         title,
         options: [
@@ -120,7 +121,7 @@ export function NoticeInfoTab({ info, onFileDownload, onLinkOpen }: NoticeInfoTa
         key={copy.file.fileId}
         title={copy.title}
         description={copy.description}
-        mark={copy.file.openAction === 'EXTERNAL_LINK' ? 'move' : 'download'}
+        mark="download"
         onPress={() => handleDocumentPress(copy)}
       />
     );
@@ -172,13 +173,12 @@ export function NoticeInfoTab({ info, onFileDownload, onLinkOpen }: NoticeInfoTa
             <Text style={styles.sectionCount}>{`${forms.length}개`}</Text>
           </View>
           {forms.map(({ file, title, description, target }) => {
-            const mark: RowMark = target.openAction === 'EXTERNAL_LINK' ? 'move' : 'download';
             return (
               <LinkRow
                 key={file.fileId}
                 title={title}
                 description={description}
-                mark={mark}
+                mark="download"
                 onPress={() => onFileDownload(target)}
               />
             );
