@@ -2,6 +2,7 @@
 // 문구는 Jira -538 「11/09 화면 결정」·「11/10 카드 항목 결정」을 따른다.
 
 import { ApiError } from '@/api/apiError';
+import { calculatePyeong } from '@/features/noticeDetail/areaUnit';
 import { getHouseTypeKey } from '@/features/noticeDetail/floorPlans';
 import { getUnitDisplayName } from '@/features/noticeDetail/complexMap';
 import { formatWon, formatWonRange } from '@/features/noticeDetail/labels';
@@ -173,7 +174,12 @@ export function getHouseRentLine(house: HouseLike): string {
  * 실제 전용면적은 저장 확인의 「전용면적」 줄에 따로 보인다(-560).
  */
 export function getHouseTitle(house: HouseLike): string {
-  return `${getUnitDisplayName(house.name, house.complex?.name)} · ${getHouseTypeLabel(house.houseType)}`;
+  return `${getHouseName(house)} · ${getHouseTypeLabel(house.houseType)}`;
+}
+
+/** 주택형 없이 단지 이름만. 찜 1개 팝업 한 줄에 쓴다(Figma 05-2 확정 `2311:21057`, -769) */
+export function getHouseName(house: HouseLike): string {
+  return getUnitDisplayName(house.name, house.complex?.name);
 }
 
 /** 주택형 표기. 숫자뿐이면(「29」) 「29㎡」, 그 밖(「26A」·「29S」)은 원문 그대로 */
@@ -206,6 +212,21 @@ export function findCardFloorPlan(
 export function getHouseDistrict(house: HouseLike): string | null {
   const parts = house.regionLabel?.split(' ').filter(Boolean) ?? [];
   return parts.length > 1 ? parts[parts.length - 1] : (parts[0] ?? null);
+}
+
+/**
+ * 찜 1개 팝업의 주택 한 줄(-769). 「강동구 · 전용 36.71㎡ · 11평」. 값이 없는 칸은 뺀다.
+ * 찜(F1)에는 동이 없어 자치구까지만 쓴다.
+ */
+export function getHouseSummaryLine(house: HouseLike): string {
+  const area = house.exclusiveAreaM2;
+  return [
+    getHouseDistrict(house),
+    area !== null ? `전용 ${area}㎡` : null,
+    area !== null ? `${calculatePyeong(area)}평` : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(' · ');
 }
 
 /**

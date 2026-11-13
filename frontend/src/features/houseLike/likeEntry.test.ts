@@ -2,8 +2,9 @@ import type { RentConditionRow } from '@/features/noticeDetail/types';
 
 import {
   findHouseLike,
-  getLikeEntryCopy,
+  getLikeEntryAction,
   getLikedPopupCopy,
+  getWorldCupNeedMoreCopy,
   isUnitLiked,
   listHouseTypeOptions,
   listLikeChanges,
@@ -57,34 +58,35 @@ function createLike(like: Partial<HouseLike>): HouseLike {
   };
 }
 
-describe('getLikeEntryCopy', () => {
-  it('찜 개수에 따라 입구 문구와 누를 수 있는지가 바뀐다', () => {
-    expect(getLikeEntryCopy(0)).toEqual({
-      text: '마음에 드는 주택을 찜해 봐요!',
-      description: null,
-      isPressable: false,
-      isWorldCup: false,
+describe('getLikeEntryAction', () => {
+  it('찜 0·1개는 가운데 팝업, 2개 이상은 월드컵을 연다', () => {
+    expect(getLikeEntryAction(0)).toBe('NO_LIKES_DIALOG');
+    expect(getLikeEntryAction(1)).toBe('ONE_MORE_DIALOG');
+    expect(getLikeEntryAction(2)).toBe('OPEN_WORLD_CUP');
+    expect(getLikeEntryAction(5)).toBe('OPEN_WORLD_CUP');
+  });
+});
+
+describe('getWorldCupNeedMoreCopy', () => {
+  it('찜 0개와 1개에 맞는 제목·설명·버튼을 준다', () => {
+    expect(getWorldCupNeedMoreCopy(0)).toEqual({
+      title: '찜한 주택이 아직 없어요',
+      description: '마음에 드는 주택을 2개 이상 찜하면\n주택 이상형 월드컵을 시작할 수 있어요.',
+      buttonLabel: '주택 둘러보기',
     });
-    expect(getLikeEntryCopy(1)).toEqual({
-      text: '찜한 주택 1개 저장하기',
-      description: null,
-      isPressable: true,
-      isWorldCup: false,
-    });
-    expect(getLikeEntryCopy(4)).toEqual({
-      text: '주택 이상형 월드컵',
-      description: '찜한 주택 중 가장 마음에 드는 곳을 골라보세요.',
-      isPressable: true,
-      isWorldCup: true,
+    expect(getWorldCupNeedMoreCopy(1)).toEqual({
+      title: '하나 더 찜하면 시작할 수 있어요',
+      description: '주택 이상형 월드컵에서\n찜한 주택을 비교해 보세요.',
+      buttonLabel: '하나 더 찜하기',
     });
   });
 });
 
 describe('getLikedPopupCopy', () => {
-  it('1개면 1개 더 찜하라고, 2개 이상이면 월드컵으로 안내한다', () => {
+  it('1개면 저장 버튼 없이 1개 더 찜하라고, 2개 이상이면 월드컵으로 안내한다', () => {
     expect(getLikedPopupCopy(1)).toEqual({
-      description: '지금 찜한 주택은 1개예요. 1개 더 찜하면 이상형 월드컵을 할 수 있어요.',
-      primaryLabel: '찜한 주택 1개 저장하기',
+      description: '지금 찜한 주택은 1개예요.\n1개 더 찜하면 주택 이상형 월드컵을 할 수 있어요.',
+      primaryLabel: null,
     });
     expect(getLikedPopupCopy(3)).toEqual({
       description: '이 공고에서 찜한 주택이 3개예요.',
