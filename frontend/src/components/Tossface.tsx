@@ -31,8 +31,8 @@ export type TossfaceName = keyof typeof TOSSFACE_SOURCES;
 
 interface TossfaceProps {
   name: TossfaceName;
-  /** 칩 안 16, 경로 타임라인 24, 출퇴근 칸 안내 28, 주택 이상형 월드컵 띠 32 */
-  size: 16 | 24 | 28 | 32;
+  /** 칩 안 16, 경로 타임라인 24, 출퇴근 칸 안내 28, 주택 이상형 월드컵 띠 32, 월드컵 찜 0·1개 팝업 48 */
+  size: 16 | 24 | 28 | 32 | 48;
   style?: StyleProp<ImageStyle>;
 }
 

@@ -10,53 +10,54 @@ import type { HouseLike } from './types';
 /** 이상형 월드컵을 할 수 있는 최소 찜 개수 */
 const WORLD_CUP_MIN_LIKES = 2;
 
-export interface LikeEntryCopy {
-  text: string;
-  /** 제목 아래 설명. 월드컵을 할 수 있을 때만 있다 */
-  description: string | null;
-  /** 0개면 누르지 않는다 */
-  isPressable: boolean;
-  /** 월드컵을 할 수 있으면 🏆 띠(-766), 아니면 하트 */
-  isWorldCup: boolean;
+/** 주택 탭 맨 아래 월드컵 띠 문구(01-1). 찜 개수와 상관없이 같은 모양이다(-769). */
+export const LIKE_ENTRY_TITLE = '주택 이상형 월드컵';
+export const LIKE_ENTRY_DESCRIPTION = '찜한 주택 중 가장 마음에 드는 곳을 골라보세요.';
+
+/** 띠를 눌렀을 때 할 일. 찜이 2개 미만이면 월드컵 대신 가운데 팝업으로 이유를 알린다(-769) */
+export type LikeEntryAction = 'NO_LIKES_DIALOG' | 'ONE_MORE_DIALOG' | 'OPEN_WORLD_CUP';
+
+export function getLikeEntryAction(likeCount: number): LikeEntryAction {
+  if (likeCount <= 0) {
+    return 'NO_LIKES_DIALOG';
+  }
+  return likeCount < WORLD_CUP_MIN_LIKES ? 'ONE_MORE_DIALOG' : 'OPEN_WORLD_CUP';
 }
 
-/** 주택 탭 목록·지도 맨 아래 입구(01-1, -766에서 머리 아래에서 옮김). */
-export function getLikeEntryCopy(likeCount: number): LikeEntryCopy {
+export interface WorldCupNeedMoreCopy {
+  title: string;
+  description: string;
+  buttonLabel: string;
+}
+
+/** 찜 0·1개 가운데 팝업(Figma 05-2 확정 `2311:20926`·`2311:21057`). 설명 줄바꿈은 시안 그대로다 */
+export function getWorldCupNeedMoreCopy(likeCount: number): WorldCupNeedMoreCopy {
   if (likeCount <= 0) {
     return {
-      text: '마음에 드는 주택을 찜해 봐요!',
-      description: null,
-      isPressable: false,
-      isWorldCup: false,
-    };
-  }
-  if (likeCount < WORLD_CUP_MIN_LIKES) {
-    return {
-      text: `찜한 주택 ${likeCount}개 저장하기`,
-      description: null,
-      isPressable: true,
-      isWorldCup: false,
+      title: '찜한 주택이 아직 없어요',
+      description: '마음에 드는 주택을 2개 이상 찜하면\n주택 이상형 월드컵을 시작할 수 있어요.',
+      buttonLabel: '주택 둘러보기',
     };
   }
   return {
-    text: '주택 이상형 월드컵',
-    description: '찜한 주택 중 가장 마음에 드는 곳을 골라보세요.',
-    isPressable: true,
-    isWorldCup: true,
+    title: '하나 더 찜하면 시작할 수 있어요',
+    description: '주택 이상형 월드컵에서\n찜한 주택을 비교해 보세요.',
+    buttonLabel: '하나 더 찜하기',
   };
 }
 
 export interface LikedPopupCopy {
   description: string;
-  primaryLabel: string;
+  /** 기본 버튼(월드컵 하기). 찜이 2개 미만이면 null — 「더 둘러볼게요」가 기본 버튼이 된다(-769) */
+  primaryLabel: string | null;
 }
 
-/** 03·03-1 찜 직후 팝업. 개수는 F2 응답 `likeCount`다. */
+/** 03·03-1 찜 직후 팝업. 개수는 F2 응답 `likeCount`다. 찜 1개로 바로 저장하는 길은 없다(11/13 확정). */
 export function getLikedPopupCopy(likeCount: number): LikedPopupCopy {
   if (likeCount < WORLD_CUP_MIN_LIKES) {
     return {
-      description: `지금 찜한 주택은 ${likeCount}개예요. 1개 더 찜하면 이상형 월드컵을 할 수 있어요.`,
-      primaryLabel: `찜한 주택 ${likeCount}개 저장하기`,
+      description: `지금 찜한 주택은 ${likeCount}개예요.\n1개 더 찜하면 주택 이상형 월드컵을 할 수 있어요.`,
+      primaryLabel: null,
     };
   }
   return {

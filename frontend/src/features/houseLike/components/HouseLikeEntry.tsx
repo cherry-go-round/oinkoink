@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -9,14 +8,15 @@ import { Icon } from '@/components/Icon';
 import { Tossface } from '@/components/Tossface';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
+import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { useHouseLikes } from '../hooks/useHouseLikes';
 import { useSaveHouse } from '../hooks/useSaveHouse';
-import { getLikeEntryCopy } from '../likeEntry';
+import { getLikeEntryAction, LIKE_ENTRY_DESCRIPTION, LIKE_ENTRY_TITLE } from '../likeEntry';
 import { openWorldCup } from '../navigation';
 import { getHouseRentLine, getHouseTitle } from '../worldCup';
+import { WorldCupNeedMoreDialog } from './WorldCupNeedMoreDialog';
 
 /** 띠 누름(Figma 주택 탭 확정 주석 ⑧): 0.98배, 100ms. 공고 카드 누름과 같다 */
 const PRESSED_SCALE = 0.98;
@@ -36,8 +36,8 @@ interface HouseLikeEntryProps {
  * 주택 탭 목록·지도 맨 아래 한 줄(-766에서 머리 아래에서 옮김). 찜 목록(F1)을 받지 못했으면 숨긴다.
  * - 저장한 주택이 있으면 06 「이 공고에 저장한 주택」 상자(Figma 09 `1776:2987`): 주택명·보증금·월세,
  *   「주택 바로보기 ›」·「다시 고르기」(찜한 주택으로 월드컵을 다시 한다), 그 아래 「저장 취소」(F5, 찜은 남는다, -561)
- * - 없으면 01-1 월드컵 입구 한 줄(Figma 09 `1776:185`): 0개 안내만, 1개 저장 확인, 2개 이상 🏆 주택 이상형 월드컵
- *   (모양은 Figma 주택 탭 확정 `2271:19736`, -766)
+ * - 없으면 🏆 주택 이상형 월드컵 띠(Figma 주택 탭 확정 `2271:19736`, -766). 찜 개수와 상관없이 같은 모양이고 늘 누를 수
+ *   있다. 2개 이상이면 월드컵으로, 0·1개면 가운데 팝업으로 이유를 알린다(Figma 05-2 확정 ① 줄, -769)
  */
 export function HouseLikeEntry({
   noticeId,
@@ -51,6 +51,7 @@ export function HouseLikeEntry({
   const [isClearing, setIsClearing] = useState(false);
   const isReduceMotion = useReduceMotion();
   const [scale] = useState(() => new Animated.Value(1));
+  const [isNeedMoreOpen, setIsNeedMoreOpen] = useState(false);
 
   async function handleClearConfirm() {
     setIsClearConfirmOpen(false);
@@ -117,33 +118,13 @@ export function HouseLikeEntry({
   }
 
   const { likeCount } = data;
-  const copy = getLikeEntryCopy(likeCount);
-  const content = (
-    <>
-      {copy.isWorldCup ? (
-        <Tossface name="trophy" size={32} />
-      ) : (
-        <Image
-          source={
-            likeCount > 0
-              ? require('@/assets/icons/heart-filled.svg')
-              : require('@/assets/icons/heart.svg')
-          }
-          style={styles.heart}
-        />
-      )}
-      <View style={styles.text}>
-        <Text style={[styles.title, copy.isPressable && styles.pressableTitle]}>{copy.text}</Text>
-        {copy.description ? <Text style={styles.description}>{copy.description}</Text> : null}
-      </View>
-      {copy.isPressable ? (
-        <Icon name="chevron-right" size={20} color={colors.iconInactive} />
-      ) : null}
-    </>
-  );
 
-  if (!copy.isPressable) {
-    return <View style={styles.container}>{content}</View>;
+  function handleBandPress() {
+    if (getLikeEntryAction(likeCount) === 'OPEN_WORLD_CUP') {
+      openWorldCup(noticeId, trackId);
+    } else {
+      setIsNeedMoreOpen(true);
+    }
   }
 
   function animateScale(toValue: number) {
@@ -154,25 +135,34 @@ export function HouseLikeEntry({
   }
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => openWorldCup(noticeId, trackId)}
-      onPressIn={() => animateScale(PRESSED_SCALE)}
-      onPressOut={() => animateScale(1)}
-    >
-      {({ pressed }) => (
-        <Animated.View
-          style={[
-            styles.container,
-            styles.pressableContainer,
-            pressed && styles.pressed,
-            { transform: [{ scale }] },
-          ]}
-        >
-          {content}
-        </Animated.View>
-      )}
-    </Pressable>
+    <>
+      <Pressable
+        accessibilityRole="button"
+        onPress={handleBandPress}
+        onPressIn={() => animateScale(PRESSED_SCALE)}
+        onPressOut={() => animateScale(1)}
+      >
+        {({ pressed }) => (
+          <Animated.View
+            style={[styles.container, pressed && styles.pressed, { transform: [{ scale }] }]}
+          >
+            <Tossface name="trophy" size={32} />
+            <View style={styles.text}>
+              <Text style={styles.title}>{LIKE_ENTRY_TITLE}</Text>
+              <Text style={styles.description}>{LIKE_ENTRY_DESCRIPTION}</Text>
+            </View>
+            <Icon name="chevron-right" size={20} color={colors.iconInactive} />
+          </Animated.View>
+        )}
+      </Pressable>
+      {isNeedMoreOpen ? (
+        <WorldCupNeedMoreDialog
+          likeCount={likeCount}
+          likedHouse={likeCount === 1 ? (data.likes[0] ?? null) : null}
+          onClose={() => setIsNeedMoreOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -186,17 +176,10 @@ const styles = StyleSheet.create({
     paddingLeft: spacing[16],
     paddingRight: spacing[12],
     borderRadius: radius[20],
-    backgroundColor: colors.bgSubtle,
-  },
-  pressableContainer: {
     backgroundColor: colors.bgInfo,
   },
   pressed: {
     opacity: 0.8,
-  },
-  heart: {
-    width: sizes.iconLarge,
-    height: sizes.iconLarge,
   },
   text: {
     flex: 1,
@@ -204,9 +187,6 @@ const styles = StyleSheet.create({
   },
   title: {
     ...textStyles.body16Bold,
-    color: colors.textPrimary,
-  },
-  pressableTitle: {
     color: colors.textAccent,
   },
   description: {

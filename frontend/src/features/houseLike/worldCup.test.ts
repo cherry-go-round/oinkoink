@@ -5,6 +5,7 @@ import {
   findCardFloorPlan,
   getAppealText,
   getHouseDistrict,
+  getHouseSummaryLine,
   getHouseRentLine,
   getHouseRentText,
   getHouseTitle,
@@ -191,6 +192,22 @@ describe('카드 글자', () => {
     ).toBe('과천지식정보타운 S12블록 B04-1 · 16A');
     expect(getHouseDistrict(house)).toBe('강서구');
     expect(getHouseDistrict(createHouse('가', { regionLabel: null }))).toBeNull();
+  });
+
+  it('찜 1개 팝업 한 줄은 자치구 · 전용면적 · 평이고 없는 칸은 뺀다', () => {
+    expect(
+      getHouseSummaryLine(
+        createHouse('가', { regionLabel: '서울특별시 강동구', exclusiveAreaM2: 36.71 }),
+      ),
+    ).toBe('강동구 · 전용 36.71㎡ · 11평');
+    expect(getHouseSummaryLine(createHouse('가', { regionLabel: null, exclusiveAreaM2: 26 }))).toBe(
+      '전용 26㎡ · 8평',
+    );
+    expect(
+      getHouseSummaryLine(
+        createHouse('가', { regionLabel: '서울특별시 강서구', exclusiveAreaM2: null }),
+      ),
+    ).toBe('강서구');
   });
 });
 
