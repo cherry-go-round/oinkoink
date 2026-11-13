@@ -152,7 +152,8 @@ export function PlaceAddSheet({
                           isUsed && styles.usedChipLabel,
                         ]}
                       >
-                        {isUsed ? `${option}(저장됨)` : option}
+                        {/* 이미 있는 이름은 글자 그대로 흐리게만 둔다. 「저장됨」은 주택 저장 배지와 헷갈려 붙이지 않는다(-781) */}
+                        {option}
                       </Text>
                     </Pressable>
                   );
