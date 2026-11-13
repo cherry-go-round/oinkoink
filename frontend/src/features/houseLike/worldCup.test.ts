@@ -10,7 +10,6 @@ import {
   getSaveErrorNotice,
   getSavedHouseDeadlineText,
   getWorldCupRoundLabel,
-  getWorldCupStartLabel,
   startWorldCup,
 } from './worldCup';
 import type { HouseLike, HouseLikeNearby, SavedHouseItem } from './types';
@@ -97,12 +96,6 @@ describe('이상형 월드컵 대진', () => {
   it('찜 1개는 대결 없이 바로 우승이다', () => {
     const house = createHouse('가');
     expect(startWorldCup([house]).champion).toBe(house);
-  });
-
-  it('시작 버튼은 대진 크기로 이름을 붙인다', () => {
-    expect(getWorldCupStartLabel(2)).toBe('결승 시작하기');
-    expect(getWorldCupStartLabel(3)).toBe('4강 시작하기');
-    expect(getWorldCupStartLabel(5)).toBe('8강 시작하기');
   });
 });
 

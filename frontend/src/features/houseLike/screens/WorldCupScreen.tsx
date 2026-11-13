@@ -40,11 +40,11 @@ import {
   getSaveErrorNotice,
   getSavedHouseDeadlineText,
   getWorldCupRoundLabel,
-  getWorldCupStartLabel,
+  WORLD_CUP_START_LABEL,
   startWorldCup,
   type WorldCupState,
 } from '../worldCup';
-import { findNearestStation, listDuelRows } from '../worldCupCompare';
+import { findNearestStation, listDuelRows, NO_STATION_TEXT } from '../worldCupCompare';
 
 interface WorldCupScreenProps {
   noticeId: string;
@@ -305,7 +305,7 @@ function WorldCupStart({ houses, onStartPress, onBackPress }: WorldCupStartProps
         </View>
       </ScrollView>
       <View style={styles.bottomActions}>
-        <Button label={getWorldCupStartLabel(houses.length)} onPress={onStartPress} />
+        <Button label={WORLD_CUP_START_LABEL} onPress={onStartPress} />
         <Pressable accessibilityRole="button" onPress={onBackPress} style={styles.textButton}>
           <Text style={styles.textButtonLabel}>주택 더 보기</Text>
         </Pressable>
@@ -362,12 +362,12 @@ function WorldCupResult({
               </Text>
             </View>
           ))}
-          {station ? (
-            <View style={styles.resultRow}>
-              <Text style={styles.resultLabel}>가까운 역</Text>
-              <Text style={styles.resultValue}>{`${station.name} ${station.distanceText}`}</Text>
-            </View>
-          ) : null}
+          <View style={styles.resultRow}>
+            <Text style={styles.resultLabel}>가까운 역</Text>
+            <Text style={[styles.resultValue, !station && styles.resultValueMissing]}>
+              {station ? `${station.name} ${station.distanceText}` : NO_STATION_TEXT}
+            </Text>
+          </View>
           <View style={styles.resultDivider} />
           <Pressable accessibilityRole="button" onPress={onDetailPress} style={styles.detailLink}>
             <LinkLabel label="주택 상세 보기" style={styles.detailLinkLabel} />
@@ -471,9 +471,12 @@ const styles = StyleSheet.create({
     ...textStyles.body14Medium,
     color: colors.textSecondary,
   },
+  // Figma `2294:20111` Body: 위 12 · 좌우 20 · 아래 20, 사이 12
   duelContent: {
     gap: spacing[12],
-    padding: spacing[20],
+    paddingTop: spacing[12],
+    paddingHorizontal: spacing[20],
+    paddingBottom: spacing[20],
   },
   duelGuide: {
     ...textStyles.title18Bold,
@@ -495,9 +498,11 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Bold,
     color: colors.textSecondary,
   },
+  // 카드 아래 8 · 글자 22 · 아래 8(Figma 텍스트 버튼 34). 앞 gap 12와 합쳐 카드에서 16 떨어진다
   compareLink: {
     alignSelf: 'center',
-    paddingVertical: spacing[8],
+    paddingTop: spacing[4],
+    paddingBottom: spacing[8],
   },
   compareLinkLabel: {
     ...textStyles.body14Regular,

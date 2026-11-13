@@ -164,14 +164,15 @@ describe('listDuelFacilities', () => {
   ]);
 
   it('버스·대형마트·병원과 신청 유형별 네 번째 칸을 만든다', () => {
+    // 카드 칸이 좁아 버스 정류장은 Figma처럼 「버스」로 줄여 쓴다
     expect(listDuelFacilities(mine, rival, 'YOUTH').map((item) => item.label)).toEqual([
-      '버스 정류장',
+      '버스',
       '대형마트',
       '병원',
       '편의점',
     ]);
     expect(listDuelFacilities(mine, rival, 'NEWLYWED').map((item) => item.label)).toEqual([
-      '버스 정류장',
+      '버스',
       '대형마트',
       '병원',
       '어린이집',

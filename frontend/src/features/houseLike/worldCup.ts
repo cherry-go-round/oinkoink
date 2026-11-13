@@ -82,11 +82,8 @@ export function getWorldCupRoundLabel(state: WorldCupState): string {
   return `${state.roundSize}강 · ${state.matchIndex + 1}/${state.matches.length}`;
 }
 
-/** 시작 버튼. 예: 「4강 시작하기」, 둘이면 「결승 시작하기」 */
-export function getWorldCupStartLabel(likeCount: number): string {
-  const roundSize = getBracketSize(likeCount);
-  return roundSize <= 2 ? '결승 시작하기' : `${roundSize}강 시작하기`;
-}
+/** 시작 버튼. 찜 개수와 상관없이 「시작하기」다(11/13: 「8강 시작하기」처럼 회차를 쓰지 않는다). */
+export const WORLD_CUP_START_LABEL = '시작하기';
 
 export interface HouseRentText {
   deposit: string;

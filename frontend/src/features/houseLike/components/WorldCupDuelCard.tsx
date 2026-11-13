@@ -8,11 +8,12 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import type { HouseLike } from '../types';
-import { getHouseDistrict, getHouseName } from '../worldCup';
+import { getHouseName } from '../worldCup';
 import {
   findNearestStation,
   listDuelFacilities,
   listDuelRows,
+  NO_STATION_TEXT,
   type DuelFacility,
 } from '../worldCupCompare';
 
@@ -60,7 +61,6 @@ export function WorldCupDuelCard({
   onPress,
 }: WorldCupDuelCardProps) {
   const station = findNearestStation(house);
-  const district = getHouseDistrict(house);
   const rows = listDuelRows(house, rival, commuteMinutes, rivalCommuteMinutes);
   const facilities = listDuelFacilities(house, rival, applicantType);
 
@@ -94,9 +94,9 @@ export function WorldCupDuelCard({
           <Text style={styles.stationName}>{station.name}</Text>
           <Text style={styles.stationDistance}>{station.distanceText}</Text>
         </View>
-      ) : district ? (
-        <Text style={styles.stationName}>{district}</Text>
-      ) : null}
+      ) : (
+        <Text style={styles.noStation}>{NO_STATION_TEXT}</Text>
+      )}
 
       <View style={styles.rows}>
         {rows.map((row) => (
@@ -156,8 +156,10 @@ const styles = StyleSheet.create({
   cardPressed: {
     opacity: 0.9,
   },
+  // 공고 상세 주택 카드(`RecruitUnitCard`)와 같은 단 수: 이름 16 Bold · 금액 값 14 Bold.
+  // Figma 대결 카드(18/16)보다 한 단 작아 세로 800인 폰에서도 두 카드가 들어간다(-790).
   title: {
-    ...textStyles.title18Bold,
+    ...textStyles.body16Bold,
     color: colors.textPrimary,
   },
   station: {
@@ -184,12 +186,15 @@ const styles = StyleSheet.create({
   },
   stationName: {
     ...textStyles.body14Medium,
-    marginTop: spacing[4],
     color: colors.textSecondary,
+  },
+  noStation: {
+    ...textStyles.body14Regular,
+    marginTop: spacing[4],
+    color: colors.textMuted,
   },
   stationDistance: {
     ...textStyles.body14Regular,
-    marginTop: spacing[4],
     color: colors.textMuted,
   },
   rows: {
@@ -206,7 +211,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   rowValue: {
-    ...textStyles.body16Bold,
+    ...textStyles.body14Bold,
     color: colors.textPrimary,
   },
   rowValueMissing: {

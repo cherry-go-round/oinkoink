@@ -14,9 +14,16 @@ const NO_VALUE_TEXT = '정보 없음';
 const NOTICE_ONLY_TEXT = '공고문 확인';
 /** 반경(지하철·시설 1km, 버스 500m) 밖 */
 const OUT_OF_RANGE_TEXT = '1km 밖';
+/** 1km 안에 역이 없을 때 가까운 역 자리에 적는 글. 생활환경 비교 시트와 같은 말이다(-790) */
+export const NO_STATION_TEXT = `지하철역 ${OUT_OF_RANGE_TEXT}`;
 
 /** 대결 카드 주변 시설 네 번째 칸: 청년·대학생은 편의점, 신혼부부·한부모는 어린이집(Figma 확정 메모 11/13) */
 const FAMILY_APPLICANT_TYPES: readonly ApplicantType[] = ['NEWLYWED', 'SINGLE_PARENT'];
+
+/** 대결 카드 시설 칸의 짧은 이름(Figma `2294:20111`: 「버스」). 칸이 좁아 시트보다 줄여 쓴다 */
+const SHORT_PLACE_LABELS: Record<string, string> = {
+  BUS: '버스',
+};
 
 /** 생활환경 종류 이름. F1이 그 종류를 주지 않아도 줄 이름은 보여야 해서 코드에 둔다 */
 const PLACE_LABELS: Record<string, string> = {
@@ -225,7 +232,10 @@ export function listDuelFacilities(
 ): DuelFacility[] {
   const fourthCode =
     applicantType && FAMILY_APPLICANT_TYPES.includes(applicantType) ? 'PS3' : 'CS2';
-  return ['BUS', 'MT1', 'HP8', fourthCode].map((code) => createFacility(code, house, rival));
+  return ['BUS', 'MT1', 'HP8', fourthCode].map((code) => {
+    const facility = createFacility(code, house, rival);
+    return { ...facility, label: SHORT_PLACE_LABELS[code] ?? facility.label };
+  });
 }
 
 export interface LifestyleGroup {
