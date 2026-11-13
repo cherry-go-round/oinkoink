@@ -44,6 +44,8 @@ _TRAILING = (
     (re.compile(r"\s+[가-힣]*\s*추가\s*$"), PostKind.MARKED),
 )
 _SPACES = re.compile(r"\s+")
+# 맨 앞 괄호 안 표시 낱말 앞의 날짜(공백을 지운 뒤). 「'26.10.21.」·「2026.10.21.」
+_MARK_DATE = re.compile(r"^'?(?:\d{4}|\d{2})[.\-]\d{1,2}[.\-]\d{1,2}\.?")
 # 공고일 낱말. 「2026. 8. 28.」·「26. 1.30.」·「2026.11.05」·「2025.12.31.공고」
 _DATE_TEXT = r"(\d{4}|\d{2})\s*[.\-]\s*(\d{1,2})\s*[.\-]\s*(\d{1,2})\s*\.?\s*(?:공고)?"
 _DATE = re.compile(_DATE_TEXT)
@@ -57,7 +59,8 @@ def _read_leading(title: str) -> tuple[PostKind, int] | None:
     found = _LEADING.match(title)
     if found is None:
         return None
-    word = re.sub(r"[\s_]", "", found.group(1))
+    # 정정 날짜를 앞에 쓴 표시: "('26.10.21. 정정)"(757 LH 창녕영산 937)
+    word = _MARK_DATE.sub("", re.sub(r"[\s_]", "", found.group(1)))
     for prefix, kind in _LEADING_KINDS:
         if word.startswith(prefix):
             return kind, found.end()
@@ -91,8 +94,14 @@ def normalize_notice_name(title: str) -> str:
 
 
 def read_notice_date(title: str) -> date | None:
-    """제목의 첫 공고일. 없거나 날짜가 아니면 None. 두 자리 연도는 2000년대로 본다."""
-    found = _DATE.search(title.translate(_BRACKETS))
+    """제목의 첫 공고일. 없거나 날짜가 아니면 None. 두 자리 연도는 2000년대로 본다.
+
+    맨 앞 정정 표시의 날짜(「('26.10.21. 정정)」, 757)는 정정일이라 표시를 뗀 뒤 찾는다.
+    """
+    text = title.translate(_BRACKETS)
+    while (leading := _read_leading(text)) is not None:
+        text = text[leading[1] :]
+    found = _DATE.search(text)
     if found is None:
         return None
     year, month, day = (int(part) for part in found.groups())

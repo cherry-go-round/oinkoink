@@ -151,6 +151,28 @@ def test_sh_correction_does_not_match_other_notice(correction: str, other: str) 
     assert find_original(correction, PRODUCT, [("A", other, PRODUCT)]) is None
 
 
+def test_dated_leading_correction_mark_matches_earlier_correction() -> None:
+    """757 LH 창녕영산: 「('26.10.21. 정정)」은 정정 표시이고 그 날짜는 공고일이 아니다."""
+    earlier = "[정정공고](정정) 창녕영산 1BL 행복주택 예비입주자 모집 공고 ('26.10.07. 공고)"
+    later = (
+        "[정정공고]('26.10.21. 정정) 창녕영산 1BL 행복주택 예비입주자 모집 공고 ('26.10.07. 공고)"
+    )
+    product = "LH|HAPPY|행복주택"
+
+    assert read_post_kind("('26.10.21. 정정) 창녕영산 1BL 행복주택") == PostKind.CORRECTION
+    assert normalize_notice_name(later) == normalize_notice_name(earlier)
+    assert read_notice_date(later) == date(2026, 10, 7)
+    assert find_original(later, product, [("63", earlier, product)]) == "63"
+
+
+def test_dated_leading_bracket_without_mark_stays() -> None:
+    """날짜가 앞에 있어도 표시 낱말이 없는 괄호는 공고명에 남는다."""
+    title = "(26.10.21. 인천지역본부) 일반 매입임대주택 입주자 모집 공고"
+
+    assert read_post_kind(title) == PostKind.ORIGINAL
+    assert normalize_notice_name(title).startswith("(26.10.21. 인천지역본부)")
+
+
 def test_read_notice_date() -> None:
     assert read_notice_date("모집공고(26. 1.30.)") == date(2026, 1, 30)
     assert read_notice_date("모집공고 (2025. 4. 25. 공고)") == date(2025, 4, 25)
