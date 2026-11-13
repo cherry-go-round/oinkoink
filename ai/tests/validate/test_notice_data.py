@@ -1,5 +1,6 @@
 """공고 단위 마무리의 데이터 객체(230): 모집단위 합치기, 경로 맞추기, 같은 키, 선정방식 ④."""
 
+import hashlib
 from datetime import date, datetime
 
 from oinkoink_ai.extract.convert import PENDING_TRACK_ID
@@ -76,6 +77,16 @@ def _prep(*tracks: ApplyTrack) -> NoticePrep:
         recruit_units=[whole],
         track_words={t.apply_track_id: (t.source_label, "일반") for t in tracks},
     )
+
+
+def _uid(natural_key: str) -> str:
+    """확정된 모집단위 id: 공고 버전과 공백을 뺀 이름표의 sha1 앞 8자(770)."""
+    digest = hashlib.sha1("".join(natural_key.split()).encode()).hexdigest()[:8]
+    return f"RU-{NV.removeprefix('NV-')}-{digest}"
+
+
+GANGDONG = _uid("강동리엔파크 11단지|강동구")
+INSUBONG = _uid("인수봉로 72길 15-18 해피하우스|강동구")
 
 
 def _unit(unit_id: str, name: str = "강동리엔파크 11단지", evidence=EVIDENCE) -> RecruitUnit:
@@ -163,13 +174,13 @@ def test_units_from_bundles_are_merged_and_refs_renamed() -> None:
     data = finish_notice_data([first, second], [], _prep(YOUTH, ELDERLY))
 
     [unit] = data.recruit_units
-    assert unit.recruit_unit_id == "RU-a-B11-01" and unit.recruit_group_id == "RG-SH1-1"
+    assert unit.recruit_unit_id == GANGDONG and unit.recruit_group_id == "RG-SH1-1"
     assert unit.evidence_clause_ids == ["C-aaaaaaaa-0001", "C-aaaaaaaa-0002"]
     [allocation] = data.supply_allocations
     assert allocation.apply_track_id == ELDERLY.apply_track_id
     assert allocation.natural_key == "강동리엔파크 11단지|강동구|29S|ELDERLY|GENERAL|DEFAULT"
     [rent] = data.rent_conditions
-    assert rent.recruit_unit_id == "RU-a-B11-01"  # 다른 묶음의 같은 모집단위로 바뀐다
+    assert rent.recruit_unit_id == GANGDONG  # 다른 묶음의 같은 모집단위로 바뀐다
     assert rent.apply_track_id == YOUTH.apply_track_id
     assert rent.natural_key == "강동리엔파크 11단지|강동구|29|INCOME=PRESENT|YOUTH|GENERAL|DEFAULT"
 
@@ -190,8 +201,8 @@ def test_unit_named_with_bundle_id_moves_to_first_unit() -> None:
         _prep(YOUTH),
     )
 
-    assert [u.recruit_unit_id for u in data.recruit_units] == ["RU-a-B11-01"]
-    assert data.supply_allocations[0].recruit_unit_id == "RU-a-B11-01"
+    assert [u.recruit_unit_id for u in data.recruit_units] == [GANGDONG]
+    assert data.supply_allocations[0].recruit_unit_id == GANGDONG
     assert any("묶음 id(B24-2)" in mark for mark in data.marks)
 
 
@@ -200,7 +211,7 @@ def test_only_bundle_id_units_are_kept() -> None:
     extraction = DataExtraction(bundle_id="B24", recruit_units=[_unit("RU-a-B24-01", name="B24")])
     data = finish_notice_data([extraction], [], _prep(YOUTH))
 
-    assert [u.recruit_unit_id for u in data.recruit_units] == ["RU-a-B24-01"]
+    assert [u.recruit_unit_id for u in data.recruit_units] == [_uid("B24|강동구")]
 
 
 def test_units_with_same_road_address_are_merged() -> None:
@@ -230,11 +241,11 @@ def test_units_with_same_road_address_are_merged() -> None:
 
     # 위치 칸이 찬 쪽이 남고, 번지가 다른 주소(40-8·40-12)는 따로 둔다
     assert [u.recruit_unit_id for u in data.recruit_units] == [
-        "RU-a-B02-02",
-        "RU-a-B01-01",
-        "RU-a-B01-02",
+        _uid("삼양로 123길 40-8 해피하우스|강동구"),
+        INSUBONG,
+        _uid("삼양로 123길 40-12 해피하우스|강동구"),
     ]
-    assert data.rent_conditions[0].recruit_unit_id == "RU-a-B01-01"
+    assert data.rent_conditions[0].recruit_unit_id == INSUBONG
     assert any("같은 주소 모집단위 RU-a-B02-01" in mark for mark in data.marks)
 
 
@@ -259,15 +270,15 @@ def test_merged_unit_names_drop_unit_numbers() -> None:
 
     # 호수가 하나뿐인 건물(402호)은 그대로 둔다. 순서도 그대로다
     assert [(u.recruit_unit_id, u.name, u.natural_key) for u in data.recruit_units] == [
-        ("RU-a-B01-01", "인수봉로 72길 15-18 해피하우스", "인수봉로 72길 15-18 해피하우스|강동구"),
+        (INSUBONG, "인수봉로 72길 15-18 해피하우스", "인수봉로 72길 15-18 해피하우스|강동구"),
         (
-            "RU-a-B01-03",
+            _uid("삼양로 123길 40-8 해피하우스 402호|강동구"),
             "삼양로 123길 40-8 해피하우스 402호",
             "삼양로 123길 40-8 해피하우스 402호|강동구",
         ),
     ]
     [rent] = data.rent_conditions
-    assert rent.recruit_unit_id == "RU-a-B01-01"
+    assert rent.recruit_unit_id == INSUBONG
     assert rent.natural_key.startswith("인수봉로 72길 15-18 해피하우스|강동구|")
 
 
@@ -290,6 +301,67 @@ def test_no_units_keeps_whole_notice_unit() -> None:
     data = finish_notice_data([DataExtraction(bundle_id="B02")], [], _prep(YOUTH))
 
     assert [u.recruit_unit_id for u in data.recruit_units] == ["RU-SH1-1"]
+
+
+def test_unit_id_stays_when_bundle_and_order_change() -> None:
+    """770: 재추출로 묶음 번호·순번·순서가 달라져도 이름표가 같은 모집단위는 id가 같다."""
+    before = finish_notice_data(
+        [
+            DataExtraction(
+                bundle_id="B11",
+                recruit_units=[_unit("RU-a-B11-01"), _unit("RU-a-B11-02", name="김제하동")],
+                supply_allocations=[_allocation("SA-a-B11-01", "RU-a-B11-02")],
+                rent_conditions=[_rent("RC-a-B11-01", "RU-a-B11-02")],
+                track_labels={
+                    "SA-a-B11-01": "YOUTH|GENERAL|DEFAULT",
+                    "RC-a-B11-01": "YOUTH|GENERAL|DEFAULT",
+                },
+            )
+        ],
+        [],
+        _prep(YOUTH),
+    )
+    after = finish_notice_data(
+        [
+            DataExtraction(
+                bundle_id="B14",
+                recruit_units=[_unit("RU-b-B14-01", name="김제하동"), _unit("RU-b-B14-02")],
+                supply_allocations=[_allocation("SA-b-B14-01", "RU-b-B14-01")],
+                rent_conditions=[_rent("RC-b-B14-01", "RU-b-B14-01")],
+                track_labels={
+                    "SA-b-B14-01": "YOUTH|GENERAL|DEFAULT",
+                    "RC-b-B14-01": "YOUTH|GENERAL|DEFAULT",
+                },
+            )
+        ],
+        [],
+        _prep(YOUTH),
+    )
+
+    ids = {u.name: u.recruit_unit_id for u in before.recruit_units}
+    assert ids == {"강동리엔파크 11단지": GANGDONG, "김제하동": _uid("김제하동|강동구")}
+    assert {u.name: u.recruit_unit_id for u in after.recruit_units} == ids
+    # 공급 배정·임대조건도 새 id를 가리킨다
+    for data in (before, after):
+        assert data.supply_allocations[0].recruit_unit_id == ids["김제하동"]
+        assert data.rent_conditions[0].recruit_unit_id == ids["김제하동"]
+
+
+def test_unit_id_ignores_spaces_in_natural_key() -> None:
+    """770: LLM이 이름의 띄어쓰기만 달리 내도 같은 id다. 이름표는 낸 그대로 둔다."""
+    data = finish_notice_data(
+        [
+            DataExtraction(
+                bundle_id="B11", recruit_units=[_unit("RU-a-B11-01", name="강동리엔파크11단지")]
+            )
+        ],
+        [],
+        _prep(YOUTH),
+    )
+
+    [unit] = data.recruit_units
+    assert unit.recruit_unit_id == GANGDONG
+    assert unit.natural_key == "강동리엔파크11단지|강동구"
 
 
 def test_common_allocation_is_split_per_track_in_one_group() -> None:
