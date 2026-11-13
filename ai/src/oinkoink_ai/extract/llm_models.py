@@ -195,8 +195,11 @@ class LLMRentCondition(_Strict):
     monthly_rent: str
     down_payment: str  # 계약금
     balance: str  # 잔금
-    max_conversion_deposit: str  # 최대 전환 시 보증금
-    max_conversion_rent: str  # 최대 전환 시 월임대료
+    max_conversion_deposit: str  # 최대 전환 시 보증금. 보증금을 가장 많이 올린(증액) 끝
+    max_conversion_rent: str  # 최대 전환 시 월임대료(증액 끝)
+    # 보증금을 가장 많이 내린(감액) 끝(754). 옛 처리 기록 재생을 위해 기본값을 둔다
+    min_conversion_deposit: str = ""
+    min_conversion_rent: str = ""
     market_rate_min: str  # 시세 대비 비율 소수. 예: "0.4"
     market_rate_max: str
     market_rate_text: str  # 시세 비율 원문

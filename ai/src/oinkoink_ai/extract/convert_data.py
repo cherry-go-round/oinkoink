@@ -195,6 +195,7 @@ class _DataConverter:
             "note": rent.lease_note or None,
         }
         unit_key = self.unit_keys.get(unit_id or "", "COMMON")
+        deposit = self.parse_int(key, rent.deposit, "deposit")
         values = {
             "rent_condition_id": rent_id,
             "notice_version_id": self.notice_version_id,
@@ -203,15 +204,10 @@ class _DataConverter:
             "house_type": rent.house_type.strip() or None,
             "applies_if_key": applies_if,
             "rent_structure": rent.rent_structure,
-            "deposit": self.parse_int(key, rent.deposit, "deposit"),
+            "deposit": deposit,
             "monthly_rent": self.parse_int(key, rent.monthly_rent, "monthly_rent"),
             "deposit_breakdown": breakdown,
-            "max_conversion_deposit": self.parse_int(
-                key, rent.max_conversion_deposit, "max_conversion_deposit"
-            ),
-            "max_conversion_rent": self.parse_int(
-                key, rent.max_conversion_rent, "max_conversion_rent"
-            ),
+            **self.parse_conversion_endpoints(key, rent, deposit),
             "market_rate_ratio": market,
             "lease_term": lease if any(v is not None for v in lease.values()) else None,
             "value_status": rent.value_status,
@@ -286,6 +282,46 @@ class _DataConverter:
         if missing or not kept:
             self.fail(key, FailureReason.NO_EVIDENCE, f"없는 근거 id {missing or '(비어 있음)'}")
         return kept
+
+    def parse_conversion_endpoints(
+        self, key: str, rent: LLMRentCondition, deposit: int | None
+    ) -> dict[str, int | None]:
+        """「최대 전환 시」 끝점을 증액(max)·감액(min)으로 나눈다(754).
+
+        LLM이 칸을 바꿔 쓰면(증액 칸에 기본 보증금보다 작은 보증금) 기본 보증금과 비교해
+        방향을 바로잡는다.
+        보증금 끝점이 기본 보증금과 같거나 비교할 수 없으면 받은 칸 그대로 둔다.
+        """
+        pairs = [
+            (
+                self.parse_int(key, rent.max_conversion_deposit, "max_conversion_deposit"),
+                self.parse_int(key, rent.max_conversion_rent, "max_conversion_rent"),
+                "max",
+            ),
+            (
+                self.parse_int(key, rent.min_conversion_deposit, "min_conversion_deposit"),
+                self.parse_int(key, rent.min_conversion_rent, "min_conversion_rent"),
+                "min",
+            ),
+        ]
+        endpoints: dict[str, tuple[int | None, int | None]] = {
+            "max": (None, None),
+            "min": (None, None),
+        }
+        for end_deposit, end_rent, side in pairs:
+            if end_deposit is None and end_rent is None:
+                continue
+            if deposit is not None and end_deposit is not None and end_deposit != deposit:
+                side = "max" if end_deposit > deposit else "min"
+            if endpoints[side] != (None, None):
+                side = "min" if side == "max" else "max"
+            endpoints[side] = (end_deposit, end_rent)
+        return {
+            "max_conversion_deposit": endpoints["max"][0],
+            "max_conversion_rent": endpoints["max"][1],
+            "min_conversion_deposit": endpoints["min"][0],
+            "min_conversion_rent": endpoints["min"][1],
+        }
 
     def parse_int(self, key: str, text: str, name: str) -> int | None:
         cleaned = text.strip().replace(",", "")
