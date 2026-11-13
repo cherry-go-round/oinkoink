@@ -31,6 +31,8 @@ export interface NoticeSummaryResponse {
   applyUrl: string | null;
   /** 「공고 원문 보기」로 여는 공고문 파일 id. 없으면 null → applyUrl로 연다 */
   noticeFileId: string | null;
+  /** 현재 회원이 스크랩(북마크)했는지(-738). 비로그인이면 false */
+  bookmarked: boolean;
 }
 
 /** 판정 기록·처리 상태(명세 Reference · 상태 코드 `assessmentState`). */

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -19,6 +19,7 @@ import { ErrorState } from '@/components/ErrorState';
 import { FadeInView } from '@/components/FadeInView';
 import { Icon } from '@/components/Icon';
 import { SearchField } from '@/components/SearchField';
+import { Toast } from '@/components/Toast';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
@@ -26,6 +27,7 @@ import { textStyles } from '@/theme/typography';
 
 import { NoticeCard } from '../components/NoticeCard';
 import { StatusTabs } from '../components/StatusTabs';
+import { useNoticeBookmark } from '../hooks/useNoticeBookmark';
 import { useNoticeSearch, useNoticeSearchCounts } from '../hooks/useNoticeSearch';
 import { useRecentSearches } from '../hooks/useRecentSearches';
 import { getCardEntrance } from '../motion';
@@ -46,6 +48,10 @@ export function NoticeSearchScreen() {
   const insets = useSafeAreaInsets();
   const inputRef = useRef<TextInput>(null);
   const [input, setInput] = useState('');
+  // 스크랩 저장·해제 실패 안내(-778)
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const hideToast = useCallback(() => setToastMessage(null), []);
+  const bookmark = useNoticeBookmark(setToastMessage);
   // 제출한 검색어. 제출 전에는 null이라 요청하지 않는다.
   const [keyword, setKeyword] = useState<string | null>(null);
   // 사용자가 직접 고른 탭. 고르기 전에는 건수를 보고 정한다.
@@ -129,6 +135,8 @@ export function NoticeSearchScreen() {
                 today={getAsOfDate(result.response?.asOf ?? '')}
                 onPress={handleNoticePress}
                 highlightKeyword={keyword}
+                onScrapPress={bookmark.toggleBookmark}
+                isScrapPending={bookmark.isPending(item.noticeId)}
               />
             </FadeInView>
           )}
@@ -184,6 +192,13 @@ export function NoticeSearchScreen() {
         />
       </View>
       {content}
+      {toastMessage !== null ? (
+        <Toast
+          message={toastMessage}
+          bottomOffset={spacing[16] + insets.bottom}
+          onHide={hideToast}
+        />
+      ) : null}
     </View>
   );
 }

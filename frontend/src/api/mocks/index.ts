@@ -67,7 +67,12 @@ import {
   mockNoticeCounts,
   mockScenarios as mockHomeScenarios,
 } from '@/features/home/mocks';
-import { countMockNotices, findMockNoticeList } from '@/features/notice/mocks';
+import {
+  countMockNotices,
+  findMockNoticeList,
+  isMockNoticeBookmarked,
+  setMockNoticeBookmark,
+} from '@/features/notice/mocks';
 import {
   DEFAULT_MOCK_LOGIN_SCENARIO,
   findMockLoginIdAvailability,
@@ -375,7 +380,19 @@ const MOCK_ROUTES: MockRoute[] = [
     data: ({ noticeId }: Record<string, string>) => ({
       ...findMockSummary(noticeId),
       ...findMockLinkedNotice(noticeId),
+      bookmarked: isMockNoticeBookmarked(noticeId),
     }),
+  },
+  // 공고 스크랩(-778, BE -738). 목록·상세의 bookmarked가 같은 기억을 쓴다.
+  {
+    method: 'PUT',
+    pattern: '/me/notices/:noticeId/bookmark',
+    data: ({ noticeId }: Record<string, string>) => setMockNoticeBookmark(noticeId, true),
+  },
+  {
+    method: 'DELETE',
+    pattern: '/me/notices/:noticeId/bookmark',
+    data: ({ noticeId }: Record<string, string>) => setMockNoticeBookmark(noticeId, false),
   },
   {
     method: 'GET',

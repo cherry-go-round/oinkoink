@@ -87,6 +87,8 @@ export interface NoticeListItem {
   applicantTypes: ApplicantTypeCode[];
   totalUnits: number | null;
   assessment: NoticeListAssessment;
+  /** 현재 회원이 스크랩(북마크)했는지(-738). 비로그인이면 false */
+  bookmarked: boolean;
 }
 
 /** A11 공고 목록 응답. */

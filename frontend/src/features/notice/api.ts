@@ -1,6 +1,6 @@
 // 공고 목록 API(A11·A13). mock 모드에서는 같은 모양의 목 응답이 온다(api/mocks).
 
-import { requestApi, type ApiQuery } from '@/api/client';
+import { requestApi, requestApiWithoutData, type ApiQuery } from '@/api/client';
 import { toRegionCodes } from '@/utils/region/regionCode';
 
 import type {
@@ -79,4 +79,14 @@ export async function countNotices(
     query: buildNoticeQuery(statusTab, filters),
   });
   return response.totalCount;
+}
+
+/** 공고 스크랩 저장(-738 `PUT /me/notices/{noticeId}/bookmark`). 여러 번 불러도 같은 상태다. */
+export function saveNoticeBookmark(noticeId: string): Promise<void> {
+  return requestApiWithoutData('PUT', `/me/notices/${encodeURIComponent(noticeId)}/bookmark`);
+}
+
+/** 공고 스크랩 해제(-738 `DELETE /me/notices/{noticeId}/bookmark`). 여러 번 불러도 같은 상태다. */
+export function removeNoticeBookmark(noticeId: string): Promise<void> {
+  return requestApiWithoutData('DELETE', `/me/notices/${encodeURIComponent(noticeId)}/bookmark`);
 }

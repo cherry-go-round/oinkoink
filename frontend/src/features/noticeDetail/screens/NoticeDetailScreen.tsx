@@ -7,6 +7,7 @@ import { ErrorState } from '@/components/ErrorState';
 import { MockScenarioSwitcher } from '@/components/MockScenarioSwitcher';
 import { Toast } from '@/components/Toast';
 import { isFileNotFound } from '@/features/evidence/api';
+import { useNoticeBookmark } from '@/features/notice/hooks/useNoticeBookmark';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/spacing';
 
@@ -103,6 +104,8 @@ export function NoticeDetailScreen({
   // 단지 위치(A28)는 부가 정보라 실패해도 주택 목록을 막지 않고 칸만 뺀다.
   const complexesRequest = useNoticeComplexes(noticeId);
   const toast = useDetailToast(detail.toastMessage, detail.hideToast);
+  // 상단 스크랩(-778). 목록·검색 카드와 같은 훅이라 한쪽에서 바꾸면 다른 쪽도 같다.
+  const bookmark = useNoticeBookmark(toast.setScrapMessage);
   const { setLinkErrorMessage } = toast;
   const { saveDirectCheck } = useDirectChecks(selectedTrack?.assessmentId ?? null, scenario, () =>
     toast.setDirectCheckMessage('저장하지 못했어요. 체크를 되돌렸어요.'),
@@ -301,6 +304,11 @@ export function NoticeDetailScreen({
       <DetailTopBar
         onBackPress={handleBackPress}
         onSharePress={summary ? handleSharePress : undefined}
+        onScrapPress={
+          summary ? () => bookmark.toggleBookmark(summary.noticeId, summary.bookmarked) : undefined
+        }
+        isScrapped={summary?.bookmarked ?? false}
+        isScrapPending={summary ? bookmark.isPending(summary.noticeId) : false}
       />
 
       {!summary && detail.isSummaryLoading ? (

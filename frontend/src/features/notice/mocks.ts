@@ -93,6 +93,8 @@ function createMockNotice({
       firstComeFirstServed,
       canceled,
       corrected,
+      // 스크랩 상태는 목록을 줄 때 mockBookmarkedNoticeIds로 채운다(-778).
+      bookmarked: false,
       // 판정 배지는 화면에서 아직 쓰지 않는다. 운영 DB처럼 프로필 없음 상태로 둔다.
       assessment: {
         assessmentState: 'NOT_EVALUATED',
@@ -390,8 +392,27 @@ export function findMockNoticeList(query: ApiQuery): NoticeListResponse {
     totalCount: notices.length,
     regionUnknownCount: 0,
     resultFilter: { available: false, unavailableReason: 'NOT_EVALUATED' },
-    items: notices.slice(page * size, (page + 1) * size),
+    items: notices
+      .slice(page * size, (page + 1) * size)
+      .map((item) => ({ ...item, bookmarked: isMockNoticeBookmarked(item.noticeId) })),
   };
+}
+
+// 스크랩한 공고(-778). 앱이 켜져 있는 동안 저장·해제(PUT·DELETE /me/notices/{noticeId}/bookmark)를 기억한다.
+const mockBookmarkedNoticeIds = new Set<string>(['sh-gangseo-happy']);
+
+export function isMockNoticeBookmarked(noticeId: string): boolean {
+  return mockBookmarkedNoticeIds.has(noticeId);
+}
+
+/** 스크랩 저장·해제 mock. 응답 `data`는 없다 */
+export function setMockNoticeBookmark(noticeId: string, bookmarked: boolean): null {
+  if (bookmarked) {
+    mockBookmarkedNoticeIds.add(noticeId);
+  } else {
+    mockBookmarkedNoticeIds.delete(noticeId);
+  }
+  return null;
 }
 
 /** A13 mock 응답. */

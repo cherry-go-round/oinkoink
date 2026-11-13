@@ -4,12 +4,16 @@ import type { NoticeFilters, NoticeStatusTab } from './types';
 
 export const noticeKeys = {
   all: ['notices'] as const,
+  /** A11 공고 목록 전체(스크랩을 바꾸면 모든 조건의 카드를 고친다) */
+  lists: ['notices', 'list'] as const,
   /** A11 공고 목록(쪽 넘김) */
   list: (statusTab: NoticeStatusTab, filters: NoticeFilters) =>
     ['notices', 'list', statusTab, filters] as const,
   /** A13 필터 시트에서 고르는 중인 조건의 공고 수 */
   count: (statusTab: NoticeStatusTab, filters: NoticeFilters) =>
     ['notices', 'count', statusTab, filters] as const,
+  /** A11 공고 검색 전체 */
+  searches: ['notices', 'search'] as const,
   /** A11 공고 검색(쪽 넘김). 검색어는 앞뒤 공백을 뺀 값 */
   search: (statusTab: NoticeStatusTab, keyword: string) =>
     ['notices', 'search', statusTab, keyword] as const,

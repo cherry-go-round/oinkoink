@@ -45,6 +45,7 @@ export const radius = {
 export const sizes = {
   topAppBarHeight: 56,
   iconButton: 36,
+  scrapButton: 40, // 공고 카드·상세 상단 스크랩 버튼 누르는 영역(Figma `Scrap Button` `359:121`)
   iconLarge: 22,
   tabIcon: 22, // 하단 탭 아이콘(Figma `1659:623`)
   iconMedium: 16,
