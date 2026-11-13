@@ -44,8 +44,9 @@
 | `npm run format:check` (frontend) | 통과 |
 | `npm run lint` | 통과 |
 | `npm run typecheck` | 통과 |
-| `npx jest` (전체) | 94개 중 93개 통과. `ScheduleScreen.test.tsx` 1건이 20초 시간 초과로 실패 |
-| `npx jest src/features/schedule/screens/ScheduleScreen.test.tsx` (따로) | 통과(2/2). 웹 목 서버를 함께 띄운 채 전체를 돌려 느려진 시간 초과로 보며, 이번 변경과 관계없는 일정 화면 테스트다 |
+| `npx jest` (전체, rebase 전) | 94개 중 93개 통과. `ScheduleScreen.test.tsx` 1건이 20초 시간 초과로 실패. 따로 다시 돌리면 통과(2/2)해, 웹 목 서버를 함께 띄운 채 돌려 느려진 것으로 봤다 |
+| rebase 뒤 `npm run format:check`·`npm run lint`·`npm run typecheck` | 모두 통과 |
+| rebase 뒤 `npx jest` (전체) | 95개 묶음, 1020개 모두 통과 |
 | 새 테스트 `housingTabList.test.ts`(6), `housingMap.test.ts`(5), `likeEntry.test.ts` 수정 | 통과 |
 | 웹 목 화면(8086, 이 작업 폴더) — 공고 상세 → 주택 탭 | 「모집 주택 3」, 세그먼트, 「신규 공급 2」 카드 2장(사진·주소 없음, 금액·「신청 조건에 따라 금액이 달라요」·「전용 26~44㎡ · 120호」), 「청년 유형으로는 신청할 수 없는 주택 1」 접는 줄, 「찜한 주택 1개 저장하기」 띠 확인 |
 | 접는 줄 누름 | 화살표가 위로 돌고 「수원광교 행복주택」 카드가 하트 없이 펼쳐짐 |
@@ -56,7 +57,7 @@
   - 흐린 핀(내 유형 모집 없음)이 지도에 실제로 그려지는 모습: 목 단지 좌표(A28)에 「수원광교」가 없어 핀이 생기지 않았다. HTML의 클래스·불투명도는 `housingMap.test.ts`로만 확인했다.
   - 찜 2개 이상 🏆 띠: 목 찜 개수가 1개라 화면으로는 보지 못했다. 문구·분기는 `likeEntry.test.ts`로 확인했다.
   - 실기기·카카오 지도: 이번에는 웹 목(OSM)만 확인했다. 안드로이드 실기기와 카카오 키 지도는 확인하지 않았다.
-- 최신 기준 브랜치 반영 여부: 작업 시작 시점 `origin/develop`(8d456344)에서 브랜치를 땄다. 그 뒤 `develop`에 13개 커밋이 더 들어왔고, 그중 `Icon.tsx`(다운로드 아이콘 추가)·`NoticeDetailScreen.tsx`가 이번 변경과 겹친다. 커밋 뒤 rebase하고 겹친 부분과 검사를 다시 확인해야 한다.
+- 최신 기준 브랜치 반영 여부: 커밋 뒤 `origin/develop`(73f36a00) 위로 rebase했다. 충돌은 없었고, 겹치던 `Icon.tsx`에는 develop의 `download`와 이번 `info`가 함께 들어갔다. rebase 뒤 검사를 위 표처럼 다시 돌렸다.
 
 ## 5. 남은 것·위험
 
@@ -67,4 +68,5 @@
   - 여러 모집단위가 같은 단지로 맞으면 핀이 같은 자리에 겹친다.
   - `countAccent`는 Figma 변수에 없는 색이다. 디자인 토큰으로 남길지 정해야 한다.
   - 주택 카드 대표 이미지(-739)를 뺐다. `filterFloorPlansByHouseTypes`는 이제 화면에서 쓰지 않는다(테스트는 남아 있음).
-- 전달 상태: 미커밋·미push·미머지. 커밋·push·MR은 각각 허락을 받고 진행한다.
+  - 찜 0·1개일 때 띠는 지금 문구(♡·♥) 그대로라 🏆 띠와 모양이 다르다. 통일은 후속 [S15P31A303-769](https://ssafy.atlassian.net/browse/S15P31A303-769)에서 한다.
+- 전달 상태: 커밋 완료(rebase 뒤). push·MR은 허락을 받고 진행한다. 머지는 사람이 한다.
