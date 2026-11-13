@@ -1,8 +1,8 @@
 // 찜 화면 문구·상태 계산(-593). 문구는 Jira -538 「11/09 화면 결정」을 따른다. 주택은 「곳」이 아니라 「개」로 센다.
 
-import { getPyeongText } from '@/features/announcementDetail/areaUnit';
-import { formatWon } from '@/features/announcementDetail/labels';
-import type { RentConditionRow } from '@/features/announcementDetail/types';
+import { getPyeongText } from '@/features/noticeDetail/areaUnit';
+import { formatWon } from '@/features/noticeDetail/labels';
+import type { RentConditionRow } from '@/features/noticeDetail/types';
 
 import type { HouseLike } from './types';
 

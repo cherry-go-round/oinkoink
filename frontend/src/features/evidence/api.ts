@@ -1,5 +1,5 @@
 // 근거 목록을 가져오는 함수(A7·A8). 공통 호출 함수(`@/api/client`)를 거친다.
-// 파일 열기(A9)는 공고 정보 탭과 같은 getFileAccess(features/announcementDetail/api)를 쓴다.
+// 파일 열기(A9)는 공고 정보 탭과 같은 getFileAccess(features/noticeDetail/api)를 쓴다.
 // mock 모드면 src/api/mocks의 응답이, 실 API 모드(EXPO_PUBLIC_USE_MOCK=false)면 서버 응답이 온다.
 
 import { ApiError, requestApi } from '@/api/client';

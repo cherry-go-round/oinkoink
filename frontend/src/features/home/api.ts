@@ -2,8 +2,8 @@
 // mock 모드에서는 api/mocks가 같은 모양으로 답한다.
 
 import { requestApi } from '@/api/client';
-import { getApplicantTypeLabel, getSupplyClassLabel } from '@/features/announcementDetail/labels';
-import type { ApplicantType, SupplyClass } from '@/features/announcementDetail/types';
+import { getApplicantTypeLabel, getSupplyClassLabel } from '@/features/noticeDetail/labels';
+import type { ApplicantType, SupplyClass } from '@/features/noticeDetail/types';
 import { getNoticeLine } from '@/features/multipleApplication/wording';
 import { toScheduleItemsInRange } from '@/features/schedule/schedulePeriods';
 import type { ScheduleItem } from '@/features/schedule/types';
@@ -11,15 +11,15 @@ import type { DateKey } from '@/utils/date';
 
 import { getAsOfDate } from '@/utils/date';
 import type {
-  AnnouncementSummary,
+  NoticeSummary,
   HomeApplicationsResponse,
   HomeScheduleResponse,
   MyApplication,
 } from './types';
 
 /** A20 「내게 맞는 공고」 세 칸(접수 전·접수 중·접수 마감). regionCodes가 비면 전국. */
-export function getHomeNoticeCounts(regionCodes: string[]): Promise<AnnouncementSummary> {
-  return requestApi<AnnouncementSummary>('GET', '/me/home/notice-counts', {
+export function getHomeNoticeCounts(regionCodes: string[]): Promise<NoticeSummary> {
+  return requestApi<NoticeSummary>('GET', '/me/home/notice-counts', {
     query: { region: regionCodes },
   });
 }
@@ -92,9 +92,9 @@ export function toHomeApplications(response: HomeApplicationsResponse): HomeAppl
   return {
     items: response.items.map((item) => ({
       id: item.applicationId,
-      announcementId: item.noticeId,
+      noticeId: item.noticeId,
       agency: item.agency,
-      announcementTitle: item.noticeTitle,
+      noticeTitle: item.noticeTitle,
       statusFlow: item.statusFlow,
       summary: getSummary(item),
       status: item.status,

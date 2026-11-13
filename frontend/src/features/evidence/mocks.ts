@@ -1,14 +1,14 @@
 // 근거 화면 mock 응답(A7·A8·A9). 제주 청년매입 공고(2026.10.02)의 실제 조항으로 만들었다.
 // 조항 id·쪽·좌표·원문은 ai/tests/fixtures/extraction_samples/jeju-youth-purchase.json에서 가져왔다.
 // 샘플에 없는 모양(쪽만·표 상자·엑셀 행·이전 공고)은 같은 공고로 만든 가짜 값이라 주석을 달았다.
-// 공고 상세 목 데이터(features/announcementDetail/mocks.ts)의 조건·가점 항목 id마다 근거 모양을 하나씩 붙여,
+// 공고 상세 목 데이터(features/noticeDetail/mocks.ts)의 조건·가점 항목 id마다 근거 모양을 하나씩 붙여,
 // 공고 상세에서 근거 시트·원문 뷰어의 모든 모양과 상태를 열어 볼 수 있게 했다.
 // TODO: 실 API로 확인한 뒤 이 파일과 assets/mock의 PDF를 지울지 정한다.
 
 import { Asset } from 'expo-asset';
 
 import { ApiError } from '@/api/apiError';
-import type { FileAccessResponse } from '@/features/announcementDetail/types';
+import type { FileAccessResponse } from '@/features/noticeDetail/types';
 
 import type { EvidenceDocument, EvidenceItem, EvidenceList, EvidenceSubjectType } from './types';
 
@@ -314,7 +314,7 @@ export function findMockEvidences(
 /**
  * A9 mock 중 근거 화면이 쓰는 파일. 공고문은 앱에 넣은 제주 PDF의 주소를 서명 URL 대신 준다.
  * 그래서 mock 모드에서도 「주소를 받아 → 파일을 받아 → 뷰어에 넘기는」 실제 코드가 돈다.
- * 그 밖의 파일은 undefined를 돌려 공고 정보 탭 mock(features/announcementDetail/mocks)에 넘긴다.
+ * 그 밖의 파일은 undefined를 돌려 공고 정보 탭 mock(features/noticeDetail/mocks)에 넘긴다.
  */
 export async function findMockEvidenceFileAccess(
   fileId: string,

@@ -1,7 +1,7 @@
 // 07-5 확인 건 → 화면 문장(Figma 07 `PRE-04·APP 07-5 지난 일정 결과 확인 · 확정`).
 // B18은 답 코드만 주고 문장은 FE가 만든다. 모르는 일정·답 코드는 화면에 내지 않는다.
 
-import { getScheduleEventCodeName } from '@/features/announcementDetail/labels';
+import { getScheduleEventCodeName } from '@/features/noticeDetail/labels';
 import { formatMonthDotDayWeekday } from '@/utils/date';
 
 import type { StatusConfirmationItem, StatusConfirmationOption } from './types';

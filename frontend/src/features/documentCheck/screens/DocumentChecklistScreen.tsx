@@ -20,7 +20,7 @@ import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
 import { Icon } from '@/components/Icon';
 import { LinkLabel } from '@/components/LinkLabel';
-import { useReviewSubmission } from '@/features/application/hooks/useApplicationDetail';
+import { useReviewSubmission } from '@/features/housingApplication/hooks/useApplicationDetail';
 import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
 import { getDocumentRouteParams } from '@/features/evidence/routeParams';
 import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';

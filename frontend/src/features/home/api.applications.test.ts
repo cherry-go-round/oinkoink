@@ -55,7 +55,7 @@ describe('B1 홈 신청 기록 카드 변환', () => {
       assessment: null,
     });
     expect(manual).toMatchObject({
-      announcementId: null,
+      noticeId: null,
       agency: 'SH공사',
       statusFlow: null,
       summary: '직접 입력',

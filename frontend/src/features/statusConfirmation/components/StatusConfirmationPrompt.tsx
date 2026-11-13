@@ -2,9 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 
-import { changeApplicationStatus, recordReviewSubmission } from '@/features/application/api';
-import { applicationKeys } from '@/features/application/queryKeys';
-import type { StatusChangeRequest } from '@/features/application/types';
+import { changeApplicationStatus, recordReviewSubmission } from '@/features/housingApplication/api';
+import { applicationKeys } from '@/features/housingApplication/queryKeys';
+import type { StatusChangeRequest } from '@/features/housingApplication/types';
 import { homeKeys } from '@/features/home/queryKeys';
 import { scheduleKeys } from '@/features/schedule/queryKeys';
 

@@ -3,7 +3,7 @@
 // mock 모드에서 api/mocks가 이 값으로 답하고, 실 API 모드에서는 쓰지 않는다.
 
 import { ApiError } from '@/api/apiError';
-import { listMockActiveApplicationStates } from '@/features/application/mocks';
+import { listMockActiveApplicationStates } from '@/features/housingApplication/mocks';
 
 import type {
   StatusConfirmationHide,

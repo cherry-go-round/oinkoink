@@ -1,5 +1,5 @@
 // 공고별 찜 F1~F3(-593)·저장한 주택 F4~F6(-594) mock. 앱이 켜져 있는 동안 메모리에 저장한다.
-// 주택은 공고 상세 주택 탭 mock(A15·A17, features/announcementDetail/mocks.ts)과 같은 모집단위·주택형을 쓴다.
+// 주택은 공고 상세 주택 탭 mock(A15·A17, features/noticeDetail/mocks.ts)과 같은 모집단위·주택형을 쓴다.
 // mock 주택은 공고마다 같아서 찜은 공고를 나누지 않고, 저장한 주택만 공고마다 하나씩 둔다.
 
 import { ApiError } from '@/api/apiError';
@@ -7,7 +7,7 @@ import {
   findMockRecruitUnits,
   findMockRentConditions,
   findMockSummary,
-} from '@/features/announcementDetail/mocks';
+} from '@/features/noticeDetail/mocks';
 import { getAsOfDate, shiftDate } from '@/utils/date';
 
 import type {

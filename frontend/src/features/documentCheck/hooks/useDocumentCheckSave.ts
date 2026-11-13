@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '@/api/client';
 import { isMockApi } from '@/api/config';
-import { applicationKeys } from '@/features/application/queryKeys';
+import { applicationKeys } from '@/features/housingApplication/queryKeys';
 
 import { saveDocumentCheck } from '../api';
 import { replaceTargetStates } from '../checklist';

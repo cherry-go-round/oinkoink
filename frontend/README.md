@@ -98,7 +98,7 @@ npx eas-cli@latest build -p android --profile preview
 
 MR마다 CI의 `fe-check` job이 lint·build 다음에 `npm test`를 실행하고(job 로그의 test 구역), 실패하면 머지할 수 없다. 지금은 화면을 그리지 않는 순수 함수(문구·계산·API 응답 처리)만 테스트한다.
 
-- 파일은 대상 파일 옆에 `<이름>.test.ts`로 둔다. 예: `features/announcements/receipt.ts` → `receipt.test.ts`
+- 파일은 대상 파일 옆에 `<이름>.test.ts`로 둔다. 예: `features/notice/receipt.ts` → `receipt.test.ts`
 - `src/app/` 아래에는 두지 않는다. Expo Router가 이 폴더의 파일을 화면(라우트)으로 읽는다.
 - 공개하지 않은 함수는 테스트하려고 export하지 않는다. 그 함수를 쓰는 공개 함수의 결과로 확인한다.
 - 날짜는 기기 시계를 쓰지 말고 `today` 같은 인자로 넘겨 고정한다.
@@ -151,3 +151,5 @@ frontend/
 - `src/utils/region/regions.json`은 BE 지역 사전 마이그레이션의 2026-11-02 기준 데이터 284개를 담는다. 출처는 [행정표준코드관리시스템](https://www.code.go.kr/stdcode/regCodeL.do)이며, 원본 마이그레이션의 SHA-256도 JSON에 기록한다.
 - BE 지역 사전이 변경되면 `node scripts/generate-region-data.cjs`로 JSON을 갱신하고 변경 내용을 검토한다. `npx prettier --write src/utils/region/regions.json`으로 형식을 맞춘 뒤 `node scripts/generate-region-data.cjs --check`로 원본과 대조한다. 기준일과 지역 개수가 바뀌면 생성 스크립트의 기준일 및 검증 조건도 함께 갱신한다.
 - 사용자가 선택한 코드는 네이티브 SecureStore 또는 웹 localStorage의 별도 키에 저장한다. 저장값이 없으면 전국을 표시하며, 알 수 없는 코드나 손상된 값은 보존하고 재선택을 요청한다.
+
+기능 폴더와 백엔드 업무 모듈의 대응은 [기능 폴더 안내](src/features/README.md#백엔드-업무-모듈과의-대응)를 참고한다.

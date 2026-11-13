@@ -4,7 +4,7 @@
 /* eslint-disable import/no-restricted-paths */
 
 import {
-  applyMockAnswersToAnalysis,
+  applyMockAnswersToAssessment,
   findMockComplexes,
   findMockConditions,
   findMockDepositConversion,
@@ -16,10 +16,10 @@ import {
   findMockRentConditions,
   findMockSchedule,
   findMockSummary,
-  mockAnalysisScenarios,
+  mockAssessmentScenarios,
   saveMockDirectCheck,
-} from '@/features/announcementDetail/mocks';
-import type { MyTrackRequest } from '@/features/announcementDetail/types';
+} from '@/features/noticeDetail/mocks';
+import type { MyTrackRequest } from '@/features/noticeDetail/types';
 import {
   createMockPlace,
   deleteMockPlace,
@@ -38,8 +38,8 @@ import {
   findMockLinkedNotice,
   findMockNextTasks,
   recordMockSubmission,
-} from '@/features/application/mocks';
-import type { ApplicationScope, StatusChangeRequest } from '@/features/application/types';
+} from '@/features/housingApplication/mocks';
+import type { ApplicationScope, StatusChangeRequest } from '@/features/housingApplication/types';
 import {
   findMockApplicationDocuments,
   findMockDocumentDetail,
@@ -67,7 +67,7 @@ import {
   mockNoticeCounts,
   mockScenarios as mockHomeScenarios,
 } from '@/features/home/mocks';
-import { countMockNotices, findMockNoticeList } from '@/features/announcements/mocks';
+import { countMockNotices, findMockNoticeList } from '@/features/notice/mocks';
 import {
   DEFAULT_MOCK_LOGIN_SCENARIO,
   findMockLoginIdAvailability,
@@ -94,7 +94,7 @@ import {
   findMockApplicationForm,
   mockRecordCreated,
   searchMockApplicationNotices,
-} from '@/features/applicationRecord/mocks';
+} from '@/features/housingApplicationForm/mocks';
 import { findMockEvidenceFileAccess, findMockEvidences } from '@/features/evidence/mocks';
 import {
   findMockApplicationNotices,
@@ -132,7 +132,7 @@ interface MockRoute {
   data: unknown | MockResponder;
 }
 
-// 공고 상세 A1~A4·A6과 A9·A10·A14~A17은 화면 목 데이터(features/announcementDetail/mocks.ts)를 그대로 쓴다.
+// 공고 상세 A1~A4·A6과 A9·A10·A14~A17은 화면 목 데이터(features/noticeDetail/mocks.ts)를 그대로 쓴다.
 // `:이름` 자리가 앞의 고정 경로(/notices/count 등)를 가리지 않도록 고정 경로를 먼저 둔다.
 const MOCK_ROUTES: MockRoute[] = [
   // 인증. mock 모드에서는 카카오 화면을 열지 않고 인가 코드 자리에 목 시나리오 이름을 보낸다(features/auth/mocks.ts).
@@ -190,7 +190,7 @@ const MOCK_ROUTES: MockRoute[] = [
     data: ({ step }: Record<string, string>, body: unknown) =>
       saveMockProfileSection(Number(step), body as SaveProfileSectionRequest),
   },
-  // 신청 기록 등록 B2·B8~B11(features/applicationRecord/mocks.ts). 기록은 저장하지 않는다.
+  // 신청 기록 등록 B2·B8~B11(features/housingApplicationForm/mocks.ts). 기록은 저장하지 않는다.
   {
     method: 'GET',
     pattern: '/me/housing-applications/notice-search',
@@ -202,7 +202,7 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/me/notices/:noticeId/housing-application-form',
     data: ({ noticeId }: Record<string, string>) => findMockApplicationForm(noticeId),
   },
-  // 신청 관리 목록 B2(features/application/mocks.ts). 등록 화면의 중복 확인도 같은 진행 중 목록을 본다.
+  // 신청 관리 목록 B2(features/housingApplication/mocks.ts). 등록 화면의 중복 확인도 같은 진행 중 목록을 본다.
   {
     method: 'GET',
     pattern: '/me/housing-applications',
@@ -355,7 +355,7 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/me/home/applications',
     data: mockHomeScenarios[DEFAULT_MOCK_SCENARIO].response,
   },
-  // 공고 목록 A11·A13은 목록 목 데이터(features/announcements/mocks.ts)를 쿼리대로 거른다.
+  // 공고 목록 A11·A13은 목록 목 데이터(features/notice/mocks.ts)를 쿼리대로 거른다.
   {
     method: 'GET',
     pattern: '/notices',
@@ -499,12 +499,12 @@ const MOCK_ROUTES: MockRoute[] = [
   {
     method: 'GET',
     pattern: '/me/notices/:noticeId/assessment',
-    data: () => applyMockAnswersToAnalysis(mockAnalysisScenarios.ready.analysis),
+    data: () => applyMockAnswersToAssessment(mockAssessmentScenarios.ready.analysis),
   },
   {
     method: 'POST',
     pattern: '/me/notices/:noticeId/assessment',
-    data: () => applyMockAnswersToAnalysis(mockAnalysisScenarios.ready.analysis),
+    data: () => applyMockAnswersToAssessment(mockAssessmentScenarios.ready.analysis),
   },
   {
     method: 'GET',

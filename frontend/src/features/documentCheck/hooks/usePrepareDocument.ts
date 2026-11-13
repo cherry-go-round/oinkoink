@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { applicationKeys } from '@/features/application/queryKeys';
+import { applicationKeys } from '@/features/housingApplication/queryKeys';
 
 import { saveDocumentCheck } from '../api';
 import { documentCheckKeys } from '../queryKeys';

@@ -2,7 +2,7 @@
 // 윗줄 「● 일정 종류」, 가운데 공고 이름, 아래 줄 「시각 + 동작」. D-day는 쓰지 않고,
 // 마감·발표 등이 오늘이면 아래 줄 앞에 「오늘」을 붙인다(11/11 사용자 요청 -670).
 
-import { getScheduleEventCodeName } from '@/features/announcementDetail/labels';
+import { getScheduleEventCodeName } from '@/features/noticeDetail/labels';
 import { formatMonthDotDayWeekday, type DateKey } from '@/utils/date';
 
 import type { ScheduleItem, SchedulePointValue } from './types';
