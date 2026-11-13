@@ -152,7 +152,7 @@ export const sizes = {
   // 주택 탭 확정(Figma `2271:19668`, -766)
   housingPriceLabel: 56, // 카드 「보증금」「월 임대료」 이름표 폭
   housingViewSwitchHeight: 48, // 「목록 | 지도」 세그먼트(Figma `1776:556`)
-  housingMapHeight: 400, // 지도 화면 지도 칸
+  housingMapHeight: 240, // 지도 화면 지도 칸(-771에서 400 → 240, 아래 고른 주택 카드와 한 화면에 보이게)
   housingPinSmall: 26, // 고르지 않은 주택 핀(물방울 폭)
   housingPinLarge: 44, // 고른 주택 핀
   // 주택 상세 확정(Figma `2164:5189`, -744)
