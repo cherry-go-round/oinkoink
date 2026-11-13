@@ -28,7 +28,7 @@
 ### 계산·문구 (`frontend/src/features/houseLike/`)
 
 - `worldCup.ts`
-  - 가까운 역 글자: `complex.nearby`의 `SW8` 가장 가까운 곳에서 역 이름과 노선을 나눈다(「김포공항역 5호선」 → 이름 「김포공항역」 · 노선 「5호선」). 1km 안에 역이 없으면 「구 동」(지금 `getHouseDistrict`).
+  - 가까운 역 글자: `complex.nearby`의 `SW8` 가장 가까운 곳에서 역 이름과 노선을 나눈다(「김포공항역 5호선」 → 이름 「김포공항역」 · 노선 「5호선」). 1km 안에 역이 없으면 생활환경 비교 시트와 같은 말로 「지하철역 1km 밖」(11/13 결정).
   - 비교 4줄 값: 보증금 · 월 임대료 · 전용면적(「29.09㎡ · 8평」) · 직장까지. 값이 없으면 「정보 없음」, 금액 상태가 공고문 확인이면 「공고문 확인」.
   - 차이 글자: 두 주택의 같은 줄을 견줘 나은 쪽에만 「15만 2,000원 저렴」 「7.62㎡ 더 넓음」 「9분 더 빠름」. 한쪽이라도 범위·빈 값이면 null.
   - 주변 시설 4칸: 버스 · 대형마트 · 병원 + 신청 유형별 4번째(청년·대학생 편의점 `CS2` / 신혼부부·한부모 어린이집 `PS3`). 거리와 「가까운 쪽」 여부.
@@ -41,10 +41,10 @@
 - 신청 유형 넘기기: `houseLike/navigation.ts` `openWorldCup(noticeId, trackId, applicantType)` → 주소 `applicantType` → `app/announcements/[id]/world-cup.tsx` → `WorldCupScreen`. 넘겨주는 쪽은 `noticeDetail/components/housing/HousingTab.tsx`(새 prop `applicantType`, `NoticeDetailScreen`이 넘긴다) → `houseLike/components/HouseLikeEntry.tsx`·`HouseLikeButton.tsx`.
 - `screens/WorldCupScreen.tsx`
   - 상단 바 제목을 늘 「주택 이상형 월드컵」으로(지금은 「4강 · 1/2」·「결승 결과」로 바뀐다). 회차는 대결 화면 위 줄로 옮긴다(Figma 대결 상단 「4강 · 1/2」).
-  - 시작: 🏆 40 → 제목 두 줄 → 안내 → 참가 주택 목록 줄 → 버튼 「N강 시작하기」 + 글자 버튼 「주택 더 보기」(지금 「주택 더 찜하러 가기」).
+  - 시작: 🏆 40 → 제목 두 줄 → 안내 → 참가 주택 목록 줄 → 버튼 「시작하기」(11/13 결정: 회차를 쓰지 않는다) + 글자 버튼 「주택 더 보기」(지금 「주택 더 찜하러 가기」).
   - 대결: 사진 없이 새 카드 둘 + VS 줄 + 「생활환경 모두 비교하기 ›」.
   - 결승: 박수 돼지 120 → 「내가 고른 1위」 → 단지 이름 → 조건 카드(보증금 · 월 임대료 · 전용면적 · 가까운 역) + 「주택 상세 보기 ›」 → 하단 고정 「신청 관리에 저장」 · 「다시 비교하기」.
-- `components/WorldCupDuelCard.tsx`: 위 구조로 다시 쓴다. `HousePhoto`·어필 말풍선 제거.
+- `components/WorldCupDuelCard.tsx`: 위 구조로 다시 쓴다. `HousePhoto`·어필 말풍선 제거. 글자 단은 공고 상세 주택 카드(`RecruitUnitCard`)와 같게 이름 16 Bold · 금액 값 14 Bold로 내린다(간격은 Figma 그대로 두고 세로 800인 폰에 맞추기 위해, 11/13 결정).
 - `components/LifestyleCompareSheet.tsx`(새): 전체 높이 바텀시트. 닫기 X, 두 주택 이름 열 제목 고정, 묶음별 11줄, 가까운 쪽 굵게, 맨 위 안내 「각 단지에서 가장 가까운 시설까지의 직선거리예요.」.
 - `assets/images/mascot/pig-world-cup-win.png`(새): Figma `2338:27298`에서 내려받는다(3배). 결승 120.
 
