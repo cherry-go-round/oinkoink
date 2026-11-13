@@ -35,7 +35,7 @@ Expo 57이 지원하는 `react-native-keyboard-controller`는 edge-to-edge 환�
   - `frontend/src/features/onboarding/components/ChildAddSheet.tsx`: `avoidsKeyboard`를 켠다. 온보딩의 자녀 추가에도 같이 적용된다.
 - `frontend/src/features/application/screens/ApplicationListScreen.test.tsx`: `SheetModal`을 불러오는 테스트라서 라이브러리의 Jest mock을 연결한다.
 - `frontend/src/features/additionalQuestions/components/AdditionalQuestionSheet.tsx`: RN `KeyboardAvoidingView`를 지우고 `SheetModal`의 새 prop을 켠다.
-- `frontend/src/features/commute/components/PlaceAddSheet.tsx`: `SheetModal`의 새 prop을 켠다.
+- `frontend/src/features/commute/components/PlaceAddSheet.tsx`: `SheetModal`의 새 prop을 켠다. → 두 번째 rebase에서 develop(-746)이 같은 시트를 `useKeyboardHeight`로 먼저 고쳐 충돌했다. 사용자 결정으로 develop 방식을 그대로 두고 이 prop은 빼었다.
 - `frontend/src/components/README.md`: `SheetModal` 설명에 새 prop을 적는다(설명이 있는 경우에만).
 
 ## 검증 — 단계 → 확인 방법
