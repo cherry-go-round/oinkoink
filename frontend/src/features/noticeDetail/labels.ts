@@ -15,7 +15,6 @@ import type {
   ConditionResult,
   LinkAction,
   DepositConversionResponse,
-  DepositConversionState,
   EligibilityCondition,
   MissingField,
   NoticeFile,
@@ -1337,31 +1336,15 @@ export function getRentAmountText(row: RentConditionRow, field: RentAmountField)
   return row.marketRateRatio?.sourceText ?? UNVERIFIED_RENT_TEXT;
 }
 
-/** 임대조건 한 장의 안내 줄: 값 상태 안내, 금액 칸에 보이지 않은 시세 비율, 금액 기준 단서 순. */
+/**
+ * 임대조건 한 장의 안내 줄: 금액 칸에 보이지 않은 시세 비율뿐이다.
+ * 값 상태 문장(「공급기관이 금액을 따로 알려 줘요」 등)은 금액 칸의 「추후 개별 안내」「공고 미기재」와 같은 말이고,
+ * 금액 기준 단서(`amountBasisNote`, 「청년 소득없음」 같은 공고 원문)는 뜻이 안 통해 둘 다 보이지 않는다(-780).
+ */
 export function listRentRowNotes(row: RentConditionRow): string[] {
   const amountTexts = RENT_AMOUNT_FIELDS.map((field) => getRentAmountText(row, field));
   const sourceText = row.marketRateRatio?.sourceText ?? null;
-  const hasUnverifiedAmount =
-    row.valueStatus === 'PRESENT' && amountTexts.includes(UNVERIFIED_RENT_TEXT);
-  return [
-    getRentStatusNote(hasUnverifiedAmount ? 'UNVERIFIED' : row.valueStatus),
-    sourceText !== null && !amountTexts.includes(sourceText) ? sourceText : null,
-    row.amountBasisNote,
-  ].filter((note): note is string => note !== null);
-}
-
-/** 값 상태별 안내 줄. 값이 있거나 해당 없음이면 null */
-function getRentStatusNote(status: RentValueStatus): string | null {
-  switch (status) {
-    case 'NOT_STATED':
-      return '공고문에 금액이 없어요. 공급기관에 확인해 주세요.';
-    case 'INDIVIDUAL_NOTICE':
-      return '공급기관이 금액을 따로 알려 줘요.';
-    case 'UNVERIFIED':
-      return '금액을 확인하지 못했어요. 공고문에서 확인해 주세요.';
-    default:
-      return null;
-  }
+  return sourceText !== null && !amountTexts.includes(sourceText) ? [sourceText] : [];
 }
 
 /** 임대조건 행 이름. 단지형은 주택형, 호별형은 주택(동·호), 그 밖은 '공통' */
@@ -1378,23 +1361,21 @@ export function getRentRowTitle(row: RentConditionRow): string {
   return '공통';
 }
 
-// 보증금 전환(A18). 계산은 BE가 하고(`steps`), FE는 고른 단계와 기본 금액의 차이만 문장으로 만든다.
+// 보증금 전환(A18). 계산은 BE가 하고(`steps`), FE는 고른 단계만 보인다.
+// 계산할 수 없는 상태(규정 없음·기준 미확인·기본 금액 없음)는 화면이 칸째 빼서 문구가 없다(-780).
 
-/** 계산할 수 없는 상태의 안내. 계산 가능(AVAILABLE)이면 null */
-export function getConversionStateText(
-  state: DepositConversionState,
-  houseType: string,
-): string | null {
-  switch (state) {
-    case 'AVAILABLE':
-      return null;
-    case 'NO_RULE':
-      return `${houseType}는 공고문에 전환 조건이 없어요.`;
-    case 'RULE_INCOMPLETE':
-      return '전환 기준을 확인하지 못했어요. 공고문에서 확인해 주세요.';
-    case 'NO_BASE_AMOUNT':
-      return '공고 미기재 · 공급기관에 확인해 주세요.';
+/**
+ * 계산은 되지만 확정하지 못한 방향의 안내(-755 부분 결과). 없으면 null.
+ * 예: '감액 전환은 공고문에서 확인해 주세요.'
+ */
+export function getIncompleteDirectionText(conversion: DepositConversionResponse): string | null {
+  if (conversion.state !== 'AVAILABLE' || conversion.incompleteDirections.length === 0) {
+    return null;
   }
+  const names = conversion.incompleteDirections.map((direction) =>
+    direction === 'DEPOSIT_INCREASE' ? '증액' : '감액',
+  );
+  return `${names.join('·')} 전환은 공고문에서 확인해 주세요.`;
 }
 
 /** 기본 보증금이 있는 단계 번호. 없으면 가운데 */

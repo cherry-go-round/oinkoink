@@ -596,7 +596,10 @@ export interface RentConditionRow {
   deposit: number | null;
   monthlyRent: number | null;
   depositBreakdown: { downPayment: number | null; balance: number | null } | null;
+  /** 공고 표 「최대 전환 시」 증액 끝 {보증금, 월 임대료}. -754 전 추출은 감액 끝이 들어 있을 수 있다 */
   maxConversion: { deposit: number | null; monthlyRent: number | null } | null;
+  /** 감액 끝 「최대 전환 시」(-755, -754 추출부터). 없으면 null. 화면에는 아직 보이지 않는다 */
+  minConversion: { deposit: number | null; monthlyRent: number | null } | null;
   installmentInitial: number | null;
   /** 호별형에서 금액 대신. 예: '시중 시세 40~50%' */
   marketRateRatio: { min: number | null; max: number | null; sourceText: string | null } | null;
@@ -674,6 +677,11 @@ export interface DepositConversionResponse {
   directions: DepositConversionDirection[];
   /** 고를 수 있는 보증금과 그때 예상 월 임대료. 보증금 오름차순, 기본 금액 포함. 첫·끝이 슬라이더 최소·최대 */
   steps: { deposit: number; monthlyRent: number }[];
+  /**
+   * 규칙은 있지만 확정하지 못한 방향(-755). 그 방향은 `directions`·`steps`에서 빠지고 다른 방향은 그대로 온다.
+   * 모든 방향이 빠지면 `state`가 RULE_INCOMPLETE다. 없으면 빈 배열
+   */
+  incompleteDirections: DepositConversionDirection['direction'][];
 }
 
 /** 보증금 전환 계산기의 주택형 하나. 주택형마다 A17 첫 행으로 A18을 부른다. */

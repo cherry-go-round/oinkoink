@@ -56,6 +56,10 @@ export function DepositSlider({ deposits, index, baseIndex, onIndexChange }: Dep
   const value = deposits[index] ?? min;
   const thumbLeft = toPosition(value);
   const baseLeft = toPosition(deposits[baseIndex] ?? min);
+  // 한 방향만 있으면 기본이 막대 끝이다. 그때는 끝 라벨이 「기본」이 되고 떠 있는 「기본」·눈금은 두지 않는다(-780, Figma `2305:485`).
+  const isBaseAtMin = baseIndex <= 0;
+  const isBaseAtMax = baseIndex >= deposits.length - 1;
+  const hasFloatingBase = !isBaseAtMin && !isBaseAtMax;
 
   // 누른 x 위치를 가장 가까운 단계로 바꿔 알린다.
   function handleTouch(event: GestureResponderEvent) {
@@ -93,10 +97,12 @@ export function DepositSlider({ deposits, index, baseIndex, onIndexChange }: Dep
         {isEnabled ? (
           <>
             <View style={[styles.fill, { width: thumbLeft }]} pointerEvents="none" />
-            <View
-              style={[styles.baseTick, { left: baseLeft - sizes.stepLine / 2 }]}
-              pointerEvents="none"
-            />
+            {hasFloatingBase ? (
+              <View
+                style={[styles.baseTick, { left: baseLeft - sizes.stepLine / 2 }]}
+                pointerEvents="none"
+              />
+            ) : null}
             <View
               style={[styles.thumb, { left: thumbLeft - sizes.sliderThumb / 2 }]}
               pointerEvents="none"
@@ -107,12 +113,18 @@ export function DepositSlider({ deposits, index, baseIndex, onIndexChange }: Dep
       {isEnabled ? (
         <View style={styles.labels} pointerEvents="none">
           <View>
-            <Text style={styles.edgeLabel}>최소</Text>
+            <Text style={isBaseAtMin ? styles.baseEdgeLabel : styles.edgeLabel}>
+              {isBaseAtMin ? '기본' : '최소'}
+            </Text>
             <Text style={styles.edgeLabel}>{formatManUnit(min)}</Text>
           </View>
-          <Text style={[styles.baseLabel, { left: baseLeft }]}>기본</Text>
+          {hasFloatingBase ? (
+            <Text style={[styles.baseLabel, { left: baseLeft }]}>기본</Text>
+          ) : null}
           <View style={styles.maxLabel}>
-            <Text style={styles.edgeLabel}>최대</Text>
+            <Text style={isBaseAtMax ? styles.baseEdgeLabel : styles.edgeLabel}>
+              {isBaseAtMax ? '기본' : '최대'}
+            </Text>
             <Text style={styles.edgeLabel}>{formatManUnit(max)}</Text>
           </View>
         </View>
@@ -167,6 +179,11 @@ const styles = StyleSheet.create({
   },
   edgeLabel: {
     ...textStyles.caption12Regular,
+    color: colors.textSecondary,
+  },
+  // 기본이 막대 끝일 때 그쪽 끝 라벨 첫 줄(「기본」). 떠 있는 「기본」과 같은 굵기
+  baseEdgeLabel: {
+    ...textStyles.caption12Bold,
     color: colors.textSecondary,
   },
   // 눈금 아래 가운데. 글자 폭의 절반만큼 왼쪽으로 당긴다.

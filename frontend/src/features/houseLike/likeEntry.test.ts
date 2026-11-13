@@ -27,6 +27,7 @@ function createRow(row: Partial<RentConditionRow>): RentConditionRow {
     monthlyRent: 12 * MAN,
     depositBreakdown: null,
     maxConversion: null,
+    minConversion: null,
     installmentInitial: null,
     marketRateRatio: null,
     leaseTerm: null,

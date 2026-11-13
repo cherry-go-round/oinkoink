@@ -10,7 +10,7 @@ import {
   getConditionBadge,
   getConditionName,
   getConditionReason,
-  getConversionStateText,
+  getIncompleteDirectionText,
   getDisplayComparison,
   getEligibilityStepCopy,
   getMissingFieldsPhrase,
@@ -61,6 +61,7 @@ function createRentRow(overrides: Partial<RentConditionRow> = {}): RentCondition
     monthlyRent: 120_000,
     depositBreakdown: null,
     maxConversion: null,
+    minConversion: null,
     installmentInitial: null,
     marketRateRatio: null,
     leaseTerm: null,
@@ -144,16 +145,15 @@ describe('값 상태 문구', () => {
 });
 
 describe('임대조건 안내 줄', () => {
-  it('금액을 확인하지 못한 칸이 있으면 미확인 안내를 붙인다', () => {
-    const row = createRentRow({
+  it('값 상태 문장과 금액 기준 단서는 보이지 않는다(-780)', () => {
+    const unverified = createRentRow({
       deposit: null,
       monthlyRent: null,
       amountBasisNote: '첨부 공급가능주택 목록 참조',
     });
-    expect(listRentRowNotes(row)).toEqual([
-      '금액을 확인하지 못했어요. 공고문에서 확인해 주세요.',
-      '첨부 공급가능주택 목록 참조',
-    ]);
+    expect(listRentRowNotes(unverified)).toEqual([]);
+    expect(listRentRowNotes(createRentRow({ amountBasisNote: '청년 소득없음' }))).toEqual([]);
+    expect(listRentRowNotes(createRentRow({ valueStatus: 'INDIVIDUAL_NOTICE' }))).toEqual([]);
   });
 
   it('시세 비율을 금액 칸에 보였으면 안내 줄에서 빼고, 아니면 안내 줄에 둔다', () => {
@@ -166,10 +166,8 @@ describe('임대조건 안내 줄', () => {
     ]);
   });
 
-  it('값 상태 안내와 전세 월세 없음은 지금처럼 보인다', () => {
-    expect(listRentRowNotes(createRentRow({ valueStatus: 'NOT_STATED' }))).toEqual([
-      '공고문에 금액이 없어요. 공급기관에 확인해 주세요.',
-    ]);
+  it('공고 미기재·전세 월세 없음에도 안내 줄이 없다', () => {
+    expect(listRentRowNotes(createRentRow({ valueStatus: 'NOT_STATED' }))).toEqual([]);
     expect(listRentRowNotes(createRentRow({ rentStructure: 'JEONSE', monthlyRent: null }))).toEqual(
       [],
     );
@@ -211,21 +209,28 @@ describe('보증금 전환(A18)', () => {
       { deposit: 33_200_000, monthlyRent: 110_000 },
       { deposit: 34_200_000, monthlyRent: 105_000 },
     ],
+    incompleteDirections: [],
   };
 
   it('기본 보증금이 있는 단계를 「기본」으로 고른다', () => {
     expect(findBaseConversionStepIndex(conversion)).toBe(1);
   });
 
-  it('계산할 수 없는 상태는 상태별 문구를 보인다', () => {
-    expect(getConversionStateText('AVAILABLE', '26A')).toBeNull();
-    expect(getConversionStateText('NO_RULE', '44B')).toBe('44B는 공고문에 전환 조건이 없어요.');
-    expect(getConversionStateText('RULE_INCOMPLETE', '51A')).toBe(
-      '전환 기준을 확인하지 못했어요. 공고문에서 확인해 주세요.',
-    );
-    expect(getConversionStateText('NO_BASE_AMOUNT', '55A')).toBe(
-      '공고 미기재 · 공급기관에 확인해 주세요.',
-    );
+  it('확정하지 못한 방향이 있으면 그 방향만 공고문 안내를 만든다(-755 부분 결과)', () => {
+    expect(getIncompleteDirectionText(conversion)).toBeNull();
+    expect(
+      getIncompleteDirectionText({ ...conversion, incompleteDirections: ['DEPOSIT_DECREASE'] }),
+    ).toBe('감액 전환은 공고문에서 확인해 주세요.');
+    expect(
+      getIncompleteDirectionText({ ...conversion, incompleteDirections: ['DEPOSIT_INCREASE'] }),
+    ).toBe('증액 전환은 공고문에서 확인해 주세요.');
+    expect(
+      getIncompleteDirectionText({
+        ...conversion,
+        state: 'RULE_INCOMPLETE',
+        incompleteDirections: ['DEPOSIT_INCREASE', 'DEPOSIT_DECREASE'],
+      }),
+    ).toBeNull();
   });
 });
 
