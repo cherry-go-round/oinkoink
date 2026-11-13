@@ -237,27 +237,30 @@ def test_market_rate_in_percent_becomes_ratio(jeju_bundles, find_bundle) -> None
         # 754: 증액·감액 끝점을 나눠 받으면 그대로
         (
             dict(
-                max_conversion_deposit="26,080,000",
-                max_conversion_rent="64590",
-                min_conversion_deposit="4080000",
-                min_conversion_rent="139170",
+                conversion_increase_end="26,080,000/64590",
+                conversion_decrease_end="4080000/139170",
             ),
             (26_080_000, 64_590, 4_080_000, 139_170),
         ),
-        # 감액 끝을 증액 칸에 쓴 옛 모양은 기본 보증금(21,080,000)과 비교해 감액 칸으로 옮긴다
+        # 감액 끝을 증액 칸에 쓰면 기본 보증금(21,080,000)과 비교해 감액 칸으로 옮긴다
         (
-            dict(max_conversion_deposit="4080000", max_conversion_rent="139170"),
+            dict(conversion_increase_end="4080000/139170"),
             (None, None, 4_080_000, 139_170),
         ),
         # 두 칸을 뒤바꿔 써도 바로잡는다
         (
             dict(
-                max_conversion_deposit="4080000",
-                max_conversion_rent="139170",
-                min_conversion_deposit="26080000",
-                min_conversion_rent="64590",
+                conversion_increase_end="4080000/139170",
+                conversion_decrease_end="26080000/64590",
             ),
             (26_080_000, 64_590, 4_080_000, 139_170),
+        ),
+        # 월임대료 없이 보증금만
+        (dict(conversion_increase_end="26080000"), (26_080_000, None, None, None)),
+        # 754 전 처리 기록(max_conversion_*)은 증액 끝 칸으로 옮겨 재생한다
+        (
+            dict(max_conversion_deposit="26080000", max_conversion_rent="64590"),
+            (26_080_000, 64_590, None, None),
         ),
         # 끝점이 없으면 비운다
         ({}, (None, None, None, None)),

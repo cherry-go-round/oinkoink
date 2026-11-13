@@ -286,21 +286,18 @@ class _DataConverter:
     def parse_conversion_endpoints(
         self, key: str, rent: LLMRentCondition, deposit: int | None
     ) -> dict[str, int | None]:
-        """「최대 전환 시」 끝점을 증액(max)·감액(min)으로 나눈다(754).
+        """「최대 전환 시」 끝점("보증금/월임대료")을 증액(max)·감액(min)으로 나눈다(754).
 
         LLM이 칸을 바꿔 쓰면(증액 칸에 기본 보증금보다 작은 보증금) 기본 보증금과 비교해
-        방향을 바로잡는다.
-        보증금 끝점이 기본 보증금과 같거나 비교할 수 없으면 받은 칸 그대로 둔다.
+        방향을 바로잡는다. 보증금 끝점이 기본 보증금과 같거나 비교할 수 없으면 받은 칸 그대로 둔다.
         """
         pairs = [
             (
-                self.parse_int(key, rent.max_conversion_deposit, "max_conversion_deposit"),
-                self.parse_int(key, rent.max_conversion_rent, "max_conversion_rent"),
+                *self.parse_endpoint(key, rent.conversion_increase_end, "conversion_increase_end"),
                 "max",
             ),
             (
-                self.parse_int(key, rent.min_conversion_deposit, "min_conversion_deposit"),
-                self.parse_int(key, rent.min_conversion_rent, "min_conversion_rent"),
+                *self.parse_endpoint(key, rent.conversion_decrease_end, "conversion_decrease_end"),
                 "min",
             ),
         ]
@@ -322,6 +319,14 @@ class _DataConverter:
             "min_conversion_deposit": endpoints["min"][0],
             "min_conversion_rent": endpoints["min"][1],
         }
+
+    def parse_endpoint(self, key: str, text: str, name: str) -> tuple[int | None, int | None]:
+        """ "26,080,000/64,590" → (26080000, 64590). 한쪽이 비면 None, "/"가 없으면 보증금만이다."""
+        deposit_text, _, rent_text = text.partition("/")
+        return (
+            self.parse_int(key, deposit_text, f"{name} 보증금"),
+            self.parse_int(key, rent_text, f"{name} 월임대료"),
+        )
 
     def parse_int(self, key: str, text: str, name: str) -> int | None:
         cleaned = text.strip().replace(",", "")
