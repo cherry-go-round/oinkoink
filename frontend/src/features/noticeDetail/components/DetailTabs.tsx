@@ -9,7 +9,7 @@ export type DetailTabKey = 'analysis' | 'houses' | 'schedule' | 'notice';
 const TABS: { key: DetailTabKey; label: string }[] = [
   { key: 'analysis', label: '내 분석' },
   { key: 'houses', label: '주택' },
-  { key: 'schedule', label: '일정·서류' },
+  { key: 'schedule', label: '일정' },
   { key: 'notice', label: '공고 정보' },
 ];
 

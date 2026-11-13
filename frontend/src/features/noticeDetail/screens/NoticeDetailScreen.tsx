@@ -65,7 +65,7 @@ const EMPTY_FILTER_CONTEXT: FilterContext = { applicantTypes: [], regions: [] };
 
 /**
  * 공고 상세(02). Figma '06 최종 Wireframes' 섹션 `721:755`의 확정 화면.
- * 순서: 공고 요약 → 히어로 카드 → 탭 → 「내 분석」 → 주택 → 일정·서류 → 공고 정보.
+ * 순서: 공고 요약 → 히어로 카드 → 탭 → 「내 분석」 → 주택 → 일정 → 공고 정보.
  * 네 영역을 한 스크롤에 이어 붙이고, 탭은 그 영역으로 가는 바로가기다(S15P31A303-463).
  * 데이터 요청은 이 화면에서 모두 시작하고, 일별 상태는 `hooks/`의 훅이 맡는다.
  */
@@ -247,7 +247,7 @@ export function NoticeDetailScreen({
   ) : (
     <ActivityIndicator color={colors.textAccent} />
   );
-  // 일정·서류 탭. 공고 정보 탭처럼 판정 상태와 상관없이 보인다.
+  // 일정 탭. 공고 정보 탭처럼 판정 상태와 상관없이 보인다.
   const scheduleTabContent = noticeScheduleRequest.data ? (
     <ScheduleTab schedule={noticeScheduleRequest.data} />
   ) : noticeScheduleRequest.error ? (

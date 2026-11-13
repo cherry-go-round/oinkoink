@@ -817,7 +817,7 @@ export function getPointsItemValue(
   return points < 0 ? `−${Math.abs(points)}점 감점` : `${points}점`;
 }
 
-// ── 일정·서류 탭(-343) ──
+// ── 일정 탭(-343) ──
 
 function formatDateTime(date: DateKey, time: string | null): string {
   return time ? `${formatDotDate(date)} ${time}` : formatDotDate(date);
@@ -847,13 +847,33 @@ export function getScheduleEventCodeName(code: string, sourceLabel: string): str
 }
 
 /**
+ * 원문 표기 끝의 괄호가 바로 아래 날짜 줄과 같은 말이면 뗀다(-764).
+ * 「서류제출 대상자 발표(17:00 이후)」는 날짜 줄에 시각이 있으면 「서류제출 대상자 발표」로,
+ * 「계약 체결(당첨자 개별 통보)」는 날짜 줄이 「개별 안내」·「추후 공지」면 「계약 체결」로. 그 밖의 괄호(「서류 제출(방문)」)는 그대로.
+ */
+function stripDuplicateNameQualifier(name: string, event: ScheduleEvent): string {
+  const match = /^(.*\S)\s*\(([^()]*)\)$/.exec(name);
+  if (!match) {
+    return name;
+  }
+  const [, base, inner] = match;
+  const hasTimeBelow = Boolean(event.start?.time || event.end?.time);
+  const isTimeQualifier = hasTimeBelow && /\d{1,2}:\d{2}/.test(inner);
+  const isNoticeLaterQualifier = event.dateStatus !== 'FIXED' && /개별|추후|별도/.test(inner);
+  return isTimeQualifier || isNoticeLaterQualifier ? base : name;
+}
+
+/**
  * 일정 단계 이름. 공고에 적힌 원문 표기(「신청접수」·「인터넷/모바일신청 서류제출 대상자 발표」)를 그대로 쓰고,
- * 원문이 없을 때만 코드 이름(「접수」)을 쓴다(A16, -617). 모집 구분이 있으면 앞에 붙인다. 예: '재공급 · 신청접수'
+ * 원문이 없을 때만 코드 이름(「접수」)을 쓴다(A16, -617). 날짜 줄과 겹치는 끝 괄호는 뗀다(-764).
+ * 모집 구분이 있으면 앞에 붙인다. 예: '재공급 · 신청접수'
  */
 export function getScheduleEventName(event: ScheduleEvent): string {
   const sourceLabel = event.sourceLabel?.trim() || null;
   const codeName = isScheduleEventCode(event.event) ? SCHEDULE_EVENT_NAMES[event.event] : null;
-  const name = sourceLabel ?? codeName ?? '기타 일정';
+  const name = sourceLabel
+    ? stripDuplicateNameQualifier(sourceLabel, event)
+    : (codeName ?? '기타 일정');
   return event.recruitGroup ? `${event.recruitGroup.name} · ${name}` : name;
 }
 
@@ -890,18 +910,6 @@ export function getScheduleStepState(event: ScheduleEvent, today: DateKey): Sche
   }
   const lastDate = event.end?.date ?? event.start.date;
   return getDayDiff(today, lastDate) < 0 ? 'done' : 'current';
-}
-
-/** 진행 중인 접수 기간의 마감 안내. 예: '오늘 17:00 마감', '마감 D-7'. 접수가 아니거나 기간이 아니면 null(A16) */
-export function getScheduleDeadlineText(event: ScheduleEvent, today: DateKey): string | null {
-  if (event.event !== 'APPLY' || !event.end || getScheduleStepState(event, today) !== 'current') {
-    return null;
-  }
-  const dayDiff = getDayDiff(today, event.end.date);
-  if (dayDiff === 0) {
-    return event.end.time ? `오늘 ${event.end.time} 마감` : '오늘 마감';
-  }
-  return `마감 D-${dayDiff}`;
 }
 
 // ── 신청 방법·순위별 일정(-617) ──

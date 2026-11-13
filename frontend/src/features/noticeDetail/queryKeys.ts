@@ -22,7 +22,7 @@ export const noticeDetailKeys = {
     ['noticeDetail', 'selectionMethods', noticeId, scenario] as const,
   /** 공고 정보 탭(공고 정보·원문·첨부) */
   info: (noticeId: string) => ['noticeDetail', 'info', noticeId] as const,
-  /** 일정·서류 탭 */
+  /** 일정 탭 */
   schedule: (noticeId: string, trackId: string | null) =>
     ['noticeDetail', 'schedule', noticeId, trackId] as const,
   /** 주택 탭 목록 */

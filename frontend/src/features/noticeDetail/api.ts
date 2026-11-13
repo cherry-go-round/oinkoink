@@ -12,7 +12,6 @@ import {
   findMockConditions,
   findMockRanking,
   findMockSelectionMethods,
-  mockDocumentPreview,
   mockAssessmentScenarios,
   mockRemovedMyTrackNames,
   type MockAssessmentScenarioKey,
@@ -180,16 +179,13 @@ async function listScheduleEvents(
   });
 }
 
-/**
- * 일정·서류 탭. 일정은 A16이다. 신청 전 공고 기준 서류 API가 아직 없어(-187·-320)
- * 서류 미리보기는 mock 모드에서만 목 데이터를 붙이고, 실 API 모드에서는 비운다.
- */
+/** 일정 탭. 일정은 A16이다. 서류는 신청 기록 기준이라 공고 상세에서는 붙이지 않는다(-764). */
 export async function getNoticeSchedule(
   noticeId: string,
   trackId: string | null,
 ): Promise<NoticeSchedule> {
   const schedule = await listScheduleEvents(noticeId, trackId);
-  return { schedule, documentPreview: isMockApi ? mockDocumentPreview : null };
+  return { schedule };
 }
 
 /**

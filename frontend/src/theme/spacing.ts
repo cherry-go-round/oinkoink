@@ -6,6 +6,7 @@ export const spacing = {
   16: 16,
   20: 20,
   24: 24,
+  28: 28, // 공고 상세 일정 타임라인 단계 사이(Figma 11/13 `385:246`, -764)
   32: 32,
   40: 40,
 } as const;
@@ -145,8 +146,8 @@ export const sizes = {
   stepLine: 2,
   rowExpandIcon: 16,
   gaugeHeight: 8,
-  scheduleMarker: 28, // 일정 타임라인 단계 점(Figma `430:528`)
-  lockIcon: 20,
+  scheduleMarker: 20, // 일정 타임라인 단계 점 자리(Figma 11/13 `385:246`, -764)
+  scheduleMarkerDot: 10, // 진행 중·예정 단계의 작은 점
   housingImageWidth: 92, // 주택 탭 카드 대표 이미지 자리(Figma `385:221`)
   housingImageHeight: 88,
   housingIcon: 40,

@@ -1,4 +1,4 @@
-import { Image, type ImageSource } from 'expo-image';
+import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
@@ -9,35 +9,14 @@ import type { DateKey } from '@/utils/date';
 
 import {
   getScheduleDateText,
-  getScheduleDeadlineText,
   getScheduleEventName,
   getScheduleStepState,
-  isScheduleEventCode,
   listScheduleConditionLabels,
   type ScheduleStepState,
 } from '../../labels';
-import type { ScheduleEvent, ScheduleEventCode } from '../../types';
+import type { ScheduleEvent } from '../../types';
 
-// 새 코드(공고·신청 취소 마감·주택 물색 마감)는 전용 아이콘이 없어 뜻이 가까운 기존 아이콘을 쓴다.
-const STEP_ICONS: Record<ScheduleEventCode, ImageSource> = {
-  NOTICE: require('@/assets/icons/schedule-announce.svg'),
-  APPLY: require('@/assets/icons/schedule-receipt.svg'),
-  DOC_TARGET_ANNOUNCE: require('@/assets/icons/schedule-announce.svg'),
-  DOC_SUBMIT: require('@/assets/icons/schedule-submit.svg'),
-  APPLICATION_DELETE_DEADLINE: require('@/assets/icons/schedule-submit.svg'),
-  WINNER_ANNOUNCE: require('@/assets/icons/schedule-winner.svg'),
-  CONTRACT: require('@/assets/icons/schedule-contract.svg'),
-  HOUSE_SEARCH_DEADLINE: require('@/assets/icons/schedule-contract.svg'),
-  MOVE_IN: require('@/assets/icons/schedule-move-in.svg'),
-  OTHER: require('@/assets/icons/schedule-contract.svg'),
-};
-
-// 단계 점: 진행 중은 남색 바탕·흰 아이콘, 지난 단계는 하늘색 바탕·남색 아이콘, 남은 단계는 회색.
-const MARKER_COLORS: Record<ScheduleStepState, { background: string; icon: string }> = {
-  current: { background: colors.textAccent, icon: colors.textInverse },
-  done: { background: colors.bgInfo, icon: colors.textAccent },
-  upcoming: { background: colors.bgSubtle, icon: colors.textSecondary },
-};
+const CHECK_ICON = require('@/assets/icons/step-check.svg');
 
 interface ScheduleTimelineProps {
   events: ScheduleEvent[];
@@ -47,7 +26,10 @@ interface ScheduleTimelineProps {
 }
 
 /**
- * 전체 일정 세로 타임라인(Figma `385:278`). 공고에 적힌 순서 그대로 단계를 그린다.
+ * 공고 일정 세로 타임라인(Figma 11/13 `385:246`·`413:315`). 공고에 적힌 순서 그대로 단계를 그린다.
+ * 단계 점은 아이콘 없이 상태만 보인다. 지남은 남색 원에 흰 체크, 진행 중은 연한 후광 안의 남색 점, 예정은 회색 점.
+ * 지남·진행 중 단계는 제목이 남색이고, 예정 단계는 제목·날짜가 회색이며 보조 설명 줄을 두지 않는다.
+ * 「진행 중」 배지와 「마감 D-n」 줄은 두지 않는다. 점·제목 색이 지금 단계를 말하고, 날짜 줄만 남긴다(-764).
  * 단계 이름은 공고 원문 표기다. 신청 방법·순위·소득 구간으로 갈린 일정은 이름 옆에 배지를 붙인다(-617).
  */
 export function ScheduleTimeline({ events, today, hasChannelTabs = false }: ScheduleTimelineProps) {
@@ -55,43 +37,62 @@ export function ScheduleTimeline({ events, today, hasChannelTabs = false }: Sche
     <View>
       {events.map((event, index) => {
         const state = getScheduleStepState(event, today);
-        const markerColors = MARKER_COLORS[state];
+        const isUpcoming = state === 'upcoming';
         const isLast = index === events.length - 1;
-        const deadlineText = getScheduleDeadlineText(event, today);
-        const icon = STEP_ICONS[isScheduleEventCode(event.event) ? event.event : 'OTHER'];
         const conditionLabels = listScheduleConditionLabels(event, hasChannelTabs);
 
         return (
           <View key={`${event.event}-${index}`} style={styles.step}>
             <View style={styles.rail}>
-              <View style={[styles.marker, { backgroundColor: markerColors.background }]}>
-                <Image source={icon} tintColor={markerColors.icon} style={styles.markerIcon} />
-              </View>
+              <StepMarker state={state} />
               {isLast ? null : (
                 <View style={[styles.connector, state === 'done' && styles.connectorDone]} />
               )}
             </View>
             <View style={[styles.content, !isLast && styles.contentGap]}>
-              <View style={styles.titleRow}>
-                <View style={styles.nameRow}>
-                  <Text style={styles.label}>{getScheduleEventName(event)}</Text>
-                  {conditionLabels.map((label) => (
-                    <Badge key={label} label={label} tone="neutral" />
-                  ))}
-                </View>
-                {state === 'current' ? (
-                  <View style={styles.currentBadge}>
-                    <Text style={styles.currentBadgeLabel}>진행 중</Text>
-                  </View>
-                ) : null}
+              <View style={styles.nameRow}>
+                <Text
+                  style={[styles.label, isUpcoming ? styles.labelUpcoming : styles.labelActive]}
+                >
+                  {getScheduleEventName(event)}
+                </Text>
+                {conditionLabels.map((label) => (
+                  <Badge key={label} label={label} tone="neutral" />
+                ))}
               </View>
-              <Text style={styles.dateText}>{getScheduleDateText(event)}</Text>
-              {deadlineText ? <Text style={styles.noteText}>{deadlineText}</Text> : null}
-              {event.condition ? <Text style={styles.noteText}>{event.condition}</Text> : null}
+              <Text style={[styles.dateText, isUpcoming && styles.dateTextUpcoming]}>
+                {getScheduleDateText(event)}
+              </Text>
+              {event.condition && !isUpcoming ? (
+                <Text style={styles.noteText}>{event.condition}</Text>
+              ) : null}
             </View>
           </View>
         );
       })}
+    </View>
+  );
+}
+
+/** 단계 상태 점. 세 상태 모두 20 자리를 차지해 연결선이 한 줄로 이어진다. */
+function StepMarker({ state }: { state: ScheduleStepState }) {
+  if (state === 'done') {
+    return (
+      <View style={[styles.marker, styles.markerDone]}>
+        <Image source={CHECK_ICON} style={styles.checkIcon} />
+      </View>
+    );
+  }
+  if (state === 'current') {
+    return (
+      <View style={[styles.marker, styles.markerCurrent]}>
+        <View style={[styles.dot, styles.dotCurrent]} />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.marker}>
+      <View style={[styles.dot, styles.dotUpcoming]} />
     </View>
   );
 }
@@ -112,35 +113,44 @@ const styles = StyleSheet.create({
     height: sizes.scheduleMarker,
     borderRadius: radius.full,
   },
-  markerIcon: {
-    width: sizes.iconMedium,
-    height: sizes.iconMedium,
+  markerDone: {
+    backgroundColor: colors.textAccent,
+  },
+  markerCurrent: {
+    backgroundColor: colors.scheduleHalo,
+  },
+  checkIcon: {
+    width: sizes.stepDotIcon,
+    height: sizes.stepDotIcon,
+  },
+  dot: {
+    width: sizes.scheduleMarkerDot,
+    height: sizes.scheduleMarkerDot,
+    borderRadius: radius.full,
+  },
+  dotCurrent: {
+    backgroundColor: colors.textAccent,
+  },
+  dotUpcoming: {
+    backgroundColor: colors.border,
   },
   connector: {
     flex: 1,
     width: sizes.stepLine,
     marginVertical: fineSpacing[2],
-    backgroundColor: colors.divider,
+    backgroundColor: colors.border,
   },
   connectorDone: {
     backgroundColor: colors.textAccent,
   },
   content: {
     flex: 1,
-    gap: fineSpacing[2],
-    paddingTop: fineSpacing[3],
+    gap: spacing[4],
   },
   contentGap: {
-    paddingBottom: spacing[20],
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing[8],
+    paddingBottom: spacing[28],
   },
   nameRow: {
-    flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
@@ -149,21 +159,19 @@ const styles = StyleSheet.create({
   label: {
     ...textStyles.body14Bold,
     flexShrink: 1,
-    color: colors.textPrimary,
   },
-  currentBadge: {
-    paddingHorizontal: spacing[8],
-    paddingVertical: fineSpacing[3],
-    borderRadius: radius.full,
-    backgroundColor: colors.textAccent,
+  labelActive: {
+    color: colors.textAccent,
   },
-  currentBadgeLabel: {
-    ...textStyles.caption12Bold,
-    color: colors.textInverse,
+  labelUpcoming: {
+    color: colors.textSecondary,
   },
   dateText: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
+  },
+  dateTextUpcoming: {
+    color: colors.textMuted,
   },
   noteText: {
     ...textStyles.caption12Regular,

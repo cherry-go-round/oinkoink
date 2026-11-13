@@ -28,6 +28,7 @@ export const colors = {
   stepNeed: '#DCE6FF',
   mistDeep: '#E6EDF8', // 홈 상단 그라데이션 끝(Figma 홈 확정 `1987:1841`)
   statsDivider: 'rgba(25, 36, 77, 0.1)', // 홈 접수 현황 칸 사이 선
+  scheduleHalo: 'rgba(25, 36, 77, 0.15)', // 공고 상세 일정 타임라인 진행 중 점 후광(accent 15%, -764)
   gaugePending: '#BCD1FA', // 순위·가점 막대 · 아직 확정되지 않은 칸(연파랑) // 선정 과정 점 · 할 일이 남은 단계(연파랑)
   toastBackground: 'rgba(48, 56, 68, 0.94)', // 토스트 바탕(Figma `752:1629`)
   statusSuccess: '#227552',

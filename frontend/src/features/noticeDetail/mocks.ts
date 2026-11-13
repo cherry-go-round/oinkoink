@@ -15,7 +15,6 @@ import type {
   EligibilityCondition,
   FileAccessResponse,
   LinkAction,
-  NoticeDocumentPreview,
   NoticeComplexesResponse,
   NoticeFloorPlansResponse,
   NoticeFilesResponse,
@@ -1076,12 +1075,6 @@ export function findMockSchedule(noticeId: string): ScheduleResponse {
       : MOCK_SCHEDULE_EVENTS;
   return { asOf: '2026-10-28T09:00:00+09:00', noticeId, events };
 }
-
-/** 신청 전 서류 미리보기 목 데이터. 공고 기준 서류 API(-187·-320)가 생기기 전까지 mock 모드에서만 쓴다. */
-export const mockDocumentPreview: NoticeDocumentPreview = {
-  unlockLabel: '대상자 발표 2026.11.13',
-  expectedDocuments: ['주민등록등본', '가족관계증명서', '금융정보 제공동의서'],
-};
 
 // 주택 탭·주택 상세(-198) 목 데이터(A15·A17 모양). Figma 확정 화면(`385:167`·`396:285`)의 경기 행복주택 단지형 예시를 옮겼다.
 // 공고 요약(제주 매입임대)과 어긋나지만 Figma에 호별형 화면이 없어 개발용으로 감수한다(-198 계획서 열린 질문 1).
