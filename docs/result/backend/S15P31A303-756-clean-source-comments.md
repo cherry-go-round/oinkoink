@@ -41,11 +41,12 @@
 | `./gradlew.bat bootTestRun --offline --args='--server.port=0 --management.server.port=0'` | Java 25의 패키지 공개 `main`으로 테스트 앱이 임시 포트에 정상 기동하는 것을 확인한 뒤 실행한 프로세스를 종료했다. |
 | 관련 테스트 및 `checkstyleMain`, `checkstyleTest`, `compileJava`, `compileTestJava` | 마감 알림·증빙 조회·신청 제한·서류 일정·보증금 전환·온보딩 입력 등에 대한 변경 후 관련 테스트와 컴파일·Checkstyle 성공. |
 | `git diff --check` | 공백 오류 없음. |
+| rebase 후 `./gradlew.bat build --offline` | `origin/develop`의 `14df213b` 위에서 성공. 컴파일·Checkstyle·전체 테스트 포함, 9분 39초. |
 
 - 임시 PostgreSQL 컨테이너 `codex-REDACTED-756-schema`에 저장소 마이그레이션을 적용하고 로컬 데이터 소스 `S15P31A303-756 임시 스키마`를 연결해 SQL을 확인했다. 기존 데이터는 사용하지 않았다.
 - 로컬 IntelliJ 프로젝트 검사 프로필 `TestFixtures`에서 `SameParameterValue`와 `ExtractMethodRecommender`만 `Tests` 범위에 비활성화했다. 테스트의 해당 표시가 사라지고 운영 코드에서는 같은 검사가 유지되는지 MCP로 확인했다. `.idea`는 Git에서 제외되어 다른 개발자에게 자동 공유되지 않는다.
 - ArchUnit 리플렉션, Spring의 테스트 컨테이너 수명 관리, 테스트 전용 SQL 및 DB가 채우는 JPA 필드 등은 실제 사용을 확인하고 해당 선언·구문에서만 검사를 억제했다. 공개 접근자와 반환 계약, ADR 0027의 의도된 영역별 중복도 보존하며 해당 진단을 개별 억제했다. 억제는 코드 문제를 수정한 건수와 구분한다.
-- 기준 브랜치: `e8f62e7c`에서 분리했다. MR 준비 중 확인한 `origin/develop`은 `3362a404`이며 최신 반영 후 검증한다.
+- 기준 브랜치: `e8f62e7c`에서 분리한 뒤 `origin/develop`의 `14df213b`를 반영했다. 공고 숨김 조건 등 충돌 관련 변경을 확인하고 위 빌드를 실행했다.
 
 ## 5. 남은 것·위험
 
