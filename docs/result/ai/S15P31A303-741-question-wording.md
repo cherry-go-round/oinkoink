@@ -54,7 +54,11 @@
 | `git diff` 검토 | 질문 제목·`separate_title`·`aliases`·목업 `title` 문자열과 prettier 줄바꿈만 바뀌었다 |
 
 - 생략·실행 불가 항목과 이유: 백엔드 전체 `./gradlew build`와 DB 통합 테스트(`MemberProfileQueryServiceTest`·`ProfileRepositoryIntegrationTest`)는 Docker가 꺼져 있어 Testcontainers가 PostgreSQL을 띄우지 못해 돌리지 못했다. 1차 때 같은 이유로 6개가 실패했고 문구와 관계없다. `npm run lint`는 1차 때 통과했고 2차에서는 다시 돌리지 않았다.
-- 최신 기준 브랜치 반영 여부: 1차는 `origin/develop` `9cafc22d` 위로 rebase한 뒤 push했다. 2차 검사는 그 브랜치 위에서 실행했다.
+- 최신 기준 브랜치 반영 여부: 1차는 `origin/develop` `9cafc22d` 위로 rebase한 뒤 push했다. 2차 커밋 뒤 `git rebase --autostash origin/develop`으로 `01907713` 위에 다시 올렸다(충돌 없음, 그 사이 develop 변경에 이번 파일 없음). rebase 뒤 다시 실행한 결과:
+  - `cd ai`, `uv run pytest -q`: 2513개 통과·57개 건너뜀
+  - `cd backend`, `./gradlew test --tests '*CatalogFileReaderTest' --tests '*ProfileTest'`: 통과
+  - `cd frontend`, `npx jest src/features/additionalQuestions src/features/profile`: 255개 통과
+  - `cd frontend`, `npm run typecheck`와 `npx jest` 전체: 실패. develop의 S15P31A303-746에서 추가된 `expo-haptics`·`expo-clipboard`가 로컬 `node_modules`에 설치되지 않아 `ComplexExplorer.tsx`·`DepositSlider.tsx`·`HouseLikeButton.tsx`의 모듈을 찾지 못했다(jest는 묶음 2개 실패, 나머지 990개 통과). 이번 변경과 관계없고 `npm install` 뒤 다시 확인한다.
 
 ## 5. 남은 것·위험
 
@@ -64,4 +68,4 @@
   - Q21-9는 원문만으로 근무 장소·인정 범위가 분명하지 않다. 실제 공고의 대상자 기준을 확인한 뒤 문구를 확정한다.
   - Q06-1 문구에 「처분」이 다시 들어갔다(사용자가 정한 문구).
   - 시연 문서(`docs/demo/scenario-1118.md`, `docs/demo/rehearsal-1111.md`)에는 옛 질문 문구가 남아 있다. 시연 대사를 맞출지는 따로 정한다.
-- 전달 상태: 1차 커밋·push 완료, MR [!537](https://lab.ssafy.com/s15-final/S15P31A303/-/merge_requests/537) 열림. 2차 변경은 미커밋. 리뷰어 지정·머지 전. BE·AI 공용 카탈로그를 바꿔 담당자 승인 여부 확인 필요
+- 전달 상태: 1·2차 커밋·push 완료, MR [!537](https://lab.ssafy.com/s15-final/S15P31A303/-/merge_requests/537) 제목·본문을 2차 범위로 고침. 리뷰어 지정·머지 전. BE·AI 공용 카탈로그를 바꿔 담당자 승인 여부 확인 필요
