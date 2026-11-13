@@ -1,4 +1,5 @@
 import {
+  canShowSegmentLabel,
   formatDuration,
   getFareText,
   getInitialPlaceForm,
@@ -189,5 +190,23 @@ describe('formatDuration', () => {
     expect(formatDuration(1620)).toBe('1일 3시간');
     expect(formatDuration(1565)).toBe('1일 2시간 5분');
     expect(formatDuration(1445)).toBe('1일 5분');
+  });
+});
+
+describe('구간 막대 시간 글자(-788)', () => {
+  it('칸이 글자보다 좁으면 넣지 않는다', () => {
+    // 「13분」은 7 + 7 + 11 + 여유 8 = 33
+    expect(canShowSegmentLabel('13분', 32)).toBe(false);
+    expect(canShowSegmentLabel('13분', 33)).toBe(true);
+  });
+
+  it('긴 글자는 그만큼 넓은 칸이 있어야 넣는다', () => {
+    // 「1시간 2분」은 7 + 11 + 11 + 3 + 7 + 11 + 여유 8 = 58
+    expect(canShowSegmentLabel('1시간 2분', 57)).toBe(false);
+    expect(canShowSegmentLabel('1시간 2분', 58)).toBe(true);
+  });
+
+  it('칸 폭을 아직 모르면(0) 넣지 않는다', () => {
+    expect(canShowSegmentLabel('6분', 0)).toBe(false);
   });
 });

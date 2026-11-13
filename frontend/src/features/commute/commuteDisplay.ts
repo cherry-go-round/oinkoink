@@ -148,3 +148,20 @@ export function getLegColor(leg: CommuteLeg): string {
 export function getLegWeight(leg: CommuteLeg): number {
   return Math.max(leg.minutes, 1);
 }
+
+/** 구간 막대 칸 안 시간 글자(Caption/11 Medium)의 폭 어림값(px). 숫자 7·한글 11·빈칸 3에 좌우 여유 8을 더한다 */
+export function getSegmentLabelWidth(label: string): number {
+  let width = 8;
+  for (const char of label) {
+    width += /\d/.test(char) ? 7 : char === ' ' ? 3 : 11;
+  }
+  return width;
+}
+
+/**
+ * 구간 막대 칸에 시간 글자를 넣을지. 칸 폭은 시간에 비례해 경로가 길면 좁아지므로, 글자가 다 들어갈 때만 넣고
+ * 아니면 색만 둔다(「1…」로 잘리지 않게, -788). 폭을 아직 모르면(0) 넣지 않는다
+ */
+export function canShowSegmentLabel(label: string, segmentWidth: number): boolean {
+  return segmentWidth >= getSegmentLabelWidth(label);
+}

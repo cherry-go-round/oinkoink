@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Tossface } from '@/components/Tossface';
@@ -8,6 +8,7 @@ import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import {
+  canShowSegmentLabel,
   formatDuration,
   getFareText,
   getLegColor,
@@ -19,13 +20,31 @@ import {
   getRouteTitle,
 } from '../commuteDisplay';
 import { useCommuteRoute } from '../hooks/useCommuteRoute';
-import type { CommuteOrigin, MemberPlace } from '../types';
+import type { CommuteLeg, CommuteOrigin, MemberPlace } from '../types';
 
 interface CommuteRouteCardProps {
   place: MemberPlace;
   origin: CommuteOrigin;
   /** 「수정」을 누르면(장소 이름·위치 고치기 시트) */
   onEditPress: () => void;
+}
+
+/** 구간 막대 한 칸. 폭은 시간에 비례하고, 3분 이상이면서 글자가 다 들어갈 때만 시간을 적는다(-788) */
+function LegSegment({ leg }: { leg: CommuteLeg }) {
+  const [width, setWidth] = useState(0);
+  const label = formatDuration(leg.minutes);
+  return (
+    <View
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      style={[styles.segment, { flex: getLegWeight(leg), backgroundColor: getLegColor(leg) }]}
+    >
+      {leg.minutes >= 3 && canShowSegmentLabel(label, width) ? (
+        <Text style={styles.segmentLabel} numberOfLines={1}>
+          {label}
+        </Text>
+      ) : null}
+    </View>
+  );
 }
 
 /** 구간 점 사이 세로 점선(점 가운데 아래). RN 점선 테두리는 안드로이드에서 고르지 않아 작은 점 셋으로 그린다 */
@@ -101,16 +120,7 @@ export function CommuteRouteCard({ place, origin, onEditPress }: CommuteRouteCar
       {summary ? <Text style={styles.meta}>{summary}</Text> : null}
       <View style={styles.bar} accessibilityLabel="구간별 시간">
         {route.legs.map((leg, index) => (
-          <View
-            key={`${leg.mode}-${index}`}
-            style={[styles.segment, { flex: getLegWeight(leg), backgroundColor: getLegColor(leg) }]}
-          >
-            {leg.minutes >= 3 ? (
-              <Text style={styles.segmentLabel} numberOfLines={1}>
-                {formatDuration(leg.minutes)}
-              </Text>
-            ) : null}
-          </View>
+          <LegSegment key={`${leg.mode}-${index}`} leg={leg} />
         ))}
       </View>
       <View style={styles.legs}>
