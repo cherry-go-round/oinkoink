@@ -817,7 +817,7 @@ export function getPointsItemValue(
   return points < 0 ? `−${Math.abs(points)}점 감점` : `${points}점`;
 }
 
-// ── 일정·서류 탭(-343) ──
+// ── 일정 탭(-343) ──
 
 function formatDateTime(date: DateKey, time: string | null): string {
   return time ? `${formatDotDate(date)} ${time}` : formatDotDate(date);

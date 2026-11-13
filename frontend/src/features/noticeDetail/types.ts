@@ -465,20 +465,11 @@ export interface ScheduleResponse {
   events: ScheduleEvent[];
 }
 
-/** 신청 전 서류 미리보기. 신청 기록이 없으면 잠김 안내와 예상 서류만 보여 준다. */
-export interface NoticeDocumentPreview {
-  /** 서류가 열리는 기준. 예: '대상자 발표 2026.11.13' */
-  unlockLabel: string;
-  expectedDocuments: string[];
-}
-
 /**
- * 일정·서류 탭. 일정은 A16이고, 신청 전 공고 기준 서류 API는 아직 없어(-187·-320)
- * 서류 미리보기는 mock 모드에서만 채운다(실 API 모드는 null).
+ * 일정 탭. 일정은 A16이다. 서류는 신청 기록 기준(B20, 신청 관리)이라 공고 상세에서는 보여 주지 않는다(-764).
  */
 export interface NoticeSchedule {
   schedule: ScheduleResponse;
-  documentPreview: NoticeDocumentPreview | null;
 }
 
 /** 임대조건 값 상태(추출 `value_status` 코드). A15 `rentStatus`·A17 `valueStatus`가 같은 값을 쓴다. */
