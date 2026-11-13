@@ -22,7 +22,6 @@ import {
   getRentAmountText,
   getRentStatusText,
   getScheduleDateText,
-  getScheduleDeadlineText,
   getScheduleEventName,
   getTrackSummary,
   hasInputQuestions,
@@ -680,14 +679,6 @@ describe('일정 문구', () => {
       ),
     ).toBe('2026.11.03 16:00 이후');
   });
-
-  it('접수 기간 안에서만 마감 안내를 만든다', () => {
-    expect(getScheduleDeadlineText(createEvent(), '2026-11-07')).toBe('오늘 17:00 마감');
-    expect(getScheduleDeadlineText(createEvent(), '2026-11-04')).toBe('마감 D-3');
-    expect(getScheduleDeadlineText(createEvent(), '2026-11-02')).toBeNull();
-    expect(getScheduleDeadlineText(createEvent(), '2026-11-08')).toBeNull();
-    expect(getScheduleDeadlineText(createEvent({ event: 'NOTICE' }), '2026-11-04')).toBeNull();
-  });
 });
 
 function createComparison(overrides: Partial<Comparison> = {}): Comparison {
@@ -1046,6 +1037,52 @@ describe('일정 단계 이름(-617)', () => {
         createEvent({ sourceLabel: '신청접수', recruitGroup: { id: 'RG-2', name: '재공급' } }),
       ),
     ).toBe('재공급 · 신청접수');
+  });
+
+  test('날짜 줄과 겹치는 끝 괄호는 뗀다(-764)', () => {
+    expect(
+      getScheduleEventName(
+        createEvent({
+          sourceLabel: '서류제출 대상자 발표(17:00 이후)',
+          dateStatus: 'FIXED',
+          start: { date: '2026-11-13', time: '17:00' },
+          end: null,
+        }),
+      ),
+    ).toBe('서류제출 대상자 발표');
+    expect(
+      getScheduleEventName(
+        createEvent({
+          sourceLabel: '계약 체결(당첨자 개별 통보)',
+          dateStatus: 'INDIVIDUAL_NOTICE',
+          start: null,
+          end: null,
+        }),
+      ),
+    ).toBe('계약 체결');
+  });
+
+  test('날짜 줄에 없는 내용의 괄호는 그대로 둔다', () => {
+    expect(
+      getScheduleEventName(
+        createEvent({
+          sourceLabel: '서류제출 대상자 발표(17:00 이후)',
+          dateStatus: 'FIXED',
+          start: { date: '2026-11-13' },
+          end: null,
+        }),
+      ),
+    ).toBe('서류제출 대상자 발표(17:00 이후)');
+    expect(
+      getScheduleEventName(
+        createEvent({
+          sourceLabel: '서류 제출(방문)',
+          dateStatus: 'FIXED',
+          start: { date: '2026-11-16', time: '10:00' },
+          end: null,
+        }),
+      ),
+    ).toBe('서류 제출(방문)');
   });
 });
 

@@ -9,7 +9,6 @@ import type { DateKey } from '@/utils/date';
 
 import {
   getScheduleDateText,
-  getScheduleDeadlineText,
   getScheduleEventName,
   getScheduleStepState,
   listScheduleConditionLabels,
@@ -30,7 +29,7 @@ interface ScheduleTimelineProps {
  * 공고 일정 세로 타임라인(Figma 11/13 `385:246`·`413:315`). 공고에 적힌 순서 그대로 단계를 그린다.
  * 단계 점은 아이콘 없이 상태만 보인다. 지남은 남색 원에 흰 체크, 진행 중은 연한 후광 안의 남색 점, 예정은 회색 점.
  * 지남·진행 중 단계는 제목이 남색이고, 예정 단계는 제목·날짜가 회색이며 보조 설명 줄을 두지 않는다.
- * 「진행 중」 배지는 두지 않는다. 점·제목 색·마감 줄이 같은 말을 한다(-764).
+ * 「진행 중」 배지와 「마감 D-n」 줄은 두지 않는다. 점·제목 색이 지금 단계를 말하고, 날짜 줄만 남긴다(-764).
  * 단계 이름은 공고 원문 표기다. 신청 방법·순위·소득 구간으로 갈린 일정은 이름 옆에 배지를 붙인다(-617).
  */
 export function ScheduleTimeline({ events, today, hasChannelTabs = false }: ScheduleTimelineProps) {
@@ -40,7 +39,6 @@ export function ScheduleTimeline({ events, today, hasChannelTabs = false }: Sche
         const state = getScheduleStepState(event, today);
         const isUpcoming = state === 'upcoming';
         const isLast = index === events.length - 1;
-        const deadlineText = getScheduleDeadlineText(event, today);
         const conditionLabels = listScheduleConditionLabels(event, hasChannelTabs);
 
         return (
@@ -63,7 +61,6 @@ export function ScheduleTimeline({ events, today, hasChannelTabs = false }: Sche
               <Text style={[styles.dateText, isUpcoming && styles.dateTextUpcoming]}>
                 {getScheduleDateText(event)}
               </Text>
-              {deadlineText ? <Text style={styles.noteText}>{deadlineText}</Text> : null}
               {event.condition && !isUpcoming ? (
                 <Text style={styles.noteText}>{event.condition}</Text>
               ) : null}
