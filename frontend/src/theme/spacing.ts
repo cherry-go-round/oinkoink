@@ -148,9 +148,13 @@ export const sizes = {
   gaugeHeight: 8,
   scheduleMarker: 20, // 일정 타임라인 단계 점 자리(Figma 11/13 `385:246`, -764)
   scheduleMarkerDot: 10, // 진행 중·예정 단계의 작은 점
-  housingImageWidth: 92, // 주택 탭 카드 대표 이미지 자리(Figma `385:221`)
-  housingImageHeight: 88,
   housingIcon: 40,
+  // 주택 탭 확정(Figma `2271:19668`, -766)
+  housingPriceLabel: 56, // 카드 「보증금」「월 임대료」 이름표 폭
+  housingViewSwitchHeight: 48, // 「목록 | 지도」 세그먼트(Figma `1776:556`)
+  housingMapHeight: 400, // 지도 화면 지도 칸
+  housingPinSmall: 26, // 고르지 않은 주택 핀(물방울 폭)
+  housingPinLarge: 44, // 고른 주택 핀
   // 주택 상세 확정(Figma `2164:5189`, -744)
   rentAmountDividerHeight: 40, // 금액 상자 보증금 | 월 임대료 사이 선
   floorPlanBoxHeight: 220, // 고른 주택형 평면도 상자

@@ -54,6 +54,7 @@ import {
   type NoticeFileTarget,
 } from '../labels';
 import { mockAssessmentScenarios, type MockAssessmentScenarioKey } from '../mocks';
+import type { RecruitUnitsResponse } from '../types';
 
 interface NoticeDetailScreenProps {
   noticeId: string;
@@ -95,6 +96,8 @@ export function NoticeDetailScreen({
   // 주택 탭은 지금 보는 신청 구분에 배정된 주택만 보여 준다. 판정이 없어 모르면 전체.
   const applicantType = selectedTrack?.applicantType ?? null;
   const recruitUnitsRequest = useRecruitUnits(noticeId, selectedTrack?.trackId ?? null);
+  // 주택 탭은 공고의 주택을 모두 보이고 내 유형 모집이 없는 주택을 아래에 접는다(-766). 신청 구분을 모르면 같은 요청이다
+  const allRecruitUnitsRequest = useRecruitUnits(noticeId, null);
   // 저장한 주택(F1 saved, -594). 주택 탭에서 그 단지 카드를 맨 위에 띠와 함께 보인다.
   const savedRecruitUnitId = useSavedRecruitUnit(noticeId, selectedTrack?.trackId ?? null);
   // 단지 위치(A28)는 부가 정보라 실패해도 주택 목록을 막지 않고 칸만 뺀다.
@@ -259,31 +262,39 @@ export function NoticeDetailScreen({
   ) : (
     <ActivityIndicator color={colors.textAccent} />
   );
-  // 주택 탭. 신청 유형을 바꾸면 그 신청 구분 기준으로 다시 불러온다.
-  const housingTabContent = recruitUnitsRequest.data ? (
-    <HousingTab
-      noticeId={noticeId}
-      trackId={selectedTrack?.trackId ?? null}
-      list={{
-        ...recruitUnitsRequest.data,
-        // 목록에서 고른 지역의 단지·주택을 맨 위로 올린다(-327).
-        units: sortUnitsByRegions(recruitUnitsRequest.data.units, filterContext.regions),
-      }}
-      applicantTypeLabel={applicantType ? getApplicantTypeLabel(applicantType) : null}
-      onUnitPress={handleRecruitUnitPress}
-      complexes={complexesRequest.data?.complexes ?? []}
-      onMessage={toast.setLikeMessage}
-      savedRecruitUnitId={savedRecruitUnitId}
-    />
-  ) : recruitUnitsRequest.error ? (
-    <ErrorState
-      error={recruitUnitsRequest.error}
-      onRetryPress={recruitUnitsRequest.reload}
-      size="inline"
-    />
-  ) : (
-    <ActivityIndicator color={colors.textAccent} />
-  );
+  // 주택 탭. 신청 유형을 바꾸면 그 신청 구분 기준으로 다시 불러온다. 전체 목록을 못 받았으면 내 유형 목록만 보인다.
+  const isAllUnitsSettled =
+    allRecruitUnitsRequest.data !== null || allRecruitUnitsRequest.error !== null;
+  // 목록에서 고른 지역의 단지·주택을 맨 위로 올린다(-327).
+  function sortListByRegions(response: RecruitUnitsResponse): RecruitUnitsResponse {
+    return { ...response, units: sortUnitsByRegions(response.units, filterContext.regions) };
+  }
+  const housingTabContent =
+    recruitUnitsRequest.data && isAllUnitsSettled ? (
+      <HousingTab
+        noticeId={noticeId}
+        trackId={selectedTrack?.trackId ?? null}
+        allList={sortListByRegions(allRecruitUnitsRequest.data ?? recruitUnitsRequest.data)}
+        offeredList={
+          selectedTrack && allRecruitUnitsRequest.data
+            ? sortListByRegions(recruitUnitsRequest.data)
+            : null
+        }
+        applicantTypeLabel={applicantType ? getApplicantTypeLabel(applicantType) : null}
+        onUnitPress={handleRecruitUnitPress}
+        complexes={complexesRequest.data?.complexes ?? []}
+        onMessage={toast.setLikeMessage}
+        savedRecruitUnitId={savedRecruitUnitId}
+      />
+    ) : recruitUnitsRequest.error ? (
+      <ErrorState
+        error={recruitUnitsRequest.error}
+        onRetryPress={recruitUnitsRequest.reload}
+        size="inline"
+      />
+    ) : (
+      <ActivityIndicator color={colors.textAccent} />
+    );
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>

@@ -23,6 +23,7 @@ const ICON_SOURCES = {
   copy: require('@/assets/icons/lucide/copy.svg'),
   download: require('@/assets/icons/lucide/download.svg'),
   'arrow-left-right': require('@/assets/icons/lucide/arrow-left-right.svg'),
+  info: require('@/assets/icons/lucide/info.svg'),
 } as const;
 
 export type IconName = keyof typeof ICON_SOURCES;
