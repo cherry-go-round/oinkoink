@@ -72,11 +72,13 @@ public class DepositConversionService {
     /**
      * 방향마다 따로 계산한다(-755). 확정하지 못한 방향은 {@code incompleteDirections}에 넣고 다른 방향은 보인다.
      * 모든 방향을 확정하지 못하면 RULE_INCOMPLETE다. TABLE 한도는 그 방향의 끝점({@link ConversionEndpoints})을 쓴다.
+     * 끝점 단계의 월임대료는 공고 표 값이 있으면 그 값을 쓴다(계산은 원 미만 버림이라 표의 10원 끊기와 몇 원 다를 수 있다).
      */
     private static DepositConversionResponse calculateConversion(NoticeVersion version, RentCondition row,
         Base base, List<DepositConversionRule> rules) {
-        ConversionEndpoints endpoints = ConversionEndpoints.from(base.deposit(),
-            row.amounts().maxConversionDeposit(), row.amounts().minConversionDeposit());
+        NoticeQueryRepository.RentAmounts amounts = row.amounts();
+        ConversionEndpoints endpoints = ConversionEndpoints.from(base.deposit(), amounts.maxConversionDeposit(),
+            amounts.maxConversionRent(), amounts.minConversionDeposit(), amounts.minConversionRent());
         List<Direction> directions = new ArrayList<>();
         List<String> incomplete = new ArrayList<>();
         TreeMap<Long, Step> steps = new TreeMap<>();
@@ -84,10 +86,11 @@ public class DepositConversionService {
         for (ConversionDirection direction : listDirections(rules)) {
             try {
                 DepositConversionRule rule = selectRule(row, rules, direction);
-                Long endpoint = endpoints.endpointFor(direction);
-                List<Step> calculated = DepositConversionCalculator.calculateSteps(base, rule, endpoint);
-                Direction shown = toDirection(rule, endpoint);
-                calculated.forEach(step -> steps.put(step.deposit(), step));
+                ConversionEndpoints.Endpoint endpoint = endpoints.endpointFor(direction);
+                Long endDeposit = endpoint == null ? null : endpoint.deposit();
+                List<Step> calculated = DepositConversionCalculator.calculateSteps(base, rule, endDeposit);
+                Direction shown = toDirection(rule, endDeposit);
+                calculated.forEach(step -> steps.put(step.deposit(), useTableRent(step, endpoint)));
                 directions.add(shown);
             } catch (IllegalArgumentException exception) {
                 incomplete.add(direction.name());
@@ -97,6 +100,14 @@ public class DepositConversionService {
             return response(version, row, "RULE_INCOMPLETE", base, List.of(), List.of(), incomplete);
         }
         return response(version, row, "AVAILABLE", base, directions, List.copyOf(steps.values()), incomplete);
+    }
+
+    /** 단계가 공고 표 끝점에 닿았고 표에 월임대료가 있으면 공고 값으로 둔다 */
+    private static Step useTableRent(Step step, ConversionEndpoints.@Nullable Endpoint endpoint) {
+        if (endpoint == null || endpoint.monthlyRent() == null || step.deposit() != endpoint.deposit()) {
+            return step;
+        }
+        return new Step(step.deposit(), endpoint.monthlyRent());
     }
 
     private static List<ConversionDirection> listDirections(List<DepositConversionRule> rules) {

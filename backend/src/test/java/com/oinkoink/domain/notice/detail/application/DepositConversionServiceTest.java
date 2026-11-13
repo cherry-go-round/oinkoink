@@ -133,8 +133,10 @@ class DepositConversionServiceTest {
         assertThat(result.incompleteDirections()).isEmpty();
         assertThat(result.directions()).extracting(d -> d.limit().value().longValue())
             .containsExactly(4_080_000L, 26_080_000L);
-        // 감액 끝 월임대료는 원 미만 버림으로 139,173원이다. 공고 표는 10원 단위로 끊어 139,170원이다(남은 일)
-        assertThat(result.steps().getFirst()).isEqualTo(new Step(4_080_000L, 139_173L));
+        // 계산은 원 미만 버림으로 139,173원이지만 끝점 단계는 공고 표 값(10원 끊기) 139,170원을 쓴다
+        assertThat(result.steps().getFirst()).isEqualTo(new Step(4_080_000L, 139_170L));
+        // 중간 단계는 계산값이다(5,080,000 = 감액 16,000,000 → 89,590 + 46,666)
+        assertThat(result.steps().get(1)).isEqualTo(new Step(5_080_000L, 136_256L));
         assertThat(result.steps().getLast()).isEqualTo(new Step(26_080_000L, 64_590L));
     }
 
@@ -155,7 +157,7 @@ class DepositConversionServiceTest {
         DepositConversionResponse decreaseOnly = service.getConversion("N-1", "RC-1");
         assertThat(decreaseOnly.directions()).extracting(DepositConversionResponse.Direction::direction)
             .containsExactly("DEPOSIT_DECREASE");
-        assertThat(decreaseOnly.steps().getFirst()).isEqualTo(new Step(4_080_000L, 139_173L));
+        assertThat(decreaseOnly.steps().getFirst()).isEqualTo(new Step(4_080_000L, 139_170L));
         assertThat(decreaseOnly.incompleteDirections()).containsExactly("DEPOSIT_INCREASE");
     }
 
