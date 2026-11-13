@@ -10,10 +10,10 @@ import { colors } from '@/theme/colors';
 import type { NoticeComplex } from './types';
 
 /** Leaflet 버전을 고정해 unpkg에서 불러온다. 바꾸면 폰·웹에서 다시 확인한다. */
-const LEAFLET_BASE_URL = 'https://unpkg.com/leaflet@1.9.4/dist/';
+export const LEAFLET_BASE_URL = 'https://unpkg.com/leaflet@1.9.4/dist/';
 
 /** 카카오 지도 Web SDK. 키에 등록한 웹 도메인에서만 열린다(앱 WebView는 기준 주소 https://oinkoink.kr). */
-const KAKAO_MAP_SDK_URL = 'https://dapi.kakao.com/v2/maps/sdk.js';
+export const KAKAO_MAP_SDK_URL = 'https://dapi.kakao.com/v2/maps/sdk.js';
 
 /** 생활시설 종류(카카오 카테고리 코드)별 색. 지도 점과 시설 표의 점이 같은 색이다. */
 const PLACE_COLORS: Record<string, string> = {
@@ -55,7 +55,7 @@ export function getPlaceTossface(code: string): TossfaceName | null {
 }
 
 // 지도(WebView) 안 아이콘. `assets/icons/lucide`의 같은 Lucide SVG(1.72.0, ISC) 내용이고, 선 색만 바꿔 그린다.
-const ICON_MARKUP: Record<string, string> = {
+export const ICON_MARKUP: Record<string, string> = {
   HOME: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />',
   SW8: '<path d="M8 3.1V7a4 4 0 0 0 8 0V3.1" /><path d="m9 15-1-1" /><path d="m15 15 1-1" /><path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z" /><path d="m8 19-2 3" /><path d="m16 19 2 3" />',
   BUS: '<path d="M8 6v6" /><path d="M15 6v6" /><path d="M2 12h19.6" /><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3" /><circle cx="7" cy="18" r="2" /><path d="M9 18h5" /><circle cx="16" cy="18" r="2" />',
@@ -74,7 +74,7 @@ const ICON_MARKUP: Record<string, string> = {
 const RADIUS_FILL_OPACITY = 0.08;
 
 /** 단지 핀 물방울(Figma `2169:5610`, 36×46). 머리(원) 중심이 (18, 18)이다 */
-const PIN_PATH =
+export const PIN_PATH =
   'M18 0C8.06 0 0 8.06 0 18C0 30.4 18 46 18 46C18 46 36 30.4 36 18C36 8.06 27.94 0 18 0Z';
 
 export function getPlaceColor(code: string): string {

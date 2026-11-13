@@ -1138,17 +1138,27 @@ const RECRUIT_UNITS: RecruitUnit[] = [
   },
 ];
 
-/** A15 모집단위. 신청 구분을 주면 그 구분에 배정된 단지만, 안 주면 전체를 돌려준다. */
+/**
+ * A15 모집단위. 신청 구분을 주면 그 구분에 배정된 단지만, 안 주면 전체를 돌려준다.
+ * 신청 구분을 주면 재공급 「수원광교 행복주택」은 빠진다. 주택 탭 맨 아래 「… 유형으로는 신청할 수 없는 주택」 접는 줄을
+ * 볼 수 있게 한 값이다(-766).
+ */
 export function findMockRecruitUnits(
   noticeId: string,
   trackId: string | null,
 ): RecruitUnitsResponse {
+  const units =
+    trackId === null
+      ? RECRUIT_UNITS
+      : trackId === NO_UNIT_TRACK_ID
+        ? []
+        : RECRUIT_UNITS.filter((unit) => unit.recruitUnitId !== 'unit-suwon');
   return {
     noticeId,
     supplyFrame: 'COMPLEX',
     trackId,
     totalUnitCount: 4,
-    units: trackId === NO_UNIT_TRACK_ID ? [] : RECRUIT_UNITS,
+    units,
   };
 }
 

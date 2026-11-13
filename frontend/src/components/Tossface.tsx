@@ -24,14 +24,15 @@ const TOSSFACE_SOURCES = {
   school: require('@/assets/icons/tossface/u1F3EB.svg'),
   'teddy-bear': require('@/assets/icons/tossface/u1F9F8.svg'),
   briefcase: require('@/assets/icons/tossface/u1F4BC.svg'),
+  trophy: require('@/assets/icons/tossface/u1F3C6.svg'),
 } as const;
 
 export type TossfaceName = keyof typeof TOSSFACE_SOURCES;
 
 interface TossfaceProps {
   name: TossfaceName;
-  /** 칩 안 16, 경로 타임라인 24, 출퇴근 칸 안내 28 */
-  size: 16 | 24 | 28;
+  /** 칩 안 16, 경로 타임라인 24, 출퇴근 칸 안내 28, 주택 이상형 월드컵 띠 32 */
+  size: 16 | 24 | 28 | 32;
   style?: StyleProp<ImageStyle>;
 }
 

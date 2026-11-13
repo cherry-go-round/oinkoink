@@ -60,12 +60,21 @@ describe('getLikeEntryCopy', () => {
   it('찜 개수에 따라 입구 문구와 누를 수 있는지가 바뀐다', () => {
     expect(getLikeEntryCopy(0)).toEqual({
       text: '마음에 드는 주택을 찜해 봐요!',
+      description: null,
       isPressable: false,
+      isWorldCup: false,
     });
-    expect(getLikeEntryCopy(1)).toEqual({ text: '찜한 주택 1개 저장하기', isPressable: true });
-    expect(getLikeEntryCopy(4)).toEqual({
-      text: '찜한 주택 4개로 이상형 월드컵 하기',
+    expect(getLikeEntryCopy(1)).toEqual({
+      text: '찜한 주택 1개 저장하기',
+      description: null,
       isPressable: true,
+      isWorldCup: false,
+    });
+    expect(getLikeEntryCopy(4)).toEqual({
+      text: '주택 이상형 월드컵',
+      description: '찜한 주택 중 가장 마음에 드는 곳을 골라보세요.',
+      isPressable: true,
+      isWorldCup: true,
     });
   });
 });

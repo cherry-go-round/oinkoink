@@ -11,19 +11,38 @@ const WORLD_CUP_MIN_LIKES = 2;
 
 export interface LikeEntryCopy {
   text: string;
+  /** 제목 아래 설명. 월드컵을 할 수 있을 때만 있다 */
+  description: string | null;
   /** 0개면 누르지 않는다 */
   isPressable: boolean;
+  /** 월드컵을 할 수 있으면 🏆 띠(-766), 아니면 하트 */
+  isWorldCup: boolean;
 }
 
-/** 01-1 주택 탭 머리 아래 입구 한 줄. */
+/** 주택 탭 목록·지도 맨 아래 입구(01-1, -766에서 머리 아래에서 옮김). */
 export function getLikeEntryCopy(likeCount: number): LikeEntryCopy {
   if (likeCount <= 0) {
-    return { text: '마음에 드는 주택을 찜해 봐요!', isPressable: false };
+    return {
+      text: '마음에 드는 주택을 찜해 봐요!',
+      description: null,
+      isPressable: false,
+      isWorldCup: false,
+    };
   }
   if (likeCount < WORLD_CUP_MIN_LIKES) {
-    return { text: `찜한 주택 ${likeCount}개 저장하기`, isPressable: true };
+    return {
+      text: `찜한 주택 ${likeCount}개 저장하기`,
+      description: null,
+      isPressable: true,
+      isWorldCup: false,
+    };
   }
-  return { text: `찜한 주택 ${likeCount}개로 이상형 월드컵 하기`, isPressable: true };
+  return {
+    text: '주택 이상형 월드컵',
+    description: '찜한 주택 중 가장 마음에 드는 곳을 골라보세요.',
+    isPressable: true,
+    isWorldCup: true,
+  };
 }
 
 export interface LikedPopupCopy {

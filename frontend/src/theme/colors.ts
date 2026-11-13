@@ -8,6 +8,7 @@ export const colors = {
   textSecondary: '#5E6774',
   textDisabled: '#626B78', // color/text/disabled · 비활성 버튼 글자
   textMuted: '#98A0AA', // 하단 탭 비활성 글자
+  countAccent: '#5873C9', // 주택 탭 「모집 주택 N」의 숫자(Figma 주택 탭 확정 `2271:19668`, -766). Figma 변수는 아직 없다
   iconInactive: '#8B929D', // color/icon/inactive · 검색창 아이콘·안내 문구
   textInverse: '#FFFFFF',
   bgInfo: '#EEF2F8', // color/bg/info · 하늘색(Mist). 사용자가 할 일이 있는 안내
