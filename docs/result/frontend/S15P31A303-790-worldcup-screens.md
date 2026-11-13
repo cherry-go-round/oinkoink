@@ -1,0 +1,51 @@
+# S15P31A303-790 — [FE][NTC] 주택 이상형 월드컵 화면을 확정 시안으로 다듬기
+
+## 1. 머리말
+
+- 티켓: [S15P31A303-790](https://ssafy.atlassian.net/browse/S15P31A303-790)
+- 브랜치: `feat/S15P31A303-790-worldcup-screens`
+- 계획서: [S15P31A303-790-worldcup-screens.md](../../plan/frontend/S15P31A303-790-worldcup-screens.md)
+- 한 줄 요약: 월드컵 시작·대결·결승을 11/13 확정 시안대로 바꿨다. 사진을 빼고 두 주택을 같은 기준(금액·면적·출퇴근·가까운 역·주변 시설)으로 견주게 하고, 생활환경 11가지 비교 시트와 결승 저장 흐름을 더했다.
+
+## 2. 구조
+
+- 새 `houseLike/worldCupCompare.ts`: 가까운 역 가르기, 비교 네 줄과 차이 글자, 주변 시설 네 칸, 생활환경 11가지 묶음. 테스트 `worldCupCompare.test.ts`(12개).
+- `houseLike/components/WorldCupDuelCard.tsx`: 사진·어필 말풍선 없이 이름 → 가까운 역 → 비교 네 줄 → 구분선 → 시설 네 칸으로 다시 썼다.
+- 새 `houseLike/components/LifestyleCompareSheet.tsx`: 전체 높이 비교 시트(열 제목 고정, 묶음 다섯·줄 11개).
+- `houseLike/screens/WorldCupScreen.tsx`: 시작(🏆·참가 주택 줄·「주택 더 보기」), 대결(안내 Title/18·VS 가는 선·「생활환경 모두 비교하기」), 결승(박수 돼지·「내가 고른 1위」·조건 카드·「주택 상세 보기」·저장/다시 비교하기).
+- `assets/images/mascot/pig-world-cup-win.png`: Figma `2338:27298`에서 받은 원본(280×280).
+- 신청 유형 넘기기: `NoticeDetailScreen` → `HousingTab`(새 prop `applicantType`) → `HouseLikeEntry`·`HouseLikeButton` → `openWorldCup` → 주소 → `WorldCupScreen`. 주택 상세(`HousingDetailScreen`)도 같은 값을 받아 하트에 넘긴다. `noticeDetail/routeParams.ts`에 `readApplicantType` 추가.
+- `theme/spacing.ts`: `fineSpacing[18]`, `sizes.lineBadge`·`duelRowLabel`·`worldCupStartTrophy`, `worldCupMascot` 96 → 120.
+- 지운 것(사진이 빠져 안 쓰게 됨): `worldCup.ts`의 `getAppealText`·`findCardFloorPlan`, `components/HousePhoto.tsx`와 그 테스트.
+
+## 3. 코드
+
+- 비교 줄 값은 네 가지로 나뉜다: 하나로 정한 금액(차이 비교 가능) · 범위(값만) · 임대조건 행은 있는데 금액이 없으면 「공고문 확인」 · 행 자체가 없으면 「정보 없음」. 차이 글자는 양쪽 모두 숫자일 때만 적는다.
+- 가까운 역은 F1 `nearby` SW8의 가장 가까운 곳 이름에서 노선을 가른다(「김포공항역 5호선」 → 배지 「5」). 1km 안에 역이 없으면 구·동을 보인다. 노선 배지 색은 서울교통공사 노선 색을 코드에 두고, 모르는 노선은 남색이다.
+- 주변 시설 네 번째 칸은 신청 유형으로 가른다(신혼부부·한부모 어린이집, 그 밖 편의점). 유형을 모르면 편의점이다.
+- 결승 조건 카드는 대결과 같은 계산을 쓰되 자기 자신과 견줘 차이 글자가 나오지 않게 했다.
+- 평은 찜 시트·주택형 탭과 같은 `calculatePyeong`(-748, ㎡ ÷ 3.3058 반올림)을 쓴다. 그래서 29.09㎡는 Figma 표기(8평)와 달리 9평으로 보인다. 화면마다 값이 달라지지 않도록 앱 기준을 따랐다.
+
+## 4. 검증 결과
+
+| 명령·확인 방법 | 결과 |
+| --- | --- |
+| 깨끗한 worktree(HEAD + 이 변경)에서 `npm ci` | 성공 |
+| `npm run lint` | 성공(exit 0) |
+| `npm run format:check` (frontend 전체) | 성공 |
+| `npm run typecheck` | 성공(exit 0) |
+| `npx expo export --platform android` | 성공 |
+| `npm test -- --ci` | 100개 묶음 · 1,069개 테스트 통과 |
+| 웹 목 375×812 · 시작 | 🏆 · 「찜한 주택 2개 중 / 가장 마음에 드는 주택을 골라요」 · 참가 주택 줄(이름 + 지역 · 전용면적 · 평) · 「결승 시작하기」 · 「주택 더 보기」 |
+| 웹 목 · 대결 | 사진 없이 이름 → 가까운 역(「8 다산역 580m」) → 비교 네 줄 → 시설 네 칸, 나은 값 옆 「5㎡ 더 넓음」, VS 가는 선 |
+| 웹 목 · 생활환경 모두 비교하기 | 전체 높이 시트, 열 제목 두 단지, 교통·장보기·의료·아이·교육·그 밖의 생활 11줄, 가까운 쪽 굵게·반경 밖 「1km 밖」 |
+| 웹 목 · 결승(찜 1개로 바로 들어간 경우) | 박수 돼지 · 「내가 고른 1위」 · 단지 이름 · 조건 카드(값 없으면 「정보 없음」) · 「주택 상세 보기」 · 「신청 관리에 저장」 |
+
+- 생략·실행 불가 항목과 이유: 로컬 작업 폴더의 「… 2.tsx」 중복 파일 때문에 로컬 웹 번들이 깨져, 웹 목은 깨끗한 worktree(포트 8082)에서 봤다. 폰 확인은 다음 빌드에서. 저장 뒤 완료 시트는 이번에 바꾸지 않아 따로 보지 않았다.
+- 최신 기준 브랜치 반영 여부: `origin/develop` e33327ea에서 분리했고, 커밋 전 다시 받아 봐도 e33327ea 그대로다.
+
+## 5. 남은 것·위험
+
+- 미충족 완료 기준: 없음. 다만 평 표기는 위 3절처럼 Figma와 한 군데 다르다.
+- 남은 작업·위험: 환승역 노선을 모두 보여 주려면 BE가 같은 역의 노선 목록을 줘야 한다(티켓 「하지 않을 것」). 월드컵 화면은 주소로 직접 들어오면 찜 1개로도 열린다(입구에서는 -769가 막는다).
+- 전달 상태: 커밋 전. 커밋·push·MR은 각각 확인받는다.
