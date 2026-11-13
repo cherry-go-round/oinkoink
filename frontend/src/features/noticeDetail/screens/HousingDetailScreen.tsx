@@ -96,6 +96,8 @@ export function HousingDetailScreen({
     [detail, unitHouseTypes],
   );
   const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null);
+  // 보증금 전환 막대를 만지는 동안 세로 스크롤을 끈다. 안드로이드에서 스크롤이 막대 끌기를 가로채서다(-789).
+  const [isSliderTouching, setIsSliderTouching] = useState(false);
   const selectedGroup =
     houseTypeGroups.find((group) => group.key === selectedGroupKey) ?? houseTypeGroups[0] ?? null;
   // 찜한 주택형 탭 옆 작은 하트(-751). 탭마다 찜할 A15 주택형(`likeHouseType`)이 있을 때만 보인다.
@@ -183,7 +185,7 @@ export function HousingDetailScreen({
         ? (findGroupConversion(selectedGroup, conversionsRequest.data)?.conversion ?? null)
         : null;
     content = (
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={styles.scrollContent} scrollEnabled={!isSliderTouching}>
         <HousingDetailHeader
           name={unitDisplayName ?? '주택 정보'}
           regionLabel={unit?.regionLabel ?? null}
@@ -208,6 +210,7 @@ export function HousingDetailScreen({
                 conversion={selectedConversion}
                 applicantTypeLabel={applicantTypeLabel}
                 onEvidencePress={() => handleEvidencePress(selectedGroup.row)}
+                onSliderTouchChange={setIsSliderTouching}
               />
               {unitFloorPlans ? (
                 <FloorPlanSection

@@ -1,3 +1,6 @@
+// 보증금 전환 막대가 제스처(react-native-gesture-handler)를 써서 테스트에서는 라이브러리 mock을 쓴다(-789).
+import 'react-native-gesture-handler/jestSetup';
+
 import { render, screen } from '@testing-library/react-native';
 
 import type { DepositConversionResponse, RentConditionRow, RentValueStatus } from '../../types';

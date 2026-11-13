@@ -24,6 +24,8 @@ interface RentAmountBoxProps {
   applicantTypeLabel: string | null;
   /** 이 행의 공고문 근거(A8 RENT_CONDITION)를 연다. 근거가 없으면 링크를 숨긴다 */
   onEvidencePress: () => void;
+  /** 보증금 전환 막대에 손가락이 닿아 있는지. 화면이 그동안 세로 스크롤을 끈다(-789) */
+  onSliderTouchChange?: (isActive: boolean) => void;
 }
 
 /**
@@ -40,6 +42,7 @@ export function RentAmountBox({
   conversion,
   applicantTypeLabel,
   onEvidencePress,
+  onSliderTouchChange,
 }: RentAmountBoxProps) {
   const isConvertible =
     conversion !== null && conversion.state === 'AVAILABLE' && conversion.steps.length > 1;
@@ -104,6 +107,7 @@ export function RentAmountBox({
               index={stepIndex}
               baseIndex={baseIndex}
               onIndexChange={setChosenIndex}
+              onTouchActiveChange={onSliderTouchChange}
             />
             {conversionNote ? <Text style={styles.note}>{conversionNote}</Text> : null}
           </View>
