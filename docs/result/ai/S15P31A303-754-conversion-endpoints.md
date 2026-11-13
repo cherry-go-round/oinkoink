@@ -69,4 +69,21 @@
 - 남은 작업·위험:
   - 서버 재추출 대상은 감액 한도 `TABLE` 공고 28건(증액 `TABLE`까지 최대 30건)이다. `reextract-plan --shape conversion_endpoint_split`의 어림 크레딧으로 승인받고 GMS로 돌린다. 끝점이 원문에 없는 행(84행 중 일부)은 다시 불러도 비어 계속 걸릴 수 있다.
   - A18이 실제로 양방향을 보이려면 -755(BE 방향별 끝점·부분 결과)가 필요하다.
-  - 지시문이 바뀌어 데이터 묶음 처리 기록의 지시문 해시가 달라진다. 새로 들어오는 공고는 754-v1로 추출된다.
+  - 지시문이 바뀌어 데이터 묶음 처리 기록의 지시문 해시가 달라진다. 새로 들어오는 공고는 754-v2로 추출된다(6절).
+
+## 6. 후속 수정 (11/13, `fix/S15P31A303-754-gms-required-fields`)
+
+- 증상: 배포 뒤 서버 `reextract --apply`에서 데이터 묶음을 부른 4건(061191·896·904·905)이 모두 `GMS: HTTP 400`으로 실패했다. 저장 전에 끝나 새 차수는 없다(DB로 확인). 재현님 승인 없이 시작한 실행이라 바로 멈췄다.
+- 원인(확정): 데이터 묶음 출력 형식(`LLMDataExtraction`)의 칸이 늘어 GMS(Anthropic)가 grammar를 거절했다.
+  - 진단 호출 1회(11/13, 재현님 승인, 입력 「(빈 입력)」)로 `invalid_request_error: The compiled grammar is too large`(request_id `req_011Cgz4jy6FteH5PAicM53Dg`)를 받았다.
+  - 칸을 필수로 바꾼 뒤에도 같았다. 입력 길이가 아니라 출력 형식의 칸 수 문제다(-411 일정 칸과 같은 한도).
+  - 일일 배치(Claude API)도 같은 형식을 보내므로, 배포된 754-v1은 데이터 묶음이 실패할 위험이 있다.
+- 고친 것
+  - LLM 출력의 끝점을 `conversion_increase_end`·`conversion_decrease_end` 두 칸("보증금/월임대료" 문자열)으로 받는다.
+  - 형식 전체 칸 수가 754 전과 같은 56개다. 저장 스키마(`RentCondition`의 `max/min_conversion_*` 네 칸)는 그대로이고, 변환(`parse_endpoint`)에서 나눈다.
+  - 옛 처리 기록의 `max_conversion_*`는 `fill_old_record`가 증액 끝 칸으로 옮겨 재생한다.
+  - 지시문은 754-v2다.
+  - 테스트(`tests/extract/test_llm_models.py`)를 더했다. 모든 출력 모델에 선택 칸이 없는지 보고, 데이터 묶음 형식이 칸 56개를 넘지 않는지 본다.
+- 검사: `uv run ruff check .`·`ruff format --check .` 통과, `uv run pytest -q` 2526 passed / 57 skipped.
+- GMS 진단 호출 1회(재현님 승인, 같은 짧은 입력): 고친 형식이 grammar를 통과해 `end_turn`으로 끝났다(입력 3,126·출력 50토큰, 약 68크레딧).
+- 화성동탄(958): 공개 차수 4에 처리 기록이 없다(차수 3·4는 임시 스크립트·적재 스크립트로 넣음). 차수 1 기록으로 `reextract-backfill` 점검(0크레딧, `--apply` 없음)을 했지만 객체 186개가 달라(묶기 변경) 채울 수 없다. -684처럼 임시 스크립트로 임대 조건 묶음만 다시 부르는 방법을 따로 정한다.
