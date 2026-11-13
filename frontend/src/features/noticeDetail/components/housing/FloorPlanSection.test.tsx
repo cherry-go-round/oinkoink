@@ -19,14 +19,20 @@ function createPlan(plan: Partial<FloorPlanItem>): FloorPlanItem {
 
 describe('FloorPlanSection', () => {
   it('평면도가 없으면 상자 가운데에 「평면도가 제공되지 않아요」만 적는다', () => {
-    render(<FloorPlanSection floorPlans={[]} exclusiveAreaM2={null} />);
+    render(<FloorPlanSection floorPlans={[]} houseTypeLabel="36A" exclusiveAreaM2={null} />);
 
     expect(screen.getByText('평면도가 제공되지 않아요')).toBeTruthy();
     expect(screen.queryByText(/공고 원문에서 확인/)).toBeNull();
   });
 
   it('이미지를 받지 못한 평면도만 있으면 원문 링크 없이 제공되지 않는다고 적는다', () => {
-    render(<FloorPlanSection floorPlans={[createPlan({})]} exclusiveAreaM2={null} />);
+    render(
+      <FloorPlanSection
+        floorPlans={[createPlan({})]}
+        houseTypeLabel="36A"
+        exclusiveAreaM2={null}
+      />,
+    );
 
     expect(screen.getByText('평면도가 제공되지 않아요')).toBeTruthy();
     expect(screen.queryByText('원문에서 평면도 보기')).toBeNull();
@@ -40,6 +46,7 @@ describe('FloorPlanSection', () => {
           createPlan({ fileId: 'b', imageUrl: 'https://example.com/b.jpg' }),
           createPlan({ fileId: 'c' }),
         ]}
+        houseTypeLabel="36A"
         exclusiveAreaM2={null}
       />,
     );

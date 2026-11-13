@@ -232,6 +232,7 @@ export function HousingDetailScreen({
                 <FloorPlanSection
                   key={`${selectedGroup.key}-plans`}
                   floorPlans={listGroupFloorPlans(selectedGroup, unitFloorPlans)}
+                  houseTypeLabel={selectedGroup.row.houseType ? selectedGroup.label : null}
                   exclusiveAreaM2={selectedGroup.row.exclusiveAreaM2}
                 />
               ) : null}

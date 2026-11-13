@@ -44,20 +44,28 @@ interface FloorPlanViewerProps {
   plans: readonly FloorPlanItem[];
   /** 처음 보일 장 번호 */
   initialIndex: number;
+  /** 고른 탭의 주택형 이름(원문, 예: 26A). 제목에 쓴다. 주택형 없는 탭이면 null */
+  houseTypeLabel: string | null;
   /** 고른 주택형의 전용면적(A17). 평으로 볼 때 제목 숫자를 이 값으로 센다. 모르면 null */
   exclusiveAreaM2: number | null;
   /** 닫힘 애니메이션이 끝난 뒤 부른다 */
   onClose: () => void;
 }
 
-/** 크게 보기 제목. 주택 상세 탭과 같은 면적 단위로(-748). 주택형이 없으면 「단지 평면도」 */
-function getViewerTitle(
+/**
+ * 크게 보기 제목. 주택 상세 탭과 같은 면적 단위로(-748). 평면도마다 원문 주택형 표기가 달라도
+ * (「21A/A-1 (주거약자)」·「21A/21A-1 (고령자-주거약자용)」) 넘길 때 바뀌지 않게 고른 탭 이름을 쓴다(-763).
+ * 주택형이 없는 평면도(한 장에 모든 형)면 「단지 평면도」
+ */
+export function getFloorPlanViewerTitle(
   plan: FloorPlanItem | undefined,
+  houseTypeLabel: string | null,
   areaUnit: AreaUnit = 'm2',
   exclusiveAreaM2: number | null = null,
 ): string {
-  return plan?.houseType
-    ? `${getHouseTypeAreaLabel(plan.houseType, areaUnit, exclusiveAreaM2)} 평면도`
+  const label = houseTypeLabel ?? plan?.houseType ?? null;
+  return plan?.houseType && label
+    ? `${getHouseTypeAreaLabel(label, areaUnit, exclusiveAreaM2)} 평면도`
     : '단지 평면도';
 }
 
@@ -69,6 +77,7 @@ function getViewerTitle(
 export function FloorPlanViewer({
   plans,
   initialIndex,
+  houseTypeLabel,
   exclusiveAreaM2,
   onClose,
 }: FloorPlanViewerProps) {
@@ -166,7 +175,7 @@ export function FloorPlanViewer({
           <View style={[styles.header, { paddingTop: insets.top + fineSpacing[14] }]}>
             <View style={styles.titleRow}>
               <Text style={styles.title} numberOfLines={1}>
-                {getViewerTitle(plan, areaUnit, exclusiveAreaM2)}
+                {getFloorPlanViewerTitle(plan, houseTypeLabel, areaUnit, exclusiveAreaM2)}
               </Text>
               {countText ? <Text style={styles.count}>{countText}</Text> : null}
             </View>
@@ -198,6 +207,7 @@ export function FloorPlanViewer({
                   <ZoomablePlan
                     key={item.fileId}
                     plan={item}
+                    title={getFloorPlanViewerTitle(item, houseTypeLabel)}
                     width={pageSize.width}
                     height={pageSize.height}
                     isActive={itemIndex === index}
@@ -215,6 +225,8 @@ export function FloorPlanViewer({
 
 interface ZoomablePlanProps {
   plan: FloorPlanItem;
+  /** 화면 낭독기가 읽을 이름. 위 제목과 같다 */
+  title: string;
   width: number;
   height: number;
   /** 보고 있는 장. 다른 장으로 넘기면 원래 크기로 돌아간다 */
@@ -223,7 +235,7 @@ interface ZoomablePlanProps {
 }
 
 /** 한 장. 두 손가락 확대(1~4배)·확대 중 끌어 옮기기·두 번 탭 확대/원래대로. */
-function ZoomablePlan({ plan, width, height, isActive, onZoomChange }: ZoomablePlanProps) {
+function ZoomablePlan({ plan, title, width, height, isActive, onZoomChange }: ZoomablePlanProps) {
   const [scale] = useState(() => new Animated.Value(MIN_ZOOM));
   const [translateX] = useState(() => new Animated.Value(0));
   const [translateY] = useState(() => new Animated.Value(0));
@@ -314,7 +326,7 @@ function ZoomablePlan({ plan, width, height, isActive, onZoomChange }: ZoomableP
               source={{ uri: plan.imageUrl }}
               style={styles.fill}
               contentFit="contain"
-              accessibilityLabel={getViewerTitle(plan)}
+              accessibilityLabel={title}
             />
           ) : null}
         </Animated.View>
