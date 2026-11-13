@@ -765,6 +765,59 @@ describe('공고 정보 첨부 줄 문구', () => {
     expect(documents.map((row) => row.file.fileId)).toEqual(['n', 'h']);
   });
 
+  test('따로 온 같은 이름의 공고문 PDF·HWPX는 한 줄로 합친다(-768, 실서버 LH 모양)', () => {
+    const pdf = createNoticeFile({
+      fileId: 'DOC-e45ec6cb0e0cfe9d',
+      kind: 'NOTICE',
+      format: 'PDF',
+      categoryLabel: '공고문(PDF)',
+      fileName: '26.10.27영구임대예비입주자표준모집공고문(그린리모델링A형-광주하남1).pdf',
+      openAction: 'PDF_VIEWER',
+    });
+    const hwpx = createNoticeFile({
+      fileId: 'DOC-URL-c7d094211281',
+      kind: 'NOTICE',
+      format: 'HWPX',
+      categoryLabel: '공고문(hwp)',
+      fileName: '26.10.27영구임대예비입주자표준모집공고문(그린리모델링A형-광주하남1).hwpx',
+      openAction: 'EXTERNAL_LINK',
+      sourceUrl: 'https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69173001',
+    });
+    const { documents } = getNoticeFileSections([pdf, hwpx]);
+    expect(pickRowCopy(documents)).toEqual([{ title: '공고문', description: 'PDF · HWPX' }]);
+    expect(documents[0].file.originalFile).toEqual({
+      fileId: 'DOC-URL-c7d094211281',
+      format: 'HWPX',
+      openAction: 'EXTERNAL_LINK',
+      sourceUrl: 'https://apply.lh.or.kr/lhapply/lhFile.do?fileid=69173001',
+    });
+  });
+
+  test('이름이 다르거나 PDF에 이미 원본이 있으면 합치지 않는다', () => {
+    const pdf = createNoticeFile({
+      fileId: 'a',
+      kind: 'NOTICE',
+      format: 'PDF',
+      fileName: '정정공고문.pdf',
+      openAction: 'PDF_VIEWER',
+    });
+    const other = createNoticeFile({ fileId: 'b', kind: 'NOTICE', fileName: '최초공고문.hwpx' });
+    expect(getNoticeFileSections([pdf, other]).documents).toHaveLength(2);
+
+    const withOriginal = {
+      ...pdf,
+      fileName: '공고문.pdf',
+      originalFile: {
+        fileId: 'a-original',
+        format: 'HWP' as const,
+        openAction: 'DOWNLOAD' as const,
+        sourceUrl: 'https://example.com/a',
+      },
+    };
+    const sameName = createNoticeFile({ fileId: 'c', kind: 'NOTICE', fileName: '공고문.hwpx' });
+    expect(getNoticeFileSections([withOriginal, sameName]).documents).toHaveLength(2);
+  });
+
   test('같은 종류가 여럿이고 형식이 다르면 종류와 형식으로 구분하고, 받는 줄 설명은 겹쳐 뺀다', () => {
     const pdf = createNoticeFile({
       fileId: 'a',
@@ -776,7 +829,7 @@ describe('공고 정보 첨부 줄 문구', () => {
     const hwpx = createNoticeFile({
       fileId: 'b',
       kind: 'NOTICE',
-      fileName: '입주자모집공고문.hwpx',
+      fileName: '입주자모집공고문(별첨).hwpx',
     });
     const { documents } = getNoticeFileSections([pdf, hwpx]);
     expect(pickRowCopy(documents)).toEqual([
@@ -829,7 +882,7 @@ describe('공고 정보 첨부 줄 문구', () => {
     expect(rows.map((row) => [row.target.fileId, row.target.openAction, row.description])).toEqual([
       ['a-original', 'DOWNLOAD', 'HWPX'],
       ['b', 'DOWNLOAD', 'PDF'],
-      ['c', 'EXTERNAL_LINK', '기관 사이트에서 열기'],
+      ['c', 'EXTERNAL_LINK', 'HWPX'],
     ]);
   });
 
@@ -865,7 +918,7 @@ describe('공고 정보 첨부 줄 문구', () => {
     expect(documents.map((row) => row.file.fileId)).toEqual(['n']);
   });
 
-  test('기관 원문으로 가는 줄은 「기관 사이트에서 열기」다', () => {
+  test('앱이 받아 두지 못한 기관 원문 줄도 설명은 형식 이름이다(-768)', () => {
     const houseList = createNoticeFile({
       kind: 'HOUSE_LIST',
       format: 'PDF',
@@ -873,7 +926,7 @@ describe('공고 정보 첨부 줄 문구', () => {
       openAction: 'EXTERNAL_LINK',
     });
     expect(pickRowCopy(getNoticeFileSections([houseList]).documents)).toEqual([
-      { title: '주택목록', description: '기관 사이트에서 열기' },
+      { title: '주택목록', description: 'PDF' },
     ]);
   });
 
