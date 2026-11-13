@@ -38,12 +38,7 @@ interface NoticeCardProps {
  * 판정 배지는 Figma에서 보류라 아직 그리지 않는다(-327 열린 질문 1).
  * 누르는 동안 0.98배로 줄고 그림자가 약해진다(-710). 「동작 줄이기」면 크기는 그대로 두고 그림자만 바뀐다.
  */
-export function NoticeCard({
-  notice,
-  today,
-  onPress,
-  highlightKeyword,
-}: NoticeCardProps) {
+export function NoticeCard({ notice, today, onPress, highlightKeyword }: NoticeCardProps) {
   const isReduceMotion = useReduceMotion();
   const [scale] = useState(() => new Animated.Value(1));
   const topLine = getNoticeTopLine(notice, today);

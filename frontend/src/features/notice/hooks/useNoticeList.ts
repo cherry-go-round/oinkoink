@@ -4,12 +4,7 @@ import { useCallback } from 'react';
 import { listNotices } from '../api';
 import { getNextNoticePage, joinNoticePages } from '../noticePages';
 import { noticeKeys } from '../queryKeys';
-import type {
-  NoticeFilters,
-  NoticeStatusTab,
-  NoticeListItem,
-  NoticeListResponse,
-} from '../types';
+import type { NoticeFilters, NoticeStatusTab, NoticeListItem, NoticeListResponse } from '../types';
 
 export interface NoticeListState {
   items: NoticeListItem[];

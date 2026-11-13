@@ -56,10 +56,7 @@ interface NoticeListScreenProps {
  * 모션(-710, Figma 주석 ⓪~⑦): 처음 불러오는 동안 카드 모양 자리 3장, 카드는 위부터 차례로 떠오르고,
  * 탭·필터가 바뀌면 목록이 크로스페이드되며 맨 위로 간다. 건수 숫자는 크로스페이드, 빈 화면 문구는 페이드인.
  */
-export function NoticeListScreen({
-  statusTab,
-  onStatusTabChange,
-}: NoticeListScreenProps) {
+export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScreenProps) {
   const insets = useSafeAreaInsets();
   const bottomNavigationInset = useBottomNavigationInset();
   // 지역은 홈과 같은 기기 저장 관심 지역을 쓰고, 나머지 필터는 이 화면 안에서만 바뀐다.

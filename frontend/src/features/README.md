@@ -21,25 +21,25 @@ features/
 
 ## 기능 폴더
 
-| 폴더                  | 맡는 것                                     |
-| --------------------- | ------------------------------------------- |
-| `auth`                | 시작·로그인·회원가입·약관                   |
-| `onboarding`          | 온보딩 조건 입력과 프로필 저장              |
-| `profile`             | 내 정보 조회·수정                           |
-| `additionalQuestions` | 판정에 모자란 정보를 묻는 추가 질문 시트    |
-| `home`                | 홈(공고 건수·일정·내 공고)                  |
-| `notice`       | 공고 목록·검색·필터                         |
-| `noticeDetail`  | 공고 상세·주택 상세·내 분석(판정·순위·가점) |
-| `evidence`            | 판정 근거 시트·원문 뷰어                    |
-| `housingApplicationForm`   | 신청 기록 등록                              |
-| `housingApplication`  | 신청 목록·신청 상세·상태 변경               |
-| `statusConfirmation`  | 지난 일정 결과 확인 시트                    |
-| `multipleApplication` | 중복신청 안내                               |
-| `schedule`            | 일정 탭                                     |
-| `documentCheck`       | 서류 체크리스트                             |
-| `houseLike`           | 공고별 주택 찜·이상형 월드컵·저장됨         |
-| `commute`             | 내 장소 등록·출퇴근 경로                    |
-| `notification`        | 알림 동의·푸시 기기 등록·알림 설정          |
+| 폴더                     | 맡는 것                                     |
+| ------------------------ | ------------------------------------------- |
+| `auth`                   | 시작·로그인·회원가입·약관                   |
+| `onboarding`             | 온보딩 조건 입력과 프로필 저장              |
+| `profile`                | 내 정보 조회·수정                           |
+| `additionalQuestions`    | 판정에 모자란 정보를 묻는 추가 질문 시트    |
+| `home`                   | 홈(공고 건수·일정·내 공고)                  |
+| `notice`                 | 공고 목록·검색·필터                         |
+| `noticeDetail`           | 공고 상세·주택 상세·내 분석(판정·순위·가점) |
+| `evidence`               | 판정 근거 시트·원문 뷰어                    |
+| `housingApplicationForm` | 신청 기록 등록                              |
+| `housingApplication`     | 신청 목록·신청 상세·상태 변경               |
+| `statusConfirmation`     | 지난 일정 결과 확인 시트                    |
+| `multipleApplication`    | 중복신청 안내                               |
+| `schedule`               | 일정 탭                                     |
+| `documentCheck`          | 서류 체크리스트                             |
+| `houseLike`              | 공고별 주택 찜·이상형 월드컵·저장됨         |
+| `commute`                | 내 장소 등록·출퇴근 경로                    |
+| `notification`           | 알림 동의·푸시 기기 등록·알림 설정          |
 
 ## 기능 사이 import
 
@@ -58,12 +58,12 @@ features/
 
 ## 백엔드 업무 모듈과의 대응
 
-| FE 기능 | 백엔드 업무 모듈 |
-| --- | --- |
-| `auth`, `onboarding`, `profile`, `commute` | `member` |
-| `notice` | `notice` |
-| `noticeDetail`, `evidence` | `notice`, `judgment` |
-| `additionalQuestions` | `judgment`, `member` |
-| `housingApplication`, `housingApplicationForm`, `statusConfirmation`, `multipleApplication`, `documentCheck`, `houseLike` | `housingapplication`, 일부 `notice`, `judgment` |
-| `notification` | `notification` |
-| `home`, `schedule` | 여러 모듈의 정보를 조합 (`notice`, `housingapplication` 등) |
+| FE 기능                                                                                                                   | 백엔드 업무 모듈                                            |
+| ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `auth`, `onboarding`, `profile`, `commute`                                                                                | `member`                                                    |
+| `notice`                                                                                                                  | `notice`                                                    |
+| `noticeDetail`, `evidence`                                                                                                | `notice`, `judgment`                                        |
+| `additionalQuestions`                                                                                                     | `judgment`, `member`                                        |
+| `housingApplication`, `housingApplicationForm`, `statusConfirmation`, `multipleApplication`, `documentCheck`, `houseLike` | `housingapplication`, 일부 `notice`, `judgment`             |
+| `notification`                                                                                                            | `notification`                                              |
+| `home`, `schedule`                                                                                                        | 여러 모듈의 정보를 조합 (`notice`, `housingapplication` 등) |

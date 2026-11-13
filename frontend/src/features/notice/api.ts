@@ -21,10 +21,7 @@ const RECEIPT_STATUS_BY_TAB: Record<NoticeStatusTab, ReceiptStatus> = {
 };
 
 /** 탭·필터 → A11·A13 공통 쿼리. 축 안은 OR, 축끼리는 AND로 서버가 거른다. */
-function buildNoticeQuery(
-  statusTab: NoticeStatusTab,
-  filters: NoticeFilters,
-): ApiQuery {
+function buildNoticeQuery(statusTab: NoticeStatusTab, filters: NoticeFilters): ApiQuery {
   return {
     receiptStatus: [RECEIPT_STATUS_BY_TAB[statusTab]],
     // 홈 A20·A21과 같은 5자리 지역 코드. 전국을 골랐으면 지역으로 거르지 않는다.

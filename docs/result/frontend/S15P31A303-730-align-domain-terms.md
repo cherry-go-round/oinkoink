@@ -22,11 +22,13 @@
 
 | 명령·확인 방법 | 결과 |
 | --- | --- |
-| `git fetch origin` 및 HEAD·`origin/develop` 비교 | 일치 (`e8f62e7c`); 추가 rebase 불필요 |
+| `git fetch origin`, `git rebase origin/develop` | 최신 `develop` (`13c3d0f3`) 반영. 공통 컴포넌트 README 충돌은 최신 키보드 설명과 변경된 기능 경로를 모두 유지 |
 | `npm ci --no-audit --no-fund` | 기존 설치가 불완전해 재설치. 일반 권한 시 EPERM, 권한을 높여 재실행 성공 |
-| `npm run typecheck` | 통과. 오래된 Expo Router 생성 타입을 오프라인 Expo 실행으로 갱신한 뒤 검사 |
-| `npm run lint` | 통과 |
-| `npm test -- --runInBand` | 마지막 이름 정리 후 재실행: 91개 스위트·996개 테스트 통과 |
+| `npm run typecheck` | rebase 후 통과 |
+| `npm run lint` | rebase 후 통과 |
+| `npm run format:check` | MR CI에서 10개 파일의 서식으로 실패한 뒤 해당 파일을 정리하고 재실행해 통과 |
+| `npx expo export --platform android` | rebase 후 Android 번들 생성 성공 |
+| `npm test -- --ci --runInBand` | rebase 후 91개 스위트·996개 테스트 통과 |
 | `git diff --check`, 경로·코드값 검색 | 공백 오류 없음. 라우트 파일 경로와 API 관련 기존 문자열을 확인 |
 
 - 브라우저·실기기 화면 검증은 실행하지 않았다.
@@ -35,4 +37,4 @@
 
 - 미충족 완료 기준: 없음.
 - 실제 화면에서 공고 목록·상세와 신청 화면 이동을 수동 검증하지 않았다.
-- 전달 상태: 계획 확인 후 구현 완료, 커밋·push·MR·머지 전. 커밋 및 push·MR은 각각 별도 허락이 필요하다.
+- 전달 상태: MR !551 생성 후 최신 develop으로 rebase했다. 서식 수정과 문서 갱신은 미커밋이며 rebase된 브랜치는 미push다. 추가 커밋과 push는 각각 별도 허락이 필요하다.

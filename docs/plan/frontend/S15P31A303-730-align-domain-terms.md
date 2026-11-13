@@ -24,6 +24,7 @@
 
 - 이름과 계약 대조 → 변경 전후 검색·diff로 남은 용례를 검토하고 라우트 주소·API URL·JSON 필드 유지 여부를 확인한다.
 - 프런트엔드 검사 → `frontend`에서 `npm run lint`, `npm run typecheck`, `npm test -- --runInBand` 실행. 환경상 불가능하거나 실패한 항목은 원인과 함께 기록한다.
+- MR CI 실패 후 추가 확인 → `npm run format:check`와 `npx expo export --platform android`를 실행하고, 최신 `develop` 반영 후 기존 검사도 다시 확인한다.
 - 문서 → 용어의 의미, README 경로와 링크, 변경 diff를 점검한다.
 - 커밋 전 최신 기준 브랜치를 확인·반영하고, 변경이 생기면 영향받은 검사를 다시 실행한다.
 

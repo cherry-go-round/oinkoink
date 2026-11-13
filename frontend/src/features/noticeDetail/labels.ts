@@ -99,7 +99,10 @@ export function getTrackRowSummary(track: AssessmentTrack): string {
 }
 
 /** 떨어지면 함께 신청되는 경로 안내. 없거나 이 경로로 신청할 수 없으면 null. */
-export function getAutoTransferText(track: AssessmentTrack, tracks: AssessmentTrack[]): string | null {
+export function getAutoTransferText(
+  track: AssessmentTrack,
+  tracks: AssessmentTrack[],
+): string | null {
   if (track.result === 'INELIGIBLE') {
     return null;
   }

@@ -45,17 +45,11 @@ const FILTER_GROUP_FIELDS = {
 } as const satisfies Record<FilterGroupKey, keyof NoticeFilters>;
 
 /** 그 항목에서 하나라도 골랐는지. 칩을 남색으로 표시할 때 쓴다. */
-export function hasFilterGroupSelection(
-  filters: NoticeFilters,
-  group: FilterGroupKey,
-): boolean {
+export function hasFilterGroupSelection(filters: NoticeFilters, group: FilterGroupKey): boolean {
   return filters[FILTER_GROUP_FIELDS[group]].length > 0;
 }
 
 /** 칩 시트의 「초기화」. 그 항목 선택만 비우고 다른 항목·지역은 그대로 둔다. */
-export function clearFilterGroup(
-  filters: NoticeFilters,
-  group: FilterGroupKey,
-): NoticeFilters {
+export function clearFilterGroup(filters: NoticeFilters, group: FilterGroupKey): NoticeFilters {
   return { ...filters, [FILTER_GROUP_FIELDS[group]]: [] };
 }

@@ -3,11 +3,7 @@
 import type { NoticeStatusTab } from './types';
 
 /** 목록 탭 순서. 상태 탭·검색 건수도 이 순서를 쓴다. */
-export const STATUS_TABS: readonly NoticeStatusTab[] = [
-  'beforeReceipt',
-  'receiving',
-  'closed',
-];
+export const STATUS_TABS: readonly NoticeStatusTab[] = ['beforeReceipt', 'receiving', 'closed'];
 
 function isStatusTab(value: string | undefined): value is NoticeStatusTab {
   return value !== undefined && (STATUS_TABS as readonly string[]).includes(value);
