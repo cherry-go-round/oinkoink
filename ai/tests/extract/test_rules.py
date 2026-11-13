@@ -541,11 +541,14 @@ def test_credit_rates_match_price_table() -> None:
 
 
 def test_data_prompt_splits_conversion_endpoints() -> None:
-    """754-v1: 「최대 전환 시」 끝점을 증액(max)·감액(min)으로 나누고 전환한 뒤의 금액을 쓴다."""
+    """754-v2: 「최대 전환 시」 끝점을 증액·감액 "보증금/월임대료" 두 칸으로 나눈다.
+
+    증감액이 아니라 전환한 뒤의 금액을 쓴다.
+    """
     from oinkoink_ai.extract.prompts import build_data_system_prompt
 
     system = build_data_system_prompt()
 
-    assert "min_conversion_deposit·min_conversion_rent" in system
+    assert 'conversion_decrease_end "4080000/139170"' in system
     assert "증감액(+5,000,000, -17,000,000)이 아니라 전환한 뒤의 금액을 씁니다" in system
-    assert PROMPT_VERSION == "754-v1"
+    assert PROMPT_VERSION == "754-v2"

@@ -195,11 +195,11 @@ class LLMRentCondition(_Strict):
     monthly_rent: str
     down_payment: str  # 계약금
     balance: str  # 잔금
-    max_conversion_deposit: str  # 최대 전환 시 보증금. 보증금을 가장 많이 올린(증액) 끝
-    max_conversion_rent: str  # 최대 전환 시 월임대료(증액 끝)
-    # 보증금을 가장 많이 내린(감액) 끝(754). 옛 처리 기록 재생을 위해 기본값을 둔다
-    min_conversion_deposit: str = ""
-    min_conversion_rent: str = ""
+    # 「최대 전환 시」 끝점(754). "보증금/월임대료" 한 칸씩. 예: "26080000/64590". 없으면 ""
+    # 칸을 넷으로 나누면 GMS가 "compiled grammar is too large"로 거절한다(11/13 HTTP 400 실측).
+    # 이 형식 전체 칸 수를 754 전(56)보다 늘리지 않는다(test_llm_models)
+    conversion_increase_end: str  # 보증금을 가장 많이 올린(증액) 끝
+    conversion_decrease_end: str  # 보증금을 가장 많이 내린(감액) 끝
     market_rate_min: str  # 시세 대비 비율 소수. 예: "0.4"
     market_rate_max: str
     market_rate_text: str  # 시세 비율 원문
@@ -210,6 +210,21 @@ class LLMRentCondition(_Strict):
     value_status: str
     amount_basis_note: str  # 금액 근거·예외 원문 요약
     evidence_clause_ids: list[str]
+
+    @model_validator(mode="before")
+    @classmethod
+    def fill_old_record(cls, data: Any) -> Any:
+        """754 전 처리 기록의 `max_conversion_deposit`·`max_conversion_rent`를 증액 끝 칸으로
+        옮긴다."""
+        if not isinstance(data, dict) or "max_conversion_deposit" not in data:
+            return data
+        data = dict(data)
+        deposit = str(data.pop("max_conversion_deposit") or "").strip()
+        rent = str(data.pop("max_conversion_rent", "") or "").strip()
+        if not data.get("conversion_increase_end"):
+            data["conversion_increase_end"] = f"{deposit}/{rent}" if deposit or rent else ""
+        data.setdefault("conversion_decrease_end", "")
+        return data
 
 
 class LLMScheduleItem(_Strict):

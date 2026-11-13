@@ -81,8 +81,10 @@ any(본인, 배우자 칸)(청년전세 B03·정선 B12·SH B22가 통째로 UNS
 487-v1: 데이터 지시. 흐름도 그림 글에서 다른 일정에 쓰이지 않고 남은 날짜와 단계가 하나씩이면 짝지음(공주 국민임대
 예비자 발표 26.12.30이 그림에만 있어 「위치로 짐작하지 않음」에 걸려 빠짐). 날짜 뒤 「이후 개별 안내」도 FIXED, 입주대상자 선정
 안내는 WINNER_ANNOUNCE(든든 「입주대상자 선정안내 : 2026.7.7.(화) 이후」가 날짜 없는 DOC_TARGET_ANNOUNCE 개별 안내로 나옴).
-754-v1: 데이터 지시. 「최대 전환 시」 끝점을 증액(max_conversion_*)·감액(min_conversion_*)으로 나눠 씀, 증감액이 아니라
+754-v1: 데이터 지시. 「최대 전환 시」 끝점을 증액·감액으로 나눠 씀, 증감액이 아니라
 전환한 뒤의 금액(LH 행복주택 표의 증액·감액 끝점이 한 칸에 섞여 A18 보증금 전환이 RULE_INCOMPLETE, 화성동탄2 A4-1).
+754-v2: 끝점을 "보증금/월임대료" 문자열 두 칸(conversion_increase_end·conversion_decrease_end)으로 받음(네 칸이면 GMS가
+grammar가 크다고 거절, 11/13 HTTP 400).
 """
 
 import json
@@ -108,7 +110,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "754-v1"
+PROMPT_VERSION = "754-v2"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -356,10 +358,10 @@ _DATA_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고�
   지역마다 지원한도액이 다르면 지역 모집단위마다 임대조건을 하나씩 두고(attach_kind="RECRUIT_UNIT") 그 지역의 지원한도액을 amount_basis_note 에 적습니다.
   금액이 주택별 첨부("주택내역" 등)에만 있으면 그 칸은 "" 로 두고 amount_basis_note 에 그렇게 적습니다. value_status 는 금액이 이 입력에 있으면 "PRESENT",
   개별 통지면 "INDIVIDUAL_NOTICE", 원문에 없으면 "NOT_STATED" 입니다. 시세 대비 비율은 market_rate_* 로, 임대기간·재계약은 lease_* 로 씁니다.
-  보증금·월임대료 상호전환 끝점은 「최대 전환 시」 금액입니다. 보증금을 가장 많이 올렸을 때(증액, 월임대료가 내려감)의 보증금·월임대료는
-  max_conversion_deposit·max_conversion_rent, 가장 많이 내렸을 때(감액, 월임대료가 올라감)는 min_conversion_deposit·min_conversion_rent 입니다.
+  보증금·월임대료 상호전환 끝점은 「최대 전환 시」 금액이고 "보증금/월임대료"(원 단위 정수) 한 칸에 씁니다. 보증금을 가장 많이 올렸을 때(증액, 월임대료가 내려감)는
+  conversion_increase_end, 가장 많이 내렸을 때(감액, 월임대료가 올라감)는 conversion_decrease_end 입니다.
   증감액(+5,000,000, -17,000,000)이 아니라 전환한 뒤의 금액을 씁니다(예: "증액 +5,000,000 시 26,080,000 / 64,590, 감액 -17,000,000 시
-  4,080,000 / 139,170" → max 26080000·64590, min 4080000·139170). 한쪽만 있으면 그쪽 칸만 쓰고 나머지는 "" 입니다.
+  4,080,000 / 139,170" → conversion_increase_end "26080000/64590", conversion_decrease_end "4080000/139170"). 한쪽만 있으면 그쪽 칸만 쓰고 나머지는 "" 입니다.
 - schedule_items: 공고·신청·서류 대상자 발표·서류 제출·당첨자(예비자 순번) 발표·계약·입주 등 일정 한 줄입니다. event 는 아래 값 목록에서 고릅니다.
   날짜가 정해져 있으면 date_status="FIXED", 미정이면 "TBD", 개별 안내면 "INDIVIDUAL_NOTICE" 입니다.
   날짜 뒤에 "이후 개별 안내"처럼 알리는 방법이 붙어도 날짜가 있으면 FIXED 이고 그 날짜를 씁니다(예: "입주대상자 선정안내 : 2026.7.7.(화) 이후 개별 안내" → FIXED 2026-07-07). INDIVIDUAL_NOTICE 는 날짜가 없을 때만입니다.
