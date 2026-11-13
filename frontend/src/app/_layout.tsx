@@ -34,9 +34,9 @@ export default function RootLayout() {
   useAppStateFocus();
 
   return (
-    // 키보드 처리(-735)는 꺼 둔 채 시작하고, 입력칸이 있는 시트(SheetModal avoidsKeyboard)가 열려 있을 때만 켠다.
-    // 앱은 상태바·내비게이션 바 아래까지 그리므로(edge-to-edge) 두 바를 translucent로 맞춘다.
-    <KeyboardProvider enabled={false} statusBarTranslucent navigationBarTranslucent>
+    // 키보드 위치를 시트(SheetModal avoidsKeyboard)에 알려 준다(-735). Modal 창의 키보드까지 따라가려면
+    // 앱 시작부터 켜 둬야 한다. 시트를 열 때 켜면 Modal이 뜨는 순간을 놓쳐 Android에서 시트가 올라오지 않았다.
+    <KeyboardProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <RootNavigator />
