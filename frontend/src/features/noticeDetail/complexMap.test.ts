@@ -5,6 +5,7 @@ import {
   getInitialSelection,
   getSelectPlacesMessage,
   getSelectPlacesScript,
+  getUnitDisplayName,
   isMapFrameUrl,
   keepCategoryCode,
   listLocatedComplexes,
@@ -216,6 +217,29 @@ describe('findComplexForUnit', () => {
 
   it('공고의 단지가 하나뿐이면 이름이 달라도 그 단지다', () => {
     expect(findComplexForUnit([guri], '행복주택')).toBe(guri);
+  });
+});
+
+describe('getUnitDisplayName', () => {
+  it('코드뿐인 이름은 기관 단지명 뒤에 코드를 붙인다(실서버 과천 S12)', () => {
+    expect(getUnitDisplayName('B04-1', '과천지식정보타운 S12블록 행복주택')).toBe(
+      '과천지식정보타운 S12블록 행복주택 B04-1',
+    );
+    // 기관 단지명의 괄호 부분은 뗀다
+    expect(getUnitDisplayName('A24', '구리갈매(09,보금4) S1')).toBe('구리갈매 S1 A24');
+  });
+
+  it('기관 단지명에 같은 블록 번호가 있으면 코드를 다시 붙이지 않는다', () => {
+    expect(getUnitDisplayName('A4-1블록', '화성동탄2 A4-1블록 행복주택')).toBe(
+      '화성동탄2 A4-1블록 행복주택',
+    );
+  });
+
+  it('지명이 있는 이름이나 이어진 단지가 없으면 그대로 둔다', () => {
+    expect(getUnitDisplayName('강동리엔파크 11단지', '강동리엔파크 11단지 행복주택')).toBe(
+      '강동리엔파크 11단지',
+    );
+    expect(getUnitDisplayName('B04-1', null)).toBe('B04-1');
   });
 });
 

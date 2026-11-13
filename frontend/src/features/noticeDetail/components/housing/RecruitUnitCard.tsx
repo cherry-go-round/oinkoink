@@ -12,6 +12,8 @@ import type { RecruitUnit, SupplyFrame } from '../../types';
 
 interface RecruitUnitCardProps {
   unit: RecruitUnit;
+  /** 보일 이름(`getUnitDisplayName`, -767). 코드뿐인 이름에는 기관 단지명이 붙는다 */
+  displayName: string;
   supplyFrame: SupplyFrame | null;
   onPress: () => void;
   /** 카드 오른쪽 위 찜 하트(-593). 카드 이동과 따로 눌린다 */
@@ -29,6 +31,7 @@ interface RecruitUnitCardProps {
  */
 export function RecruitUnitCard({
   unit,
+  displayName,
   supplyFrame,
   onPress,
   likeButton,
@@ -77,7 +80,7 @@ export function RecruitUnitCard({
             )}
           </View>
           <View style={styles.info}>
-            <Text style={styles.name}>{unit.name}</Text>
+            <Text style={styles.name}>{displayName}</Text>
             {unit.regionLabel ? <Text style={styles.address}>{unit.regionLabel}</Text> : null}
             <View style={styles.prices}>
               {hasPrice ? (

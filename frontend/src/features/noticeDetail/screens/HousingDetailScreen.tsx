@@ -17,7 +17,7 @@ import { spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { getHouseTypeAreaLabel } from '../areaUnit';
-import { findComplexForUnit } from '../complexMap';
+import { findComplexForUnit, getUnitDisplayName } from '../complexMap';
 import { ComplexExplorer } from '../components/housing/ComplexExplorer';
 import { FloorPlanSection } from '../components/housing/FloorPlanSection';
 import { HouseTypeTabs } from '../components/housing/HouseTypeTabs';
@@ -75,6 +75,8 @@ export function HousingDetailScreen({
     [unitName, complexesRequest.data],
   );
   const unitComplexes = useMemo(() => (unitComplex ? [unitComplex] : []), [unitComplex]);
+  // 코드뿐인 이름(「B04-1」)에는 기관 단지명을 붙여 보인다(-767). 찜·평면도는 원래 이름으로 찾는다.
+  const unitDisplayName = unitName ? getUnitDisplayName(unitName, unitComplex?.name) : null;
   // 평면도(A30)도 부가 정보라 실패하면 칸만 뺀다.
   const floorPlansRequest = useFloorPlans(noticeId);
   const rentRows = detail?.rentConditions.rows;
@@ -203,7 +205,7 @@ export function HousingDetailScreen({
     content = (
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <HousingDetailHeader
-          name={unit?.name ?? '주택 정보'}
+          name={unitDisplayName ?? '주택 정보'}
           regionLabel={unit?.regionLabel ?? null}
           pills={pills}
         />
@@ -272,7 +274,7 @@ export function HousingDetailScreen({
             trackId={trackId}
             recruitUnitId={recruitUnitId}
             houseTypes={detail?.unit?.houseTypes ?? []}
-            unitName={unitName}
+            unitName={unitDisplayName ?? unitName}
             onMessage={setToastMessage}
           />
         ) : null}
