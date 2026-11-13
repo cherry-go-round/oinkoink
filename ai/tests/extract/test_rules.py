@@ -214,7 +214,7 @@ def test_condition_prompt_sets_unsupported_and_alternatives() -> None:
 
 
 def test_condition_prompt_keeps_relations_and_periods() -> None:
-    """304-v3(지영 답): 관계는 하나씩, N년 이내는 < N. 같은 등본은 구성원 조건이다(-414)."""
+    """304-v3: 관계는 하나씩, N년 이내는 < N. 같은 등본은 구성원 조건이다(-414)."""
     system = build_system_prompt()
 
     assert '{"member": "is_resident_together"} == true' in system

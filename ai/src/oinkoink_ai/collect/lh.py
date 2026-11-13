@@ -3,7 +3,7 @@
 - 첨부(`dsAhflInfo`): "카탈로그"·"정정카탈로그"(홍보 팸플릿)는 받지 않고 URL만 남긴다.
   "공고문(hwp)"·"정정공고문(HWP)"은 공고문 PDF가 없을 때만 받는다. 나머지는 받는다.
 - 단지 이미지(`dsSbdAhfl`, 주소 `lhImageView2.do`): 표시용으로 받는다. 주소가 HTML 뷰어라
-  뷰어의 첫 `<img src>`로 한 번 더 요청한다(11/01 시험: 라벨 6종 모두 jpg).
+  뷰어의 첫 `<img src>`로 한 번 더 요청한다(시험: 라벨 6종 모두 jpg).
 - 단지 정보(`dsSbd`): 단지명·주소·세대수·입주 예정월을 단지 목록으로 남긴다(504). 칸 이름이
   공급정보 유형마다 다르다(대부분 `LGDN_ADR`·`LCC_NT_NM`, 분양전환 060은 `LCT_ARA_ADR`·`BZDT_NM`).
   매입·전세임대 상세에는 이 블록이 없다.
@@ -32,7 +32,7 @@ from oinkoink_ai.schema.codes import Agency
 DEFAULT_UPP_TYPES = ("06", "13")  # 06 임대주택, 13 주거복지(전세임대 등)
 _DETAIL_KEYS = ("SPL_INF_TP_CD", "CCR_CNNT_SYS_DS_CD", "PAN_ID", "UPP_AIS_TP_CD", "AIS_TP_CD")
 _CATALOG_WORDS = ("카탈로그", "카다로그")
-# 첫 src만. 뒤에 onerror="this.src='…/noImg.gif'"가 붙어 있다(11/01 실제 응답)
+# 첫 src만. 뒤에 onerror="this.src='…/noImg.gif'"가 붙어 있다(실제 응답)
 _IMAGE_SRC = re.compile(r"<img\s[^>]*?\bsrc\s*=\s*[\"']([^\"']+)[\"']", re.IGNORECASE)
 
 

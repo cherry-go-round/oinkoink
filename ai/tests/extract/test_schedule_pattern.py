@@ -1,4 +1,4 @@
-"""일정·서류 단계 → schedule_pattern(493). 일정은 11/06 공개 공고의 모양이다."""
+"""일정·서류 단계 → schedule_pattern(493). 일정은 공개 공고의 모양이다."""
 
 from oinkoink_ai.extract.schedule_pattern import build_schedule_pattern
 from oinkoink_ai.schema.codes import SchedulePattern, SupplyFrame

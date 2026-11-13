@@ -263,7 +263,7 @@ class JudgmentContext:
     current_house_type: str | None = None
     # 서류 조건 안에서 `doc_state` 피연산자가 읽을 서류 결정(-385). 서류 선별 밖에서는 None
     doc_state_resolver: Callable[[str], Value] | None = field(default=None, repr=False)
-    # 서류 조건 안에서 `points_selected`(받으려는 배점 항목)를 가점 결과로 읽을 때(-385, 11/03:
+    # 서류 조건 안에서 `points_selected`(받으려는 배점 항목)를 가점 결과로 읽을 때(-385:
     # 사용자가 고르지 않고 해당 항목은 모두 받는다). None이면 요청 `points_selected`를 읽는다
     points_selected_resolver: Callable[[str], Value] | None = field(default=None, repr=False)
     # 사람 값을 고른 날(-624). 규칙 안은 그 규칙의 기준일, 규칙 밖은 공고일이다(`with_fact_date`)

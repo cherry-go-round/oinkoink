@@ -1,6 +1,6 @@
 """판정 API 요청·응답 계약 초안 (Pydantic). Java → Python 판정 API(결정 82).
 
-출처: S15P31A303-183 PoC(임지영)의 contract.py를 그대로 들였다(S15P31A303-182, 10/28). 칸 설명은
+출처: S15P31A303-183 PoC(임지영)의 contract.py를 그대로 들였다(S15P31A303-182). 칸 설명은
 183 결과 보고서의 「판정 API 응답 필드」 표에 있다. 이름은 스키마 ver1.2·「0 용어·ID」를 따르고,
 코드가 아직 없는 것(표기 태그·신청 상태)은 임시다. 182 정답 JSON(tests/fixtures/judgment_cases)이
 요청·기대 응답을 이 모델로 검사한다. R1~R8 확인 전 초안이라 바뀌면 정답 JSON도 함께 고친다.
@@ -175,7 +175,7 @@ class NoticeContext(Model):
     my_apply_track_id: str | None = None
     application_status: str | None = None  # U2 신청 상태(임시 코드)
     submitted_doc_stages: list[DocStage] = []
-    # 받으려는 배점 항목 코드. 서류 선별은 이 값 대신 같은 판정의 가점 결과를 읽는다(-385, 11/03:
+    # 받으려는 배점 항목 코드. 서류 선별은 이 값 대신 같은 판정의 가점 결과를 읽는다(-385:
     # 사용자가 고르지 않고 해당 항목은 모두 받는다)
     points_selected: list[str] = []
     # 신청 선택값(주택형·모집단위·공급유형 등). 신청 순위는 키 "rank"로 보낸다(-270 C4)
@@ -399,7 +399,7 @@ class DocItem(Model):
     doc_requirement_id: str
     member_id: str | None = None
     decision: Literal["REQUIRED", "NOT_REQUIRED", "CHECK_NEEDED"]
-    # SELF_CHECK: 공고 전용 확인 안내 서류(-385, 11/03 질문 구조 수정으로 묻지 않음)
+    # SELF_CHECK: 공고 전용 확인 안내 서류(-385, 묻지 않는다)
     reason: (
         Literal["INFO_MISSING", "POINTS_NOT_SELECTED", "EXPR_ERROR", "REGIONAL_GUIDE", "SELF_CHECK"]
         | None

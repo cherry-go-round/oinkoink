@@ -107,7 +107,7 @@ def entry(day: str, state: str = "ANSWERED", value: Any = None) -> FactHistoryEn
 
 
 def test_find_fact_entry_picks_latest_on_or_before_day() -> None:
-    """기준일과 같거나 앞인 행 중 가장 늦은 행, 기준일이 첫 행보다 앞이면 첫 행(합의 11/09)."""
+    """기준일과 같거나 앞인 행 중 가장 늦은 행, 기준일이 첫 행보다 앞이면 첫 행."""
     rows = [entry("2026-10-15", value=300), entry("2026-09-03", value=250)]  # 순서에 기대지 않음
     assert find_fact_entry(rows, date(2026, 10, 14)).value == 250
     assert find_fact_entry(rows, date(2026, 10, 15)).value == 300

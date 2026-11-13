@@ -1,7 +1,7 @@
 """LH 임대 공고 API(공공데이터포털)와 LH 첨부 서버 호출. 응답을 해석하지 않고 돌려준다.
 
-- 목록: 기간은 `PAN_ST_DT`·`PAN_ED_DT`(YYYYMMDD). 예전 PoC의 `PAN_NT_ST_DT`·`CLSG_DT`는 API가
-  무시한다(10/27 확인). 세부 유형(`AIS_TP_CD`) 거르기도 무시되어 받은 뒤 거른다.
+- 목록: 기간은 `PAN_ST_DT`·`PAN_ED_DT`(YYYYMMDD). `PAN_NT_ST_DT`·`CLSG_DT`는 API가
+  무시한다. 세부 유형(`AIS_TP_CD`) 거르기도 무시되어 받은 뒤 거른다.
 - 재시도: 429·5xx·타임아웃·연결 오류만, 최대 `lh_max_attempts`번(지수 대기). 4xx는 바로 실패.
 - 요청 사이에 `lh_request_interval_seconds`만큼 쉰다(기관 서버 부담, 172).
 - 인증키는 쿼리 `serviceKey`로만 보내고, 예외·기록에 남는 URL에서는 지운다.

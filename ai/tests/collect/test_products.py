@@ -234,7 +234,7 @@ SH_ALL_MAPPINGS = [
     ],
 )  # fmt: skip
 def test_sh_types_added_in_307(code: str, title: str, expected: str) -> None:
-    """11/07 SH 게시판 실제 제목(307). 13은 섞인 코드라 제목의 상품명으로 고른다."""
+    """SH 게시판 실제 제목(307). 13은 섞인 코드라 제목의 상품명으로 고른다."""
     mapping = classify_product(_sh_notice(title, code), SH_ALL_MAPPINGS)
     assert mapping is not None and mapping.supply_type_key.split("|")[2] == expected
 
@@ -275,7 +275,7 @@ def test_sh_types_left_out_stay_unclassified(code: str, title: str) -> None:
     ],
 )  # fmt: skip
 def test_sh_types_added_in_541(code: str, title: str, expected: str) -> None:
-    """11/11 SH 게시판 실제 제목(541). 02는 섞인 코드라 제목에 상품명이 있어야 한다."""
+    """SH 게시판 실제 제목(541). 02는 섞인 코드라 제목에 상품명이 있어야 한다."""
     mapping = classify_product(_sh_notice(title, code), SH_ALL_MAPPINGS)
     assert mapping is not None and mapping.supply_type_key.split("|")[2] == expected
 

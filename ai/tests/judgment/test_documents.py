@@ -111,7 +111,7 @@ def test_jeju_default_documents() -> None:
 
 
 def test_points_proof_document_follows_points_result() -> None:
-    """정답 2: 받으려는 배점 항목은 사용자가 고르지 않고 가점 결과로 정한다(11/03). 청약 30회면
+    """정답 2: 받으려는 배점 항목은 사용자가 고르지 않고 가점 결과로 정한다. 청약 30회면
     청약 항목이 점수를 받아 확인서가 필요하고, 3회면 해당 없음이라 불필요, 모르면 확인 필요다.
     항목 코드는 A4 itemCode(= 규칙 points_item)다."""
     sample = jeju_sample()
