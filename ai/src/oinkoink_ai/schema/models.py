@@ -596,8 +596,12 @@ class RentCondition(ExtractedModel):
     deposit: int | None = None
     monthly_rent: int | None = None
     deposit_breakdown: DepositBreakdown | None = None
+    # 「최대 전환 시」 끝점. max = 보증금을 가장 많이 올린 때(증액),
+    # min = 가장 많이 내린 때(감액, 754)
     max_conversion_deposit: int | None = None
     max_conversion_rent: int | None = None
+    min_conversion_deposit: int | None = None
+    min_conversion_rent: int | None = None
     installment_initial: int | None = None
     market_rate_ratio: MarketRateRatio | None = None
     lease_term: LeaseTerm | None = None

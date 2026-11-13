@@ -223,6 +223,8 @@ def list_extracted_numbers(extraction: dict[str, Any]) -> dict[str, list[float]]
         add("rent:monthly_rent", rent.get("monthly_rent"))
         add("rent:other", rent.get("max_conversion_deposit"))
         add("rent:other", rent.get("max_conversion_rent"))
+        add("rent:other", rent.get("min_conversion_deposit"))
+        add("rent:other", rent.get("min_conversion_rent"))
         add("area", rent.get("exclusive_area_m2"))
     for house in extraction.get("house", []):
         add("area", house.get("exclusive_area_m2"))

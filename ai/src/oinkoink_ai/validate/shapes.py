@@ -14,8 +14,14 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from oinkoink_ai.schema.codes import EffectKind, JudgmentMethod
-from oinkoink_ai.schema.models import Rule
+from oinkoink_ai.schema.codes import (
+    ConversionDirection,
+    ConversionLimitKind,
+    EffectKind,
+    JudgmentMethod,
+    ValueStatus,
+)
+from oinkoink_ai.schema.models import RentCondition, Rule
 from oinkoink_ai.schema.result import ExtractionResult
 
 # 엔진이 판정 불가로 읽는 칸 앞붙이(`judgment/context.py`). 칸 없는 요건 자리표시(-639)와 옛 칸 표시
@@ -30,6 +36,9 @@ _BLOCKING_OR_UNDEFINED = (
 # 「재추출까지 출력 없음」으로 만든 미등록 규칙(`finalize._build_unsupported_rules`)
 OUTPUT_MISSING_LABEL = "재추출까지 출력 없음"
 _RULE_ID = re.compile(r"^R-[0-9A-Za-z]+-(?P<bundle>.+)-U?\d+$")
+# 데이터 묶음 임대 조건 id(`convert_data`의 `RC-{해시}-{묶음}-{nn}`).
+# 주택별 임대 조건(`RC-{조항}`)은 묶음이 없다
+_RENT_ID = re.compile(r"^RC-[0-9A-Za-z]+-(?P<bundle>.+)-\d+$")
 
 
 @dataclass(frozen=True)
@@ -116,6 +125,44 @@ def _iter_field_names(node: Any) -> Iterator[str]:
             yield from _iter_field_names(value)
 
 
+def has_conversion_endpoint(rent: RentCondition, direction: ConversionDirection) -> bool:
+    """그 방향의 「최대 전환 시」 보증금 끝점이 기본 보증금 반대쪽에 있다(754).
+
+    옛 결과는 끝점 한 칸(`max_conversion_deposit`)에 증액·감액 끝이 섞여 있어 칸 이름이 아니라
+    기본 보증금과의 크기로 본다.
+    """
+    deposit = rent.deposit
+    if deposit is None:
+        return True
+    ends = (rent.max_conversion_deposit, rent.min_conversion_deposit)
+    if direction == ConversionDirection.DEPOSIT_INCREASE:
+        return any(end is not None and end > deposit for end in ends)
+    return any(end is not None and end < deposit for end in ends)
+
+
+def find_conversion_endpoint_gaps(result: ExtractionResult) -> list[ShapeHit]:
+    """한도가 표(TABLE)인 전환 방향이 있는데 그 방향 끝점이 없는 데이터 묶음 임대 조건(754)."""
+    table_directions = {
+        rule.direction
+        for rule in result.conversion_rule
+        if rule.limit is not None and rule.limit.kind == ConversionLimitKind.TABLE
+    }
+    hits = []
+    for rent in result.rent_condition:
+        match = _RENT_ID.match(rent.rent_condition_id)
+        if match is None or rent.value_status != ValueStatus.PRESENT:
+            continue
+        missing = [d for d in sorted(table_directions) if not has_conversion_endpoint(rent, d)]
+        if missing:
+            detail = f"{rent.house_type or '-'} 끝점 없음: {','.join(missing)}"
+            hits.append(
+                ShapeHit(
+                    "conversion_endpoint_split", match["bundle"], rent.rent_condition_id, detail
+                )
+            )
+    return hits
+
+
 def _find_by_rule(name: str, test: Callable[[Rule], bool], detail: Callable[[Rule], str]):
     def find(result: ExtractionResult) -> list[ShapeHit]:
         hits = []
@@ -162,6 +209,13 @@ SHAPES: dict[str, ProblemShape] = {
                 compares_selected_unit,
                 lambda rule: f"{rule.effect.kind} {rule.subject_label}",
             ),
+        ),
+        ProblemShape(
+            "conversion_endpoint_split",
+            "전환 한도가 표(TABLE)인 방향의 「최대 전환 시」 끝점이 임대 조건에 없다"
+            "(증액·감액 끝점이 한 칸에 섞임)."
+            " 지시 754-v1로 다시 부르면 증액(max)·감액(min) 끝점을 나눠 쓴다",
+            find_conversion_endpoint_gaps,
         ),
         ProblemShape(
             "output_missing",

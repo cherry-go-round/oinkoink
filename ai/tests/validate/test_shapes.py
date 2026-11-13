@@ -93,6 +93,7 @@ def test_find_hits_and_bundles() -> None:
         "unsupported_rank_always",
         "selected_unit_const",
         "output_missing",
+        "conversion_endpoint_split",
     }
 
 
@@ -119,3 +120,57 @@ def test_find_rank_placeholder_and_selected_unit() -> None:
         ("unsupported_rank_always", "R-aaaaaaaa-B11-07"),
         ("selected_unit_const", "R-aaaaaaaa-B13-10"),
     }
+
+
+def _rent_row(rent_id: str, **changes) -> dict:
+    base = _sample()["rent_condition"][0]
+    return (
+        base
+        | {"rent_condition_id": rent_id, "natural_key": rent_id, "deposit": 21_080_000}
+        | changes
+    )
+
+
+def _table_rule(direction: str) -> dict:
+    base = _sample()["conversion_rule"][0]
+    return base | {
+        "conversion_rule_id": f"CV-{direction}",
+        "natural_key": f"NOTICE|{direction}",
+        "direction": direction,
+        "limit": {"kind": "TABLE", "value": "C-45097319-0064"},
+    }
+
+
+def _endpoint_result(*rents: dict, directions=("DEPOSIT_INCREASE", "DEPOSIT_DECREASE")):
+    sample = _sample()
+    sample["rent_condition"] = list(rents)
+    sample["conversion_rule"] = [_table_rule(d) for d in directions]
+    return ExtractionResult.model_validate(sample)
+
+
+def test_conversion_endpoint_split_finds_rows_missing_a_table_direction() -> None:
+    """754: 감액 끝을 증액 칸에 쓴 옛 행은 증액 끝점이 없고, 끝점이 없는 행은 두 방향 다 없다."""
+    result = _endpoint_result(
+        _rent_row("RC-45097319-B05-1-01", max_conversion_deposit=26_080_000),  # 증액만
+        _rent_row("RC-45097319-B05-1-02", max_conversion_deposit=4_080_000),  # 감액 끝이 증액 칸에
+        _rent_row(
+            "RC-45097319-B05-1-03",
+            max_conversion_deposit=26_080_000,
+            min_conversion_deposit=4_080_000,
+        ),
+        _rent_row("RC-45097319-0064"),  # 주택별 임대 조건(묶음 없음)은 보지 않는다
+    )
+
+    hits = find_shape_hits(result, ["conversion_endpoint_split"])
+
+    assert [(h.rule_id, h.detail) for h in hits] == [
+        ("RC-45097319-B05-1-01", "- 끝점 없음: DEPOSIT_DECREASE"),
+        ("RC-45097319-B05-1-02", "- 끝점 없음: DEPOSIT_INCREASE"),
+    ]
+    assert list_hit_bundles(hits) == ["B05-1"]
+
+
+def test_conversion_endpoint_split_ignores_ratio_limits() -> None:
+    result = _endpoint_result(_rent_row("RC-45097319-B05-1-01"), directions=())
+
+    assert find_shape_hits(result, ["conversion_endpoint_split"]) == []

@@ -236,6 +236,8 @@ def validate_data_values(converted: ConvertedData, index: ClauseIndex) -> list[O
             "balance": breakdown.balance if breakdown else None,
             "max_conversion_deposit": rent.max_conversion_deposit,
             "max_conversion_rent": rent.max_conversion_rent,
+            "min_conversion_deposit": rent.min_conversion_deposit,
+            "min_conversion_rent": rent.min_conversion_rent,
         }
         key = converted.keys.get(rent.rent_condition_id, rent.rent_condition_id)
         failures += _check_amounts(key, amounts, rent.evidence_clause_ids, index)

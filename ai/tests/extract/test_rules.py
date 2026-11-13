@@ -512,7 +512,6 @@ def test_data_prompt_pairs_last_date_in_flow_chart() -> None:
     assert "남은 날짜와 남은 단계가 하나씩뿐이면 그 둘은 짝짓습니다" in system
     assert "INDIVIDUAL_NOTICE 는 날짜가 없을 때만입니다" in system
     assert "서류를 낼 사람(서류제출 대상자)을 알리는 일정만 DOC_TARGET_ANNOUNCE" in system
-    assert PROMPT_VERSION == "487-v1"
 
 
 def test_estimate_credits_with_cache_and_batch() -> None:
@@ -539,3 +538,14 @@ def test_credit_rates_match_price_table() -> None:
         # 1크레딧 = $0.0001
         assert estimate_credits(model, 1_000_000, 0) == round(usd_input / 0.0001)
         assert estimate_credits(model, 0, 1_000_000) == round(usd_output / 0.0001)
+
+
+def test_data_prompt_splits_conversion_endpoints() -> None:
+    """754-v1: 「최대 전환 시」 끝점을 증액(max)·감액(min)으로 나누고 전환한 뒤의 금액을 쓴다."""
+    from oinkoink_ai.extract.prompts import build_data_system_prompt
+
+    system = build_data_system_prompt()
+
+    assert "min_conversion_deposit·min_conversion_rent" in system
+    assert "증감액(+5,000,000, -17,000,000)이 아니라 전환한 뒤의 금액을 씁니다" in system
+    assert PROMPT_VERSION == "754-v1"
