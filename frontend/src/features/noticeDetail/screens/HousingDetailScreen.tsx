@@ -29,12 +29,7 @@ import { useFloorPlans } from '../hooks/useFloorPlans';
 import { useRecruitUnit } from '../hooks/useRecruitUnit';
 import { useNoticeComplexes } from '../hooks/useNoticeComplexes';
 import { sortFloorPlansByRows } from '../floorPlans';
-import {
-  findGroupConversion,
-  findLikeHouseType,
-  listGroupFloorPlans,
-  listHouseTypeGroups,
-} from '../housingTypes';
+import { findGroupConversion, listGroupFloorPlans, listHouseTypeGroups } from '../housingTypes';
 import { listUnitPlansWithComplex } from '../photoSlides';
 import { getRentRowTitle } from '../labels';
 import type { RentConditionRow } from '../types';
@@ -105,22 +100,11 @@ export function HousingDetailScreen({
   const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null);
   const selectedGroup =
     houseTypeGroups.find((group) => group.key === selectedGroupKey) ?? houseTypeGroups[0] ?? null;
-  // 찜한 주택형 탭 옆 작은 하트(-751). 탭마다 찜할 A15 주택형을 정확히 하나로 맞추고, 못 맞추면 작은 하트만 뺀다.
+  // 찜한 주택형 탭 옆 작은 하트(-751). 탭마다 찜할 A15 주택형(`likeHouseType`)이 있을 때만 보인다.
   const { data: likesData } = useHouseLikes(noticeId, trackId);
-  const likeHouseTypes = useMemo(
-    () =>
-      new Map(
-        houseTypeGroups.map((group) => [
-          group.key,
-          findLikeHouseType(group.key, unitHouseTypes ?? [], houseTypeGroups.length),
-        ]),
-      ),
-    [houseTypeGroups, unitHouseTypes],
-  );
   // 면적 단위(-748). 탭 이름만 바꾸고, 앱이 켜져 있는 동안 다른 주택 상세에도 유지한다.
   const { areaUnit, toggleAreaUnit } = useAreaUnit();
-  const houseTypeTabs = houseTypeGroups.map(({ key, label, row }) => {
-    const likeHouseType = likeHouseTypes.get(key) ?? null;
+  const houseTypeTabs = houseTypeGroups.map(({ key, label, row, likeHouseType }) => {
     return {
       key,
       label: getHouseTypeAreaLabel(label, areaUnit, row.exclusiveAreaM2),

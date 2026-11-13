@@ -1,6 +1,7 @@
 // 찜 화면 문구·상태 계산(-593). 문구는 Jira -538 「11/09 화면 결정」을 따른다. 주택은 「곳」이 아니라 「개」로 센다.
 
 import { getPyeongText } from '@/features/noticeDetail/areaUnit';
+import { pickRow, listRowsForHouseType } from '@/features/noticeDetail/housingTypes';
 import { formatWon } from '@/features/noticeDetail/labels';
 import type { RentConditionRow } from '@/features/noticeDetail/types';
 
@@ -90,7 +91,8 @@ export interface HouseTypeOption {
 
 /**
  * 하트를 누른 단지의 주택형 목록. 주택형은 A15 `houseTypes`(찜 F2가 받는 배정 주택형) 순서 그대로다(-560).
- * 금액은 A17에서 그 주택형 행, 없으면 주택형 없는 행(공고·모집단위 공통)으로 보인다. 이름은 주택형만 쓴다
+ * 금액은 A17에서 그 주택형 행, 없으면 주택형 없는 행(공고·모집단위 공통)으로 보인다. 주택형 행은 주택 상세 탭과 같이
+ * `listRowsForHouseType`으로 찾고(배정 「17」 ↔ 임대조건 「17A1」, -779), 이 신청 구분 행을 먼저 쓴다. 이름은 주택형만 쓴다
  * (「26A」가 곧 전용 26㎡라 ㎡를 붙이지 않는다, -751). 대신 평을 옆에 같이 보인다(「26A · 8평」, -748): 그 주택형 행의
  * 전용면적, 없으면 이름 앞 숫자로 센다. 내게 해당하지 않는 행(`FALSE`)은 빼고, 맞는 행이 없으면 비운다.
  */
@@ -100,11 +102,14 @@ export function listHouseTypeOptions(
 ): HouseTypeOption[] {
   const appliedRows = rows.filter((row) => row.condition?.appliesToMe !== 'FALSE');
   return houseTypes.map((houseType) => {
-    const allTypeRows = rows.filter((row) => row.houseType === houseType);
-    const typeRows = appliedRows.filter((row) => row.houseType === houseType);
+    const allTypeRows = listRowsForHouseType(houseType, rows);
+    const typeRows = allTypeRows.filter((row) => row.condition?.appliesToMe !== 'FALSE');
     const sourceRows =
       typeRows.length > 0 ? typeRows : appliedRows.filter((row) => row.houseType === null);
-    const priced = sourceRows.find((row) => row.valueStatus === 'PRESENT' && row.deposit !== null);
+    const pricedRows = sourceRows.filter(
+      (row) => row.valueStatus === 'PRESENT' && row.deposit !== null,
+    );
+    const priced = pricedRows.length > 0 ? pickRow(pricedRows) : undefined;
     const exclusiveAreaM2 =
       allTypeRows.find((row) => row.exclusiveAreaM2 !== null)?.exclusiveAreaM2 ?? null;
     return {
