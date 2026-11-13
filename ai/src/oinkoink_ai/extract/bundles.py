@@ -441,7 +441,7 @@ def build_bundles(
             bundle, index, titles, title_runs, definitions, own_text, notice.document_kind
         )
         bundles.append(bundle)
-    _mark_skips(bundles, titles)
+    _mark_skips(bundles)
     for bundle in image_only:
         bundle.skip_reason = "이미지뿐인 묶음(S15P31A303-656)"
     _promote_schedule_guides(bundles, index)
@@ -1464,7 +1464,7 @@ def _split_long_data(bundles: list[Bundle], index: _Index) -> list[Bundle]:
     return result
 
 
-def _mark_skips(bundles: list[Bundle], titles: dict[str, list[str]]) -> None:
+def _mark_skips(bundles: list[Bundle]) -> None:
     """추출하지 않는 묶음에 이유를 단다. 데이터 묶음은 일정·임대조건·공급 절만 뽑는다(230)."""
     for bundle in bundles:
         if bundle.clause_kind == ClauseKind.DATA:
