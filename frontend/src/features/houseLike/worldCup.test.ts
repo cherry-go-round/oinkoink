@@ -188,7 +188,7 @@ describe('카드 글자', () => {
       getHouseTitle(
         createHouse('B04-1', { houseType: '16A', complex: createComplex(GWACHEON_COMPLEX) }),
       ),
-    ).toBe('과천지식정보타운 S12블록 행복주택 B04-1 · 16A');
+    ).toBe('과천지식정보타운 S12블록 B04-1 · 16A');
     expect(getHouseDistrict(house)).toBe('강서구');
     expect(getHouseDistrict(createHouse('가', { regionLabel: null }))).toBeNull();
   });

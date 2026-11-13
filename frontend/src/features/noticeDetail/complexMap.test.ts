@@ -221,9 +221,9 @@ describe('findComplexForUnit', () => {
 });
 
 describe('getUnitDisplayName', () => {
-  it('코드뿐인 이름은 기관 단지명 뒤에 코드를 붙인다(실서버 과천 S12)', () => {
+  it('코드뿐인 이름은 기관 단지명(「블록」까지) 뒤에 코드를 붙인다(실서버 과천 S12)', () => {
     expect(getUnitDisplayName('B04-1', '과천지식정보타운 S12블록 행복주택')).toBe(
-      '과천지식정보타운 S12블록 행복주택 B04-1',
+      '과천지식정보타운 S12블록 B04-1',
     );
     // 기관 단지명의 괄호 부분은 뗀다
     expect(getUnitDisplayName('A24', '구리갈매(09,보금4) S1')).toBe('구리갈매 S1 A24');
@@ -231,7 +231,7 @@ describe('getUnitDisplayName', () => {
 
   it('기관 단지명에 같은 블록 번호가 있으면 코드를 다시 붙이지 않는다', () => {
     expect(getUnitDisplayName('A4-1블록', '화성동탄2 A4-1블록 행복주택')).toBe(
-      '화성동탄2 A4-1블록 행복주택',
+      '화성동탄2 A4-1블록',
     );
   });
 

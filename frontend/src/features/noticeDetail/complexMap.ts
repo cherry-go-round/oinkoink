@@ -161,8 +161,9 @@ export function getComplexDisplayName(name: string): string {
 /**
  * 화면에 보일 모집단위 이름(-767). 추출은 공고문 표가 단지를 코드로만 적으면 그 코드를 이름으로 둔다(「B04-1」).
  * 지명 부분(`getNameCore`)이 없는 이름이고 이어진 기관 단지가 있으면 「기관 단지명 코드」로 보인다
- * (「과천지식정보타운 S12블록 행복주택 B04-1」). 같은 단지에 코드만 다른 모집단위가 있어 코드는 남기고,
- * 기관 단지명에 같은 블록 번호가 이미 있으면 붙이지 않는다. 찜 키가 이름이라 데이터는 바꾸지 않고 보이는 이름만 바꾼다.
+ * (「과천지식정보타운 S12블록 B04-1」). 기관 단지명은 「블록」까지만 쓰고 뒤의 상품명(「행복주택」)은 뺀다
+ * (11/13 결정). 같은 단지에 코드만 다른 모집단위가 있어 코드는 남기고, 기관 단지명에 같은 블록 번호가 이미
+ * 있으면 붙이지 않는다. 찜 키가 이름이라 데이터는 바꾸지 않고 보이는 이름만 바꾼다.
  *
  * @param complexName 이 모집단위에 이은 기관 단지(A28)의 이름. 잇지 못했으면 null
  */
@@ -174,7 +175,9 @@ export function getUnitDisplayName(
   if (!complexName || getNameCore(code).length > 0) {
     return unitName;
   }
-  const complexDisplayName = getComplexDisplayName(complexName);
+  const fullName = getComplexDisplayName(complexName);
+  const blockEnd = fullName.indexOf('블록');
+  const complexDisplayName = blockEnd >= 0 ? fullName.slice(0, blockEnd + '블록'.length) : fullName;
   const unitBlock = getBlockCode(code);
   const hasCode =
     complexDisplayName.includes(code) ||
