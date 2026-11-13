@@ -10,6 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 import { colors } from '@/theme/colors';
 import { radius, sizes } from '@/theme/spacing';
@@ -33,6 +34,11 @@ interface SheetModalProps {
    * 끈 시트는 지금처럼 핸들을 시트가 직접 그리고 뒤 막은 검정 32%다.
    */
   isDraggable?: boolean;
+  /**
+   * 켜면 키보드가 뜰 때 시트를 키보드 위로 올리고, 시트 최대 높이를 키보드 위 공간 안으로 줄인다(-735).
+   * 입력칸이 있는 시트만 켠다. 키보드 위치는 `_layout`의 `KeyboardProvider`(react-native-keyboard-controller)가 알려 준다.
+   */
+  avoidsKeyboard?: boolean;
   /** 시트 안 닫기 버튼은 넘겨받은 close를 불러야 닫힘 애니메이션이 보인다. */
   children: ReactNode | ((close: () => void) => ReactNode);
 }
@@ -47,6 +53,7 @@ export function SheetModal({
   backdropLabel,
   sheetStyle,
   isDraggable = false,
+  avoidsKeyboard = false,
   children,
 }: SheetModalProps) {
   const { height: windowHeight } = useWindowDimensions();
@@ -127,21 +134,29 @@ export function SheetModal({
         >
           <Pressable accessibilityLabel={backdropLabel} style={styles.fill} onPress={close} />
         </Animated.View>
-        <Animated.View
-          onLayout={(event) => {
-            setSheetHeight(event.nativeEvent.layout.height);
-          }}
-          style={[sheetStyle, { transform: [{ translateY }] }]}
+        {/* 시트가 붙는 영역. 키보드가 뜨면 높이가 키보드 위까지로 줄어서 시트의 bottom·maxHeight(%)가 키보드 위 공간을 기준으로 잡힌다. */}
+        <KeyboardAvoidingView
+          behavior="height"
+          enabled={avoidsKeyboard}
+          pointerEvents="box-none"
+          style={styles.keyboardArea}
         >
-          {isDraggable ? (
-            <GestureDetector gesture={dragGesture}>
-              <View accessibilityLabel="끌어 내려 닫기" style={styles.dragZone}>
-                <View style={styles.dragHandle} />
-              </View>
-            </GestureDetector>
-          ) : null}
-          {typeof children === 'function' ? children(close) : children}
-        </Animated.View>
+          <Animated.View
+            onLayout={(event) => {
+              setSheetHeight(event.nativeEvent.layout.height);
+            }}
+            style={[sheetStyle, { transform: [{ translateY }] }]}
+          >
+            {isDraggable ? (
+              <GestureDetector gesture={dragGesture}>
+                <View accessibilityLabel="끌어 내려 닫기" style={styles.dragZone}>
+                  <View style={styles.dragHandle} />
+                </View>
+              </GestureDetector>
+            ) : null}
+            {typeof children === 'function' ? children(close) : children}
+          </Animated.View>
+        </KeyboardAvoidingView>
       </GestureHandlerRootView>
     </Modal>
   );
@@ -151,6 +166,9 @@ const styles = StyleSheet.create({
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: colors.overlay,
+  },
+  keyboardArea: {
+    ...StyleSheet.absoluteFill,
   },
   dragBackdrop: {
     backgroundColor: colors.sheetDim,

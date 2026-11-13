@@ -4,6 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { queryClient } from '@/api/queryClient';
 import { LaunchSplash } from '@/components/LaunchSplash';
@@ -33,12 +34,16 @@ export default function RootLayout() {
   useAppStateFocus();
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <RootNavigator />
-        <StatusBar style="auto" />
-      </AuthProvider>
-    </QueryClientProvider>
+    // 키보드 위치를 시트(SheetModal avoidsKeyboard)에 알려 준다(-735). Modal 창의 키보드까지 따라가려면
+    // 앱 시작부터 켜 둬야 한다. 시트를 열 때 켜면 Modal이 뜨는 순간을 놓쳐 Android에서 시트가 올라오지 않았다.
+    <KeyboardProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <RootNavigator />
+          <StatusBar style="auto" />
+        </AuthProvider>
+      </QueryClientProvider>
+    </KeyboardProvider>
   );
 }
 
