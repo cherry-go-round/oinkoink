@@ -18,8 +18,10 @@ public class JdbcActiveApplicationNoticeQueryRepository implements ActiveApplica
     @Override
     public Set<Long> findNoticeIds(long memberId) {
         return Set.copyOf(jdbc.sql("""
-            select distinct notice_id from housing.housing_application_record
-            where member_id = :memberId and registration_kind = 'LINKED' and not is_completed
+            select distinct a.notice_id from housing.housing_application_record a
+            join housing.notice n on n.notice_id = a.notice_id
+            where a.member_id = :memberId and a.registration_kind = 'LINKED' and not a.is_completed
+              and n.hidden_at is null
             """).param("memberId", memberId).query(Long.class).list());
     }
 }

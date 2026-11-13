@@ -36,10 +36,11 @@ public class JdbcApplicationNoticeSearchQueryRepository implements ApplicationNo
             left join housing.region r on r.region_code = l.region_code
             where u.notice_version_id = v.notice_version_id and u.rule_revision = v.rule_revision
         ) loc on true
-        where n.title ilike :keyword or history.titles ilike :keyword or n.agency ilike :keyword
+        where n.hidden_at is null
+            and (n.title ilike :keyword or history.titles ilike :keyword or n.agency ilike :keyword
             or case n.agency when 'LH' then '한국토지주택공사' when 'SH' then '서울주택도시공사'
                 when 'GH' then '경기주택도시공사' end ilike :keyword
-            or loc.region_names ilike :keyword
+            or loc.region_names ilike :keyword)
         """;
 
     private final JdbcClient jdbc;

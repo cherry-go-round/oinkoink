@@ -68,7 +68,7 @@ public class JdbcRestrictionMatchQueryRepository implements RestrictionMatchQuer
                 left join housing.region region on region.region_code=link.region_code
                  where unit.notice_version_id=v.notice_version_id and unit.rule_revision=r.rule_revision
             ) loc on true
-            where a.member_id=:member and a.registration_kind='LINKED'
+            where a.member_id=:member and a.registration_kind='LINKED' and n.hidden_at is null
                 and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
             """;
 

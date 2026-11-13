@@ -19,9 +19,10 @@ public class JdbcDeadlineTargetQueryRepository implements DeadlineTargetQueryRep
     @Override
     public List<Target> findTargets() {
         return jdbc.sql("""
-            select member_id, housing_application_record_id from housing.housing_application_record
-            where not is_completed and current_status <> 'CONTRACTED' and notice_id is not null
-            order by housing_application_record_id
+            select a.member_id, a.housing_application_record_id from housing.housing_application_record a
+            join housing.notice n on n.notice_id = a.notice_id
+            where not a.is_completed and a.current_status <> 'CONTRACTED' and n.hidden_at is null
+            order by a.housing_application_record_id
             """).query((rs, row) -> new Target(rs.getLong(1), rs.getLong(2))).list();
     }
 }
