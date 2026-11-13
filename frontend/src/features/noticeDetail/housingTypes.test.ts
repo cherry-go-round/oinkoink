@@ -3,6 +3,7 @@ import {
   findLikeHouseType,
   listGroupFloorPlans,
   listHouseTypeGroups,
+  listRowsForHouseType,
 } from './housingTypes';
 import type {
   DepositConversionOption,
@@ -47,7 +48,7 @@ function plan(fileId: string, houseType: string | null): FloorPlanItem {
 }
 
 describe('listHouseTypeGroups', () => {
-  it('모집단위 주택형 순서로 탭을 놓고, 없는 주택형은 A17 순서로 뒤에 둔다', () => {
+  it('배정 주택형(A15) 순서로 탭을 놓고, 배정에 없는 주택형 행은 탭으로 두지 않는다(-779)', () => {
     const rows = [
       row('a', { houseType: '44B' }),
       row('b', { houseType: '26A' }),
@@ -56,6 +57,53 @@ describe('listHouseTypeGroups', () => {
     expect(listHouseTypeGroups(rows, ['26A', '36A']).map((group) => group.label)).toEqual([
       '26A',
       '36A',
+    ]);
+  });
+
+  it('평택 고덕 모양: 배정 「18」 하나면 탭도 하나이고 이 신청 구분 행을 보인다(-779)', () => {
+    const rows = [
+      row('track-18A', { houseType: '18A', trackId: '552', deposit: 19_837_000 }),
+      row('common-18-a', { houseType: '18A1 18A2', deposit: 21_003_000 }),
+      row('common-18-b', { houseType: '18A1 18A2', deposit: 19_837_000 }),
+      row('common-26', { houseType: '26A1', deposit: 28_102_000 }),
+      row('common-36-a', { houseType: '36A3 36B3 36A2 36B2', deposit: 40_257_000 }),
+      row('common-36-b', { houseType: '36A3 36B3 36A2 36B2', deposit: 38_020_000 }),
+    ];
+    const groups = listHouseTypeGroups(rows, ['18']);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].key).toBe('18');
+    expect(groups[0].label).toBe('18A');
+    expect(groups[0].row.rentConditionId).toBe('track-18A');
+    expect(groups[0].rows.map((item) => item.rentConditionId)).toEqual([
+      'track-18A',
+      'common-18-a',
+      'common-18-b',
+    ]);
+  });
+
+  it('용인 죽전 모양: 배정 「17」·「26」이 「17A1」·「26A1」 행과 맞는다(-779)', () => {
+    const rows = [
+      row('17', { houseType: '17A1', trackId: '552', deposit: 31_408_000 }),
+      row('26', { houseType: '26A1', trackId: '552', deposit: 44_633_000 }),
+    ];
+    const groups = listHouseTypeGroups(rows, ['17', '26']);
+    expect(
+      groups.map((group) => [
+        group.key,
+        group.label,
+        group.row.rentConditionId,
+        group.likeHouseType,
+      ]),
+    ).toEqual([
+      ['17', '17A1', '17', '17'],
+      ['26', '26A1', '26', '26'],
+    ]);
+  });
+
+  it('맞는 행이 없는 배정 주택형이 있으면 행 기준 탭으로 둔다(-779)', () => {
+    const rows = [row('a', { houseType: '26A' }), row('b', { houseType: '44B' })];
+    expect(listHouseTypeGroups(rows, ['26A', '59']).map((group) => group.label)).toEqual([
+      '26A',
       '44B',
     ]);
   });
@@ -97,6 +145,26 @@ describe('listHouseTypeGroups', () => {
   });
 });
 
+describe('listRowsForHouseType', () => {
+  it('묶음 키가 같은 행이 있으면 그 행만 쓴다', () => {
+    const rows = [row('a', { houseType: '26A' }), row('b', { houseType: '26A1' })];
+    expect(listRowsForHouseType('26A', rows).map((item) => item.rentConditionId)).toEqual(['a']);
+  });
+
+  it('없으면 행 이름 조각의 앞 숫자로 맞춘다', () => {
+    const rows = [
+      row('a', { houseType: '용인 17A1' }),
+      row('b', { houseType: '26C 36A 36C' }),
+      row('c', { houseType: '059.0000A' }),
+      row('d', { houseType: null, attachKind: 'NOTICE' }),
+    ];
+    expect(listRowsForHouseType('17', rows).map((item) => item.rentConditionId)).toEqual(['a']);
+    expect(listRowsForHouseType('36', rows).map((item) => item.rentConditionId)).toEqual(['b']);
+    expect(listRowsForHouseType('59', rows).map((item) => item.rentConditionId)).toEqual(['c']);
+    expect(listRowsForHouseType('44', rows)).toEqual([]);
+  });
+});
+
 describe('findGroupConversion', () => {
   it('탭에 묶인 행 이름으로 보증금 전환을 찾는다', () => {
     const [group] = listHouseTypeGroups([row('a', { houseType: '26A' })]);
@@ -106,6 +174,21 @@ describe('findGroupConversion', () => {
     ] as DepositConversionOption[];
     expect(findGroupConversion(group, options)?.houseType).toBe('26A');
     expect(findGroupConversion(group, [])).toBeNull();
+  });
+
+  it('행 이름이 여럿 묶인 탭은 금액 상자에 보이는 행의 전환을 먼저 찾는다(-779)', () => {
+    const [group] = listHouseTypeGroups(
+      [
+        row('common', { houseType: '18A1 18A2' }),
+        row('track', { houseType: '18A', trackId: '552' }),
+      ],
+      ['18'],
+    );
+    const options = [
+      { houseType: '18A1 18A2', conversion: {} },
+      { houseType: '18A', conversion: {} },
+    ] as DepositConversionOption[];
+    expect(findGroupConversion(group, options)?.houseType).toBe('18A');
   });
 });
 

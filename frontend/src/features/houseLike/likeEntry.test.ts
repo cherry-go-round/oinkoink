@@ -143,6 +143,29 @@ describe('listHouseTypeOptions', () => {
     ]);
   });
 
+  it('배정 주택형 이름이 숫자뿐이어도(17 ↔ 17A1) 금액·평을 찾고, 이 신청 구분 행을 먼저 쓴다(-779)', () => {
+    const options = listHouseTypeOptions(
+      ['17', '18'],
+      [
+        createRow({
+          houseType: '17A1',
+          exclusiveAreaM2: 17.5,
+          deposit: 3_140 * MAN,
+          trackId: '552',
+        }),
+        createRow({ houseType: '18A1 18A2', exclusiveAreaM2: 18, deposit: 2_100 * MAN }),
+        createRow({ houseType: '18A', exclusiveAreaM2: 18, deposit: 1_983 * MAN, trackId: '552' }),
+      ],
+    );
+
+    expect(options.map((option) => [option.houseType, option.pyeongText, option.rentText])).toEqual(
+      [
+        ['17', '5평', '보증금 3,140만 원 · 월 12만 원'],
+        ['18', '5평', '보증금 1,983만 원 · 월 12만 원'],
+      ],
+    );
+  });
+
   it('금액 값이 없는 주택형은 금액 줄을 비운다', () => {
     expect(
       listHouseTypeOptions(
@@ -160,7 +183,7 @@ describe('listHouseTypeOptions', () => {
     ).toEqual([{ houseType: '44B', pyeongText: '13평', rentText: null, isAvailable: true }]);
   });
 
-  it('A17에 그 주택형 행이 없으면 주택형 없는 행으로 보이고, 그것도 없으면 주택형만 보인다', () => {
+  it('A17에 그 주택형 행이 없으면 주택형 없는 행으로 보인다', () => {
     // 금액 미기재 공고(실서버 N-LH-0000061206): A17 행에 주택형이 없어도 A15 주택형으로 찜할 수 있다
     const notStated = createRow({
       houseType: null,
@@ -173,9 +196,18 @@ describe('listHouseTypeOptions', () => {
       { houseType: '59A', pyeongText: '18평', rentText: null, isAvailable: true },
       { houseType: '74B', pyeongText: '22평', rentText: null, isAvailable: true },
     ]);
-    // 배정은 29S, A17은 29: 공통 행이 없으면 금액 없이 주택형만
-    expect(listHouseTypeOptions(['29S'], [createRow({ houseType: '29' })])).toEqual([
-      { houseType: '29S', pyeongText: '9평', rentText: null, isAvailable: true },
+  });
+
+  it('배정과 A17 이름이 달라도 앞 숫자가 같으면 그 행 금액을 쓴다(29S ↔ 29, -779)', () => {
+    expect(
+      listHouseTypeOptions(['29S'], [createRow({ houseType: '29', exclusiveAreaM2: 29 })]),
+    ).toEqual([
+      {
+        houseType: '29S',
+        pyeongText: '9평',
+        rentText: '보증금 3,120만 원 · 월 12만 원',
+        isAvailable: true,
+      },
     ]);
   });
 
