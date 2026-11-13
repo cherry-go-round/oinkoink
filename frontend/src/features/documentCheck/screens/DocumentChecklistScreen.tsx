@@ -32,6 +32,7 @@ import { formatMonthDotDayWeekday, getAsOfDate, getDayDiff, getTodayDateKey } fr
 import {
   countProgress,
   DOCUMENT_STATE_LABELS,
+  fillSubmittedDocuments,
   flattenDocuments,
   getCopiesLabel,
   getDocumentSubText,
@@ -197,8 +198,10 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
         />
       );
     }
-    const { requiredGroups, conditionalDocuments } = splitDocumentsByDecision(data.groups);
-    const total = countProgress(flattenDocuments(data.groups));
+    // 제출 뒤에는 필수 서류를 모두 체크한 모양으로 잠가 보인다.
+    const groups = isSubmitted ? fillSubmittedDocuments(data.groups) : data.groups;
+    const { requiredGroups, conditionalDocuments } = splitDocumentsByDecision(groups);
+    const total = countProgress(flattenDocuments(groups));
     const conditionGroups = groupConditionalDocuments(conditionalDocuments, data.myConditionGroups);
     const hasMyGroup = conditionGroups.some((group) => group.isMine);
     const deadline = progressQuery.data?.deadline ?? null;
@@ -475,7 +478,7 @@ function DocumentRow({
 
   return (
     <View style={!isFirst && styles.rowDivider}>
-      <View style={styles.row}>
+      <View style={[styles.row, isReadOnly && styles.rowLocked]}>
         <Pressable
           accessibilityRole="checkbox"
           accessibilityLabel={`${document.name} 준비`}
@@ -483,7 +486,11 @@ function DocumentRow({
           disabled={isReadOnly}
           hitSlop={spacing[8]}
           onPress={onCheckPress}
-          style={[styles.checkbox, summary.isChecked && styles.checkboxChecked]}
+          style={[
+            styles.checkbox,
+            summary.isChecked && styles.checkboxChecked,
+            summary.isChecked && isReadOnly && styles.checkboxLocked,
+          ]}
         >
           {summary.isChecked && <Icon name="check" size={16} color={colors.textInverse} />}
         </Pressable>
@@ -687,6 +694,15 @@ const styles = StyleSheet.create({
   checkboxChecked: {
     borderColor: colors.textAccent,
     backgroundColor: colors.textAccent,
+  },
+  // 제출 뒤 잠긴 체크: 채워져 있지만 누를 수 없게 회색으로 둔다
+  checkboxLocked: {
+    borderColor: colors.textMuted,
+    backgroundColor: colors.textMuted,
+  },
+  // 제출 뒤 잠긴 줄: 이름·칩까지 흐리게 해 바꿀 수 없음을 보인다
+  rowLocked: {
+    opacity: 0.55,
   },
   rowTexts: {
     flex: 1,

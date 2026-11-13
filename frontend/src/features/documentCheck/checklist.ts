@@ -35,6 +35,24 @@ function isTargetPrepared(target: DocumentTarget): boolean {
   return target.state !== 'UNPREPARED' && !target.needsReconfirmation;
 }
 
+/**
+ * 「제출했어요」 뒤 화면에 보일 묶음. 낸 뒤라 해당자 서류까지 모든 서류를 준비 완료로 채운다
+ * (마이데이터 대체는 그대로). 화면 표시용이며 저장하지 않는다.
+ */
+export function fillSubmittedDocuments(groups: DocumentGroup[]): DocumentGroup[] {
+  return groups.map((group) => ({
+    ...group,
+    documents: group.documents.map((document) => ({
+      ...document,
+      targets: document.targets.map((target) => ({
+        ...target,
+        state: target.state === 'UNPREPARED' ? 'PREPARED' : target.state,
+        needsReconfirmation: false,
+      })),
+    })),
+  }));
+}
+
 /** 서류 한 줄 요약. */
 export interface DocumentSummary {
   prepared: number;
