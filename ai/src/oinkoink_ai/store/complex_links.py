@@ -192,6 +192,10 @@ def _find_by_block_code(
 
 # 주택형 이름 뒤의 대상 표기. 「26A-1형[고령자(주거약자용)]」처럼 대괄호 안에 괄호가 들기도 한다
 _BRACKETS = re.compile(r"\[[^\]]*\]")
+# 안쪽 괄호 하나. 괄호가 겹치면(「36A-1형(고령자(주거약자용))」) 안쪽부터 지운다
+_INNER_PARENTHESES = re.compile(r"\([^()]*\)")
+# 대상 표기만 남은 조각. 숫자도 영문도 없다(괄호 없이 붙은 「16형 대학생 청년」의 「대학생」)
+_TARGET_ONLY = re.compile(r"^[^0-9A-Za-z]+$")
 # 앞 0·정수·소수·글자(+ 「-1」 같은 꼬리). 예: 084.9700A → (84, .9700, A), 31A-1 → (31, -, A-1)
 _HOUSE_TYPE = re.compile(r"^0*(\d+)(\.\d+)?([A-Za-z]*(?:-\d+)?)")
 # 한 이름에 주택형이 여럿일 때의 구분(「26A/26B」, 「31B,S」, 「26C 36A」)
@@ -211,9 +215,27 @@ _METHOD_ORDER = list(HouseTypeMatchMethod)
 
 
 def _list_house_type_pieces(text: str) -> list[str]:
-    """괄호·대괄호 안(대상 표기)을 빼고 주택형 조각으로 나눈다. 「형」을 빼고 영문은 대문자로."""
-    plain = _PARENTHESES.sub(" ", _BRACKETS.sub(" ", text))
-    return [p.replace("형", "").upper() for p in _PIECE_SPLIT.split(plain) if p.replace("형", "")]
+    """괄호·대괄호 안(대상 표기)을 빼고 주택형 조각으로 나눈다. 「형」을 빼고 영문은 대문자로.
+
+    - 숫자도 영문도 없는 조각은 뺀다. 괄호 없이 붙은 대상 표기다(「16형 대학생 청년」의 「대학생」).
+    - 숫자로 시작하지 않는 조각은 앞 조각의 숫자를 붙인다.
+      예: 「31B,S」 → 31B·31S, 「36B/B-1」 → 36B·36B-1
+    """
+    plain = _BRACKETS.sub(" ", text)
+    while (inner := _INNER_PARENTHESES.sub(" ", plain)) != plain:
+        plain = inner
+    pieces = []
+    previous_number = ""
+    for raw in _PIECE_SPLIT.split(plain):
+        piece = raw.replace("형", "").upper()
+        if not piece or _TARGET_ONLY.match(piece):
+            continue
+        if not piece[0].isdigit():
+            piece = previous_number + piece
+        number = re.match(r"^0*(\d+)", piece)
+        previous_number = number.group(1) if number else previous_number
+        pieces.append(piece)
+    return pieces
 
 
 def _strip_house_type(text: str) -> str:
@@ -274,16 +296,12 @@ def find_house_type_keys(
         return same_text, HouseTypeMatchMethod.SAME_TEXT
     keys: list[str] = []
     methods: list[HouseTypeMatchMethod] = []
-    previous_number = ""
-    for raw in _list_house_type_pieces(house_type):
-        piece = raw if raw[0].isdigit() else previous_number + raw  # 「31B,S」의 S → 31S
+    for piece in _list_house_type_pieces(house_type):
         found = _find_piece_key(piece, supply)
         if found is None:
             return None
         keys.append(found[0])
         methods.append(found[1])
-        number = re.match(r"^0*(\d+)", piece)
-        previous_number = number.group(1) if number else previous_number
     if not keys:
         return None
     weakest = max(methods, key=_METHOD_ORDER.index)
