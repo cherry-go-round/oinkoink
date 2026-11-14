@@ -1,6 +1,6 @@
 // 공고 상세 주택 탭(-766) 목록·지도 계산. 공고 전체 모집단위(A15 신청 구분 없이)와 내 신청 구분 모집단위(A15
 // trackId)를 맞대어, 내 유형 모집이 있는 주택은 위(모집 구분별 묶음), 없는 주택은 아래 접는 줄로 나눈다.
-// 지도 핀은 기관 단지(A28) 좌표를 모집단위 이름으로 맞춰 붙인다(`findComplexForUnit`).
+// 지도 핀은 기관 단지(A28) 좌표를 붙인다. 서버가 이은 단지가 있으면 그 단지, 없으면 모집단위 이름으로 맞춘다(`findComplexForUnit`).
 
 import { findComplexForUnit, getUnitDisplayName } from './complexMap';
 import type { NoticeComplex, RecruitUnit } from './types';
@@ -90,7 +90,7 @@ export function listHousingPins(
     ...list.notOfferedUnits.map((unit) => ({ unit, isOffered: false })),
   ];
   return units.flatMap(({ unit, isOffered }) => {
-    const complex = findComplexForUnit(complexes, unit.name);
+    const complex = findComplexForUnit(complexes, unit.name, unit.complexIndex ?? null);
     if (complex?.latitude == null || complex.longitude == null) {
       return [];
     }

@@ -2,7 +2,7 @@
 
 import type { PhotoSlide } from '@/components/PhotoPager';
 
-import { listUnitFloorPlans } from './floorPlans';
+import { listPlansByHouseType, listUnitFloorPlans } from './floorPlans';
 import type { FloorPlanItem, NoticeComplex } from './types';
 
 /** A28 `complexes[].photo`·F1 `complex.photo`의 같은 모양 */
@@ -51,7 +51,8 @@ export function listPhotoSlides(
 }
 
 /**
- * 모집단위의 평면도. 이름으로 고른 평면도(`listUnitFloorPlans`)가 없으면, 이 모집단위에 이은 단지(A28,
+ * 모집단위의 평면도. 서버가 이 단지 순번(`complexIndex`, -785)을 붙인 평면도가 있으면 그것을 쓴다(동탄처럼 블록이 여럿인
+ * 공고에서 다른 블록 평면도가 섞이지 않는다). 없으면 이름으로 고른 평면도(`listUnitFloorPlans`)를, 그것도 없으면, 이 모집단위에 이은 단지(A28,
  * `findComplexForUnit`)의 이름과 같은 평면도를 쓴다. 모집단위 이름이 단지 이름과 달라도(「영구임대주택 (서하로194번길 6)」
  * ↔ 「광주 오치1」) 공고의 단지가 하나면 그 단지로 이어지기 때문이다. `houseTypes`(모집단위·임대 조건 주택형)로
  * 주택형이 맞는 평면도만 남긴다(-743, `listUnitFloorPlans`). 찜 카드(F1 `complex`)도 같은 규칙을 쓴다(-767).
@@ -59,9 +60,17 @@ export function listPhotoSlides(
 export function listUnitPlansWithComplex(
   floorPlans: readonly FloorPlanItem[],
   unitName: string | null,
-  complex: Pick<NoticeComplex, 'name'> | null,
+  complex: Pick<NoticeComplex, 'name' | 'complexIndex'> | null,
   houseTypes: readonly (string | null)[] = [],
 ): FloorPlanItem[] {
+  // 서버가 단지 순번을 붙인 평면도(-785)가 이 단지 것이면 그것만 쓴다. 이름 맞추기보다 먼저다
+  const complexIndex = complex?.complexIndex;
+  if (complexIndex !== undefined) {
+    const linkedPlans = floorPlans.filter((plan) => plan.complexIndex === complexIndex);
+    if (linkedPlans.length > 0) {
+      return listPlansByHouseType(linkedPlans, houseTypes);
+    }
+  }
   const plans = listUnitFloorPlans(floorPlans, unitName, houseTypes);
   if (plans.length > 0 || !complex?.name) {
     return plans;

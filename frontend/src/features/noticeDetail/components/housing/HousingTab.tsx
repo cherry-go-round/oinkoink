@@ -95,7 +95,10 @@ export function HousingTab({
 
   // 코드뿐인 모집단위 이름에는 기관 단지명을 붙여 보인다(-767). 찜 키는 이름이 아니라 모집단위 id다
   function getDisplayName(unit: RecruitUnit): string {
-    return getUnitDisplayName(unit.name, findComplexForUnit(complexes, unit.name)?.name);
+    return getUnitDisplayName(
+      unit.name,
+      findComplexForUnit(complexes, unit.name, unit.complexIndex ?? null)?.name,
+    );
   }
 
   function renderLikeButton(unit: RecruitUnit) {

@@ -388,6 +388,8 @@ export interface FloorPlanItem {
   houseType: string | null;
   /** 평면도가 속한 단지 이름 원값. 모르면 null(단지 하나 공고) */
   complexName: string | null;
+  /** `complexName`이 글자까지 같은 기관 단지의 A28 순번(-785). 같은 이름 단지가 없으면 null */
+  complexIndex?: number | null;
   /** 원문 파일명이나 탭 이름 */
   fileName: string;
   /** 화면에 「출처」로 적는 이름. 예: 'LH청약플러스', '마이홈포털' */
@@ -490,6 +492,11 @@ export interface NumberRange {
 /** A15 `units[]` 한 장(단지·주택군·지역). 금액은 원, 면적은 ㎡. */
 export interface RecruitUnit {
   recruitUnitId: string;
+  /**
+   * 이 모집단위에 이은 기관 단지의 A28 `complexes[]` 순번(-785). AI가 적재 때 이은 LH 공고만 있고, 없으면 null이다.
+   * 없으면 화면이 이름으로 맞춘다(`findComplexForUnit`).
+   */
+  complexIndex?: number | null;
   /** 모집 구분(예: 재공급). 공고가 나누지 않았으면 null */
   recruitGroup: { id: string; name: string } | null;
   unitKind: string | null;
@@ -532,6 +539,8 @@ export interface NearbyCategory {
 
 /** A28 단지 하나. 좌표·주변 시설은 배치가 미리 구한 값이고, 못 찾으면 서버가 칸을 뺀다. */
 export interface NoticeComplex {
+  /** 기관 목록 순번(0부터, -785). A15 모집단위·A30 평면도의 `complexIndex`가 이 값을 가리킨다 */
+  complexIndex?: number;
   /** 기관이 준 단지명. A15 모집단위 이름과 다를 수 있다 */
   name?: string | null;
   /** 표준 도로명주소. 못 찾았으면 기관 원문 주소 */
