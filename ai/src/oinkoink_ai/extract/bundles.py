@@ -168,6 +168,25 @@ _LAW_NOTICE_POINTER = re.compile(
 # (712). 기호 제목 + 짧은 이름 + 「*」·「※」 뒤 법령 인용이 줄 끝까지 가고, 기준은 그 아래에 있다
 _LAW_HEADING_NOTE_BEFORE = re.compile(r"^\s*[■□▪▫◆◇○●]\s*[^\n*※]{1,30}[*※]\s*[^\n*※]{0,60}$")
 _LAW_HEADING_NOTE_AFTER = re.compile(_LAW_CITE_TAIL + r"\s*(?:\n|$)")
+# ⑦ 인용 뒤 목마다 괄호 이름을 세워 풀어 씀: "…가목부터 마목, …카목에 해당하는 자 (가목) 「국민기초
+# 생활보장법」 … (나목) 국가유공자 …"(800 GH 다산메트로3 배점). ③의 「※ 가.」와 같은 꼴이다
+_LAW_ITEM_PAREN = re.compile(r"[(（]\s*가\s*목\s*[)）]")
+# ⑧ 소득·자산 기준을 법령 별표로 밝혔지만 같은 묶음에 그 금액표가 있음(800). 두 꼴만 본다.
+# 재계약·할증 안내(「별표 4호에 따른 본래 입주자격 요건으로 재계약 판단」)는 법령 내용이
+# 필요해 남긴다
+# - 제목 줄: 「■ 소득 및 자산 보유기준 * …별표3 제1호 나목, 차목에 해당하는 자」(LH 인제서화).
+#   제목에 소득·자산이 있고 목 목록 뒤 「에 해당하는 자」로 줄이 끝나며, 금액표가 있어야 한다
+# - 출생자녀 가산: 「[별표4]제3호사목에 따라 … 출생한 자녀가 있는 경우 … 소득기준 … 가산 비율을
+#   적용」(GH 다산). 표에 가산 칸(「+10%」)이 있어야 한다
+_LAW_INCOME_WORD = re.compile(r"소득|자산")
+_LAW_ITEM_LIST_TAIL = re.compile(
+    r"^(?:\s*의\s*\d+)?\s*[\]］]?\s*(?:제\s*\d+\s*호)?\s*[가-힣]\s*목(?:\s*[,·및]\s*[가-힣]\s*목)*"
+    r"\s*에\s*해당하는\s*(?:자|사람)\s*(?:\n|$)"
+)
+_LAW_BONUS_WORDS = (re.compile(r"가산"), re.compile(r"출생|자녀"), re.compile(r"소득"))
+_AMOUNT_TABLE_SIZE = re.compile(r"(\d)\s*인(?!\s*이상)")
+_AMOUNT_TABLE_WON = re.compile(r"\d{1,3}(?:,\d{3}){2,}")
+_AMOUNT_TABLE_BONUS = re.compile(r"\+\s*\d+\s*%")
 _SENTENCE_END = re.compile(r"다\s*\.")
 # 조항이 별표·붙임 자신의 제목으로 시작할 때 그 앞에 오는 글자(341): "[붙임1] 주택 소유여부…".
 # 같은 줄 앞부분만 본다. 목차 줄과 표 칸("| [ 붙임 4] …")도 자기 제목이다(512 40행)
@@ -1132,11 +1151,14 @@ def _attach_references(
             if not found:
                 bundle.unresolved_refs.append(UnresolvedRef(kind, target, why, source_id))
     sources = {*bundle.clause_ids, *(a.clause_id for a in bundle.attachments)}
-    bundle.law_ref_clause_ids = frozenset(
-        clause_id
+    texts = {
+        clause_id: clause.text
         for clause_id, clause in index.clauses.items()
-        if (clause_id in sources or clause.parent_clause_id in sources)
-        and _cites_law_appendix(clause.text)
+        if clause_id in sources or clause.parent_clause_id in sources
+    }
+    tables = _find_amount_tables(texts.values())
+    bundle.law_ref_clause_ids = frozenset(
+        clause_id for clause_id, text in texts.items() if _cites_law_appendix(text, tables)
     )
 
 
@@ -1226,27 +1248,62 @@ def _looks_like_title_line(text: str) -> bool:
     )
 
 
-def _cites_law_appendix(text: str) -> bool:
-    """법령 내용을 위임한 별표 인용이 하나라도 있으면 참(341). 출처 표기만 있으면 거짓(412)."""
+def _cites_law_appendix(text: str, tables: Sequence[str] = ()) -> bool:
+    """법령 내용을 위임한 별표 인용이 하나라도 있으면 참(341). 출처 표기만 있으면 거짓(412).
+
+    `tables`는 같은 묶음의 금액표 글이다(800 ⑧).
+    """
     return any(
-        _LAW_BEFORE_APPENDIX.search(text[: m.start()]) and not _is_law_source_note(text, m)
+        _LAW_BEFORE_APPENDIX.search(text[: m.start()]) and not _is_law_source_note(text, m, tables)
         for m in _APPENDIX.finditer(text)
     )
 
 
-def _is_law_source_note(text: str, match: re.Match[str]) -> bool:
-    """기준이 공고에 적혀 있고 별표는 출처로만 적었는지(412 ①~④, 656 ⑤, 712 ⑥, 상수 주석 참고)."""
+def _is_law_source_note(text: str, match: re.Match[str], tables: Sequence[str] = ()) -> bool:
+    """기준이 공고에 적혀 있고 별표는 출처로만 적었는지(412 ①~④, 656 ⑤, 712 ⑥, 800 ⑦·⑧)."""
     before, after = text[: match.start()], text[match.end() :]
     if _LAW_OPEN_PAREN.search(before) and _LAW_CLOSE_PAREN.match(after):
         return True
-    if _LAW_NAMED_ITEM.match(after) or _LAW_ITEM_FOOTNOTE.search(after):
+    if (
+        _LAW_NAMED_ITEM.match(after)
+        or _LAW_ITEM_FOOTNOTE.search(after)
+        or _LAW_ITEM_PAREN.search(after)
+    ):
         return True
     line = before[before.rfind("\n") + 1 :]
     if _LAW_HEADING_NOTE_BEFORE.match(line) and _LAW_HEADING_NOTE_AFTER.match(after):
         return True
     end = _SENTENCE_END.search(after)
     sentence = after[: end.start()] if end else after
-    return bool(_LAW_SECTION_POINTER.search(sentence) or _LAW_NOTICE_POINTER.search(sentence))
+    if _LAW_SECTION_POINTER.search(sentence) or _LAW_NOTICE_POINTER.search(sentence):
+        return True
+    return _is_income_note_with_table(line, after, sentence, tables)
+
+
+def _is_income_note_with_table(line: str, after: str, sentence: str, tables: Sequence[str]) -> bool:
+    """⑧: 소득·자산 제목 줄의 목 목록이나 출생자녀 가산 문장이고, 묶음에 맞는 금액표가 있는지."""
+    if not tables:
+        return False
+    if (
+        _LAW_HEADING_NOTE_BEFORE.match(line)
+        and _LAW_INCOME_WORD.search(line)
+        and _LAW_ITEM_LIST_TAIL.match(after)
+    ):
+        return True
+    context = line + sentence
+    return all(word.search(context) for word in _LAW_BONUS_WORDS) and any(
+        _AMOUNT_TABLE_BONUS.search(table) for table in tables
+    )
+
+
+def _find_amount_tables(texts: Iterable[str]) -> list[str]:
+    """가구원 수가 둘 이상이고 원 단위 금액이 둘 이상 적힌 조항(800 ⑧의 금액표)."""
+    return [
+        text
+        for text in texts
+        if len(set(_AMOUNT_TABLE_SIZE.findall(text))) >= 2
+        and len(_AMOUNT_TABLE_WON.findall(text)) >= 2
+    ]
 
 
 def _find_explicit_refs(text: str) -> list[tuple[str, str]]:
