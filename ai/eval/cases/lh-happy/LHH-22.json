@@ -1,0 +1,119 @@
+{
+  "case_id": "LHH-22",
+  "product_key": "LH|HAPPY|행복주택",
+  "notice_version_id": "NV-LH-2015122300020963-1",
+  "judge_date": "2026-11-10",
+  "title": "포항: 46세 미혼 1인, 소득 400만·자산 1억 → 통합공임 일반공급 지원 가능(완화 제외 계층)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1980-03-01",
+      "residence_sido": "경상북도",
+      "residence_sigungu": "경상북도 포항시",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 4000000,
+      "applicant_total_assets": 100000000,
+      "owns_car": true,
+      "applicant_car_value": 20000000,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "has_subscription_account": true,
+      "subscription_payment_count": 12,
+      "last_school_type": "UNIVERSITY",
+      "workplace_sido": "경상북도",
+      "workplace_sigungu": "경상북도 포항시",
+      "income_work_period": 240
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "graduation_date",
+      "university_school_type"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "통합공공임대 일반공급대상자: 무주택세대구성원, 1인 기준 중위소득 170% 4,359,205원 이하, 총자산 3억4,500만·자동차 4,542만 이하. 완화 대상이 아님",
+      "pages": [
+        "공고문 p.2 ⑤ 통합공공임대 일반공급대상자",
+        "공고문 p.15 4-5."
+      ]
+    },
+    {
+      "condition": "청년: 19세 이상 39세 이하이거나 사회초년생(소득 업무 종사 총 7년 이내), 혼인 중이 아닐 것, 무주택자(본인). 만 46세, 종사 240개월이라 청년·사회초년생 아님",
+      "pages": [
+        "공고문 p.10 4-1. 청년 계층 ①"
+      ]
+    },
+    {
+      "condition": "신혼부부(혼인 중, 혼인 10년 이내 또는 9세 이하 자녀)·한부모(9세 이하 자녀)에 해당하지 않음",
+      "pages": [
+        "공고문 p.11 4-2. 신혼부부·한부모가족 계층"
+      ]
+    },
+    {
+      "condition": "고령자는 신청일 현재 65세 이상",
+      "pages": [
+        "공고문 p.13 4-3. 고령자"
+      ]
+    }
+  ],
+  "trap": null
+}

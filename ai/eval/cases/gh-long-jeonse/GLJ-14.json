@@ -1,7 +1,7 @@
 {
   "case_id": "GLJ-14",
   "product_key": "GH|LONG_JEONSE|장기전세",
-  "notice_version_id": "NV-GH-845-1",
+  "notice_version_id": "NV-GH-845-2",
   "judge_date": "2026-11-16",
   "title": "생년월일만 입력 → 정보 입력 필요",
   "person": {

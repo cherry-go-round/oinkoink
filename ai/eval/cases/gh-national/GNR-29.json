@@ -1,0 +1,61 @@
+{
+  "case_id": "GNR-29",
+  "product_key": "GH|NATIONAL|국민임대",
+  "notice_version_id": "NV-GH-850-1",
+  "judge_date": "2026-11-23",
+  "title": "생년월일만 입력 → 정보 입력 필요",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1984-01-15",
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    }
+  },
+  "expected": {
+    "notice": {
+      "result": "NEEDS_INPUT"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "NEEDS_INPUT",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": null
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.11.13. 현재 성년자(만 19세 이상)인 무주택세대구성원",
+      "pages": [
+        "공고문 p.6 4. 신청자격",
+        "공고문 p.6 무주택세대구성원"
+      ]
+    },
+    {
+      "condition": "1인 가구 소득 기준(90%) 3,432,027원 이하, 총자산 3억4,500만·자동차 4,542만 이하",
+      "pages": [
+        "공고문 p.7 소득 및 자산보유기준"
+      ]
+    },
+    {
+      "condition": "50㎡ 미만(32B·34A·41A)은 공고일 주민등록표등본 주소로 1순위 남양주시, 2순위 광주·구리·의정부·포천·하남시·가평·양평군·서울 노원구, 3순위 그 밖. 51A(50㎡ 이상)는 주택청약종합저축 1순위 24회 이상, 2순위 6회 이상, 3순위 그 밖. 거주지·소득·자산·청약을 모르면 판정할 수 없음",
+      "pages": [
+        "공고문 p.4 일반공급 순위 기준",
+        "공고문 p.11 신청순위"
+      ]
+    }
+  ],
+  "trap": null
+}

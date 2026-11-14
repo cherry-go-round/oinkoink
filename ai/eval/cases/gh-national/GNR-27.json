@@ -1,0 +1,104 @@
+{
+  "case_id": "GNR-27",
+  "product_key": "GH|NATIONAL|국민임대",
+  "notice_version_id": "NV-GH-850-1",
+  "judge_date": "2026-11-23",
+  "title": "부부 2인 총자산 합 3억4,600만(본인 2억 + 배우자 1억4,600만) → 지원 불가 (함정)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1975-09-09",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 남양주시",
+      "residence_move_in_date": "2018-03-01",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 2500000,
+      "applicant_total_assets": 200000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": true,
+      "has_co_registered_members": true,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "residence_start_date": "2018-03-01",
+      "is_sme_manufacturing_worker": false,
+      "is_construction_worker_1yr": false,
+      "has_subscription_account": true,
+      "subscription_account_type": "COMPREHENSIVE_SAVINGS",
+      "subscription_join_date": "2016-01-10",
+      "subscription_payment_count": 30,
+      "subscription_payment_amount": 3000000,
+      "is_engaged": false,
+      "marriage_date": "2019-05-10",
+      "spouse_has_income": false,
+      "spouse_monthly_income": 0,
+      "spouse_total_assets": 146000000,
+      "spouse_car_value": 0,
+      "spouse_owns_house": false,
+      "co_registered_relations": [
+        "SPOUSE"
+      ],
+      "co_registered_counts": {},
+      "household_member_owns_house": false
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1977-01-01",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 146000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "last_national_rental_contract_date",
+      "rental_move_reason"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.11.13. 현재 성년자(만 19세 이상)인 무주택세대구성원",
+      "pages": [
+        "공고문 p.6 4. 신청자격",
+        "공고문 p.6 무주택세대구성원"
+      ]
+    },
+    {
+      "condition": "총자산가액 3억4,500만 이하. 자산은 세대구성원 전원 합산(2억 + 1억4,600만 = 3억4,600만)",
+      "pages": [
+        "공고문 p.7 자산기준",
+        "공고문 p.8 5. 소득 및 자산 산정방법"
+      ]
+    }
+  ],
+  "trap": "SUM_ASSET"
+}
