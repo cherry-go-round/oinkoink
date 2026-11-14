@@ -139,6 +139,10 @@ export function HomeScreen() {
     interestRegions !== null,
   );
   const schedulesError = getShownError(schedulesQuery);
+  // 07-5 팝업은 접수 현황·공고 일정이 다 그려진 뒤(성공이든 오류든) 띄운다(-801).
+  const isHomeReady =
+    (countsQuery.isSuccess || countsQuery.isError) &&
+    (schedulesQuery.isSuccess || schedulesQuery.isError);
   const today = schedulesQuery.data?.today ?? baseToday;
 
   function handleWeekChange(weekStart: DateKey) {
@@ -412,8 +416,8 @@ export function HomeScreen() {
       {celebratingApplication && (
         <ContractCompletePopup onConfirm={() => handleContractConfirm(celebratingApplication.id)} />
       )}
-      {/* 07-5 지난 일정 결과 확인. 앱 실행마다 홈에 처음 들어올 때 한 번 묻는다(-589). */}
-      <StatusConfirmationPrompt />
+      {/* 07-5 지난 일정 결과 확인. 앱 실행마다 홈에 처음 들어올 때 한 번 묻는다(-589, -801 가운데 팝업). */}
+      <StatusConfirmationPrompt isHomeReady={isHomeReady} />
     </View>
   );
 }
