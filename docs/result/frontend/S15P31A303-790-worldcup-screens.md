@@ -36,7 +36,7 @@
 | `npm run format:check` (frontend 전체) | 성공 |
 | `npm run typecheck` | 성공(exit 0) |
 | `npx expo export --platform android` | 성공 |
-| `npm test -- --ci` | 100개 묶음 · 1,068개 테스트 통과 |
+| `npm test -- --ci` | 100개 묶음 · 1,068개 테스트 통과(rebase 뒤 다시 돌려 100개 묶음 · 1,073개 통과) |
 | 웹 목 · 시작 | 🏆 · 「찜한 주택 3개 중 / 가장 마음에 드는 주택을 골라요」 · 참가 주택 줄(이름 + 지역 · 전용면적 · 평) · 「시작하기」 · 「주택 더 보기」 |
 | 웹 목 · 대결 | 사진 없이 이름 → 가까운 역(「8 다산역 580m」) → 비교 네 줄 → 시설 네 칸(「버스 210m」), 나은 값 옆 「5㎡ 더 넓음」, VS 가는 선 |
 | 웹 목 375×812 · 네 화면 높이 | 시작·대결·결승·1위 모두 스크롤 없이 한 화면에 들어간다(대결 카드 291) |
@@ -45,9 +45,11 @@
 | 웹 목 · 생활환경 묶음 제목(11/14 추가분) | 다섯 묶음 제목이 연회색 띠로 보이고, 띠 아래 첫 줄이 붙고 묶음 사이가 벌어진다 |
 | 웹 목 · 결승(찜 1개로 바로 들어간 경우) | 박수 돼지 · 「내가 고른 1위」 · 단지 이름 · 조건 카드(값 없으면 「정보 없음」) · 「주택 상세 보기」 · 「신청 관리에 저장」 |
 
-- 묶음 제목 띠는 위 검사(lint·format:check·typecheck·export·test)를 돌린 뒤에 더한 변경이다. push 직전에 깨끗한 worktree에서 한 번 더 돌린다.
+- 띠 제목까지 더한 뒤 `origin/develop` c58426d7로 rebase하고, 깨끗한 worktree(`b5a9047e` + 아래 도우미 정리)에서 다섯 검사를 다시 돌렸다: `npm ci` 성공 · `npm run lint` 경고 0 · `npm run format:check` 성공 · `npm run typecheck` 성공 · `npm test -- --ci` 1,073개 통과 · `npx expo export --platform android` 성공(android 번들 6.1MB).
+- rebase 중 `HousingDetailScreen.tsx` 수입 줄이 부딪혔다(develop의 `getRentConditionLabel`, 이 브랜치의 `ApplicantType`). 둘 다 남겼다.
+- 사진 테스트를 지우면서 `worldCup.test.ts`에 쓰이지 않는 도우미(`createNearby`·`withNearby`)가 남아 lint 경고가 났다. 함께 지웠다.
 - 생략·실행 불가 항목과 이유: 로컬 작업 폴더의 「… 2.tsx」 중복 파일 때문에 로컬 웹 번들이 깨져, 웹 목은 깨끗한 worktree(포트 8082)에서 봤다. 폰 확인은 다음 빌드에서. 저장 뒤 완료 시트는 이번에 바꾸지 않아 따로 보지 않았다.
-- 최신 기준 브랜치 반영 여부: `origin/develop` e33327ea에서 분리했고, 커밋 전 다시 받아 봐도 e33327ea 그대로다.
+- 최신 기준 브랜치 반영 여부: `origin/develop` e33327ea에서 분리했고, 11/14에 c58426d7로 rebase했다.
 
 ## 5. 남은 것·위험
 
