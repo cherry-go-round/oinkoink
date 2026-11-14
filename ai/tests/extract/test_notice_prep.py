@@ -132,6 +132,24 @@ def test_numbered_tier_outside_dictionary_in_axis_chapter(make_clause, make_docu
     ]
 
 
+def test_bracketed_summary_tier_is_same_track(make_clause, make_document) -> None:
+    """798 인천산곡 행복주택: p.1 요약 「[신혼부부·한부모가족 계층]」과 본문
+    「3-1. 신혼부부·한부모가족 계층」은 같은 계층이라 경로가 하나다."""
+    path = ["3. 신청자격 및 입주자 선정방법", "3-1. 신혼부부·한부모가족 계층"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "요약", ["[신혼부부·한부모가족 계층]"]),
+        make_clause("C-aaaaaaaa-0002", "소득", path),
+        make_clause("C-aaaaaaaa-0003", "요약2", ["【청년 계층】"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("행복주택 예비입주자 모집"))
+
+    assert [(t.natural_key, t.source_label) for t in prep.apply_tracks] == [
+        ("NEWLYWED|GENERAL|DEFAULT", "신혼부부·한부모가족"),
+        ("YOUTH|GENERAL|DEFAULT", "청년"),
+    ]
+    assert prep.apply_tracks[0].evidence_clause_ids == ["C-aaaaaaaa-0001", "C-aaaaaaaa-0002"]
+
+
 def test_numbered_supply_target_title_is_tier(make_clause, make_document) -> None:
     """794 포항블루밸리 행복주택: 「4-5. 통합공공임대 일반공급대상자」는 「공급」이 있어도 계층이다.
     대상 낱말이 없거나 「…공급대상자」로 끝나지 않는 공급 제목은 지금처럼 계층이 아니다."""
