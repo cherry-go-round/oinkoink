@@ -1,0 +1,131 @@
+{
+  "case_id": "LHH-20",
+  "product_key": "LH|HAPPY|행복주택",
+  "notice_version_id": "NV-LH-2015122300020963-1",
+  "judge_date": "2026-11-10",
+  "title": "포항: 한부모 + 2020년생 자녀(6세), 31세 → 신혼부부·한부모 지원 가능, 청년도 가능",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "has_children": true,
+      "owns_house": false,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_household_head": true,
+      "has_subscription_account": true,
+      "subscription_payment_count": 12,
+      "birth_date": "1995-05-01",
+      "residence_sido": "경상북도",
+      "residence_sigungu": "경상북도 포항시",
+      "applicant_monthly_income": 3000000,
+      "applicant_total_assets": 100000000,
+      "applicant_car_value": 0,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": true,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "workplace_sido": "경상북도",
+      "workplace_sigungu": "경상북도 포항시",
+      "owns_car": false,
+      "co_registered_relations": [
+        "CHILD"
+      ],
+      "is_single_parent": true
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2020-06-10",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "금회 모집은 입주자격 완화: 청년·신혼부부·한부모·고령자·산단근로자는 소득·총자산 요건 배제, 자동차가액만 본다. 판단기준일은 신청접수일",
+      "pages": [
+        "공고문 p.2 입주자격",
+        "공고문 p.3 입주자격 완화요건"
+      ]
+    },
+    {
+      "condition": "한부모가족: 9세 이하 자녀를 둔 한부모. 자녀 2020.6.10.생(6세). 자동차 0 ≤ 2인 4,542만(자녀가 '23.3.28. 전 출생이라 가산 없음)",
+      "pages": [
+        "공고문 p.11 4-2. ①-㉰",
+        "공고문 p.12 ④"
+      ]
+    },
+    {
+      "condition": "청년: 19세 이상 39세 이하이거나 사회초년생(소득 업무 종사 총 7년 이내), 혼인 중이 아닐 것, 무주택자(본인). 1995-05-01생 만 31세, 혼인 중 아님",
+      "pages": [
+        "공고문 p.10 4-1. 청년 계층"
+      ]
+    },
+    {
+      "condition": "고령자는 신청일 현재 65세 이상",
+      "pages": [
+        "공고문 p.13 4-3. 고령자"
+      ]
+    }
+  ],
+  "trap": null
+}

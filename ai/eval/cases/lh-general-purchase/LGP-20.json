@@ -1,0 +1,72 @@
+{
+  "case_id": "LGP-20",
+  "product_key": "LH|PURCHASE|일반매입임대",
+  "notice_version_id": "NV-LH-2015122300020972-1",
+  "judge_date": "2026-11-10",
+  "title": "부산: 1인 장애인, 소득 400만(70% 초과) → 1순위 아님, 2순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1980-05-20",
+      "has_children": false,
+      "is_household_head": true,
+      "owns_house": false,
+      "applicant_monthly_income": 4000000,
+      "applicant_total_assets": 30000000,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [
+        "SELF"
+      ]
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 2,
+        "ranks": {
+          "1": "INELIGIBLE",
+          "2": "ELIGIBLE"
+        },
+        "expected_rank": 2,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "1순위 장애인은 소득 70% 이하까지 갖춰야 한다. 400만 > 3,432,027원",
+      "pages": [
+        "공고문 p.4 세부 자격요건",
+        "공고문 p.4 소득보유기준"
+      ]
+    },
+    {
+      "condition": "2순위: 400만 ≤ 100% 4,576,036원",
+      "pages": [
+        "공고문 p.4 소득보유기준"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

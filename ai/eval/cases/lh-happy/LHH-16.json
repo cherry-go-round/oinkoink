@@ -1,0 +1,124 @@
+{
+  "case_id": "LHH-16",
+  "product_key": "LH|HAPPY|행복주택",
+  "notice_version_id": "NV-LH-2015122300020963-1",
+  "judge_date": "2026-11-10",
+  "title": "포항: 청년 1인 자동차가액 4,600만(1인 4,542만 초과) → 지원 불가 (함정)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1996-04-01",
+      "residence_sido": "경상북도",
+      "residence_sigungu": "경상북도 포항시",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 4000000,
+      "applicant_total_assets": 100000000,
+      "owns_car": true,
+      "applicant_car_value": 46000000,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "has_subscription_account": true,
+      "subscription_payment_count": 12,
+      "last_school_type": "UNIVERSITY",
+      "workplace_sido": "경상북도",
+      "workplace_sigungu": "경상북도 포항시"
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged",
+      "graduation_date",
+      "university_school_type"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "OTHER",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "금회 모집은 입주자격 완화: 청년·신혼부부·한부모·고령자·산단근로자는 소득·총자산 요건 배제, 자동차가액만 본다. 판단기준일은 신청접수일",
+      "pages": [
+        "공고문 p.2 입주자격",
+        "공고문 p.3 입주자격 완화요건"
+      ]
+    },
+    {
+      "condition": "총자산은 배제해도 자동차가액은 1인·출산자녀 0인 4,542만 이하여야 함. 4,600만은 초과",
+      "pages": [
+        "공고문 p.10 4-1. 청년 계층 ④"
+      ]
+    },
+    {
+      "condition": "신혼부부(혼인 중, 혼인 10년 이내 또는 9세 이하 자녀)·한부모(9세 이하 자녀)에 해당하지 않음",
+      "pages": [
+        "공고문 p.11 4-2. 신혼부부·한부모가족 계층"
+      ]
+    },
+    {
+      "condition": "고령자는 신청일 현재 65세 이상",
+      "pages": [
+        "공고문 p.13 4-3. 고령자"
+      ]
+    },
+    {
+      "condition": "산업단지근로자도 총자산은 배제하지만 자동차가액은 1인 4,542만 이하여야 함. 4,600만은 초과",
+      "pages": [
+        "공고문 p.14 4-4. ③"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

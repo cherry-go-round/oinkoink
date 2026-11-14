@@ -1,0 +1,76 @@
+{
+  "case_id": "LPR-32",
+  "product_key": "LH|PERMANENT|영구임대",
+  "notice_version_id": "NV-LH-2015122300020974-1",
+  "judge_date": "2026-11-25",
+  "title": "충주: 일반 1인 소득 2,669,355원(1원 초과), 1순위 신분 없음 → 지원 불가 (함정)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1981-04-04",
+      "residence_sido": "충청북도",
+      "residence_sigungu": "충청북도 충주시",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 2669355,
+      "applicant_total_assets": 30000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "is_national_merit": false,
+      "is_comfort_woman_victim": false,
+      "is_north_korean_defector": false,
+      "is_child_welfare_facility_leaver": false,
+      "is_permanent_rental_need_recognized": false,
+      "residence_start_date": "2016-03-01"
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "2순위 차목: 1인 70% 2,669,354원 초과",
+      "pages": [
+        "공고문 p.8 4. 입주자 선정 방법",
+        "공고문 p.4~5 소득 및 자산 보유기준"
+      ]
+    },
+    {
+      "condition": "1순위 신분 없음",
+      "pages": [
+        "공고문 p.8 4. 입주자 선정 방법"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

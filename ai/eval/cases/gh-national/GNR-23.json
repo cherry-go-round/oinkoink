@@ -1,0 +1,89 @@
+{
+  "case_id": "GNR-23",
+  "product_key": "GH|NATIONAL|국민임대",
+  "notice_version_id": "NV-GH-850-1",
+  "judge_date": "2026-11-23",
+  "title": "구리시 1인, 청약통장 없음 → 2순위(50㎡ 미만), 51A는 3순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1985-02-03",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 구리시",
+      "residence_move_in_date": "2018-03-01",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 2000000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "residence_start_date": "2018-03-01",
+      "is_sme_manufacturing_worker": false,
+      "is_construction_worker_1yr": false,
+      "has_subscription_account": false
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "last_national_rental_contract_date",
+      "rental_move_reason",
+      "is_engaged",
+      "subscription_account_type",
+      "subscription_join_date",
+      "subscription_payment_count",
+      "subscription_payment_amount"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 2,
+        "ranks": {
+          "1": "INELIGIBLE",
+          "2": "ELIGIBLE",
+          "3": "ELIGIBLE"
+        },
+        "expected_rank": 2,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.11.13. 현재 성년자(만 19세 이상)인 무주택세대구성원",
+      "pages": [
+        "공고문 p.6 4. 신청자격",
+        "공고문 p.6 무주택세대구성원"
+      ]
+    },
+    {
+      "condition": "1인 가구 소득 기준(90%) 3,432,027원 이하, 총자산 3억4,500만·자동차 4,542만 이하",
+      "pages": [
+        "공고문 p.7 소득 및 자산보유기준"
+      ]
+    },
+    {
+      "condition": "50㎡ 미만(32B·34A·41A)은 공고일 주민등록표등본 주소로 1순위 남양주시, 2순위 광주·구리·의정부·포천·하남시·가평·양평군·서울 노원구, 3순위 그 밖. 51A(50㎡ 이상)는 주택청약종합저축 1순위 24회 이상, 2순위 6회 이상, 3순위 그 밖. 구리시는 50㎡ 미만 2순위. 통장이 없어 51A는 3순위(1·2순위에 해당하지 않는 자). 1순위는 어느 주택형도 아님",
+      "pages": [
+        "공고문 p.4 일반공급 순위 기준",
+        "공고문 p.11 신청순위"
+      ]
+    }
+  ],
+  "trap": null
+}

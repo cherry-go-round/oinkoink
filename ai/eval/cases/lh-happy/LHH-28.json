@@ -1,0 +1,136 @@
+{
+  "case_id": "LHH-28",
+  "product_key": "LH|HAPPY|행복주택",
+  "notice_version_id": "NV-LH-2015122300021052-1",
+  "judge_date": "2026-11-23",
+  "title": "인천산곡: 출산자녀 가산: 3인, 2024년생 자녀, 소득 880만(100% 초과·110% 이하), 서울 마포 → 1순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1992-05-05",
+      "residence_sido": "서울특별시",
+      "residence_sigungu": "서울특별시 마포구",
+      "is_household_head": true,
+      "has_children": true,
+      "owns_house": false,
+      "applicant_monthly_income": 8800000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": true,
+      "is_engaged": false,
+      "marriage_date": "2021-03-01",
+      "spouse_has_income": false,
+      "spouse_monthly_income": 0,
+      "spouse_residence_sigungu": "서울특별시 마포구",
+      "spouse_workplace_sigungu": "서울특별시 마포구",
+      "has_co_registered_members": true,
+      "co_registered_relations": [
+        "SPOUSE",
+        "CHILD"
+      ],
+      "co_registered_counts": {},
+      "household_member_owns_house": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "has_subscription_account": true,
+      "subscription_payment_count": 24,
+      "workplace_sido": "서울특별시",
+      "workplace_sigungu": "서울특별시 마포구",
+      "last_school_type": "UNIVERSITY"
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1994-02-02",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 30000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2024-08-15",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "graduation_date",
+      "university_school_type"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "2": "INELIGIBLE",
+          "3": "INELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "신혼부부: 공고일 현재 혼인 중, 혼인기간 7년 이내(2019.11.11. 이후 혼인신고) 또는 6세 이하 자녀(2019.11.12. 이후 출생). 무주택세대구성원",
+      "pages": [
+        "공고문 p.1 공급대상",
+        "공고문 p.5 3-1. ①-㉮·②"
+      ]
+    },
+    {
+      "condition": "3인·출산자녀 1인은 소득 110% 8,985,272원 이하. 880만은 100% 8,168,429원을 넘지만 가산으로 충족",
+      "pages": [
+        "공고문 p.5 출생자녀 가산 표",
+        "공고문 p.6 가산적용 상세 소득기준"
+      ]
+    },
+    {
+      "condition": "총자산 3억4,500만·자동차 4,542만 이하(출산자녀 1인 3억7,900만·4,996만)",
+      "pages": [
+        "공고문 p.5 ④",
+        "공고문 p.5 출생자녀 가산 표"
+      ]
+    },
+    {
+      "condition": "순위: 본인 또는 배우자의 거주지·소득 근거지가 1순위 인천·서울·부천·시흥·김포, 2순위 그 밖의 경기, 3순위 그 밖. 서울은 연접지역이라 1순위",
+      "pages": [
+        "공고문 p.7 순위"
+      ]
+    }
+  ],
+  "trap": null
+}
