@@ -39,20 +39,64 @@ function toQuestion(item: StatusConfirmationItem): ConfirmationQuestion | null {
 }
 
 describe('확인 건 → 질문', () => {
-  it('서류 제출 마감 건은 질문·지난 일정·답 버튼과 「아직 몰라요」를 만든다', () => {
+  it('서류 제출 마감 건은 질문·지난 일정·답 버튼을 만들고 「아직 몰라요」(NONE)는 뺀다', () => {
     const question = toQuestion(createItem());
     expect(question).toMatchObject({
-      title: '서류를 냈나요?',
+      title: '서류를 제출했나요?',
       scheduleText: '서류 제출 마감 · 11.05 (목)',
     });
     expect(question?.answers.map((answer) => answer.label)).toEqual([
       '제출했어요',
-      '내지 못했어요',
+      '제출하지 않았어요',
     ]);
-    expect(question?.laterAnswer?.label).toBe('아직 몰라요');
   });
 
-  it('서류제출 대상자 발표의 미선정은 「대상이 아니에요」, 계약의 아직은 「아직이에요」다', () => {
+  it('당첨자 발표는 일반이면 「당첨 결과」, 물색형이면 「선정 결과」로 묻는다', () => {
+    const schedule = {
+      event: 'WINNER_ANNOUNCE',
+      sourceLabel: '당첨자 발표',
+      point: null,
+      date: '2026-11-06',
+      time: '10:00',
+    };
+    const standard = toQuestion(
+      createItem({
+        schedule,
+        options: [
+          option('SELECTED', 'STATUS', { status: 'SELECTED' }),
+          option('RESERVE', 'STATUS', { status: 'RESERVE' }),
+          option('NOT_SELECTED', 'STATUS', { status: 'CLOSED', terminationReason: 'NOT_SELECTED' }),
+          option('NOT_YET', 'NONE'),
+        ],
+      }),
+    );
+    expect(standard?.title).toBe('당첨 결과가 어떻게 나왔나요?');
+    expect(standard?.answers.map((answer) => answer.label)).toEqual([
+      '당첨됐어요',
+      '예비입주자로 선정됐어요',
+      '선정되지 않았어요',
+    ]);
+
+    const housingSearch = toQuestion(
+      createItem({
+        status: 'SUBMITTED',
+        statusFlow: 'HOUSING_SEARCH',
+        schedule,
+        options: [
+          option('HOUSING_SELECTED', 'STATUS', { status: 'HOUSING_SELECTED' }),
+          option('NOT_SELECTED', 'STATUS', { status: 'CLOSED', terminationReason: 'NOT_SELECTED' }),
+          option('NOT_YET', 'NONE'),
+        ],
+      }),
+    );
+    expect(housingSearch?.title).toBe('선정 결과가 어떻게 나왔나요?');
+    expect(housingSearch?.answers.map((answer) => answer.label)).toEqual([
+      '입주대상자로 선정됐어요',
+      '선정되지 않았어요',
+    ]);
+  });
+
+  it('서류제출 대상자 발표·계약 예정일 문구', () => {
     const announce = toQuestion(
       createItem({
         schedule: {
@@ -69,11 +113,11 @@ describe('확인 건 → 질문', () => {
         ],
       }),
     );
-    expect(announce?.title).toBe('서류제출 대상이 됐나요?');
+    expect(announce?.title).toBe('서류 제출 대상자로 선정됐나요?');
     expect(announce?.scheduleText).toBe('서류제출 대상자 발표 · 10.19 (월) 16:00');
     expect(announce?.answers.map((answer) => answer.label)).toEqual([
-      '대상이 됐어요',
-      '대상이 아니에요',
+      '선정됐어요',
+      '선정되지 않았어요',
     ]);
 
     const contract = toQuestion(
@@ -92,11 +136,11 @@ describe('확인 건 → 질문', () => {
         ],
       }),
     );
+    expect(contract?.title).toBe('계약을 마쳤나요?');
     expect(contract?.answers.map((answer) => answer.label)).toEqual([
       '계약했어요',
-      '다른 상태로 바꿀게요',
+      '계약하지 않았어요',
     ]);
-    expect(contract?.laterAnswer?.label).toBe('아직이에요');
     // 계약 기간의 끝 날짜에는 「마감」을 붙이지 않는다
     expect(contract?.scheduleText).toBe('계약 · 11.07 (토)');
   });
@@ -112,7 +156,6 @@ describe('확인 건 → 질문', () => {
       }),
     );
     expect(question?.answers.map((answer) => answer.label)).toEqual(['제출했어요']);
-    expect(question?.laterAnswer).toBeNull();
   });
 
   it('모르는 일정이거나 저장하는 답이 없으면 묻지 않는다', () => {
