@@ -37,7 +37,6 @@ import { useNoticeMultipleApplication } from '../hooks/useNoticeMultipleApplicat
 import { useNoticeQuestions } from '../hooks/useNoticeQuestions';
 import { useNoticeSchedule } from '../hooks/useNoticeSchedule';
 import { useRanking } from '../hooks/useRanking';
-import { useSavedRecruitUnit } from '../hooks/useSavedRecruitUnit';
 import {
   SECTION_DIVIDER_HEIGHT,
   SECTION_DIVIDER_MARGIN,
@@ -50,6 +49,7 @@ import {
   getApplicantTypeLabel,
   getConditionName,
   getHeroCopy,
+  getNoticeApplyButtonLabel,
   getTrackName,
   getTrackSummary,
   type NoticeFileTarget,
@@ -100,7 +100,6 @@ export function NoticeDetailScreen({
   // 주택 탭은 공고의 주택을 모두 보이고 내 유형 모집이 없는 주택을 아래에 접는다(-766). 신청 구분을 모르면 같은 요청이다
   const allRecruitUnitsRequest = useRecruitUnits(noticeId, null);
   // 저장한 주택(F1 saved, -594). 주택 탭에서 그 단지 카드를 맨 위에 띠와 함께 보인다.
-  const savedRecruitUnitId = useSavedRecruitUnit(noticeId, selectedTrack?.trackId ?? null);
   // 단지 위치(A28)는 부가 정보라 실패해도 주택 목록을 막지 않고 칸만 뺀다.
   const complexesRequest = useNoticeComplexes(noticeId);
   const toast = useDetailToast(detail.toastMessage, detail.hideToast);
@@ -288,7 +287,6 @@ export function NoticeDetailScreen({
         onUnitPress={handleRecruitUnitPress}
         complexes={complexesRequest.data?.complexes ?? []}
         onMessage={toast.setLikeMessage}
-        savedRecruitUnitId={savedRecruitUnitId}
       />
     ) : recruitUnitsRequest.error ? (
       <ErrorState
@@ -408,6 +406,7 @@ export function NoticeDetailScreen({
         <DetailBottomBar
           bottomInset={insets.bottom}
           isNoticeOpenDisabled={!summary.noticeFileId && !summary.applyUrl}
+          applyLabel={getNoticeApplyButtonLabel(summary.receipt.status, summary.agency)}
           isApplyDisabled={!summary.applyUrl}
           onNoticeOpenPress={handleNoticeOpenPress}
           onApplyPress={handleApplyPress}

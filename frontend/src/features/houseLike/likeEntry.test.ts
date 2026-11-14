@@ -70,13 +70,13 @@ describe('getLikeEntryAction', () => {
 describe('getWorldCupNeedMoreCopy', () => {
   it('찜 0개와 1개에 맞는 제목·설명·버튼을 준다', () => {
     expect(getWorldCupNeedMoreCopy(0)).toEqual({
-      title: '찜한 주택이 아직 없어요',
-      description: '마음에 드는 주택을 2개 이상 찜하면\n주택 이상형 월드컵을 시작할 수 있어요.',
+      title: '비교할 주택을 먼저 찜해 주세요',
+      description: '관심 있는 주택의 하트를 누르면\n서로 비교해 볼 수 있어요.',
       buttonLabel: '주택 둘러보기',
     });
     expect(getWorldCupNeedMoreCopy(1)).toEqual({
-      title: '하나 더 찜하면 시작할 수 있어요',
-      description: '주택 이상형 월드컵에서\n찜한 주택을 비교해 보세요.',
+      title: '찜한 주택이 하나예요',
+      description: '주택을 하나 더 찜하면 비교해 볼 수 있어요.',
       buttonLabel: '하나 더 찜하기',
     });
   });
@@ -85,12 +85,14 @@ describe('getWorldCupNeedMoreCopy', () => {
 describe('getLikedPopupCopy', () => {
   it('1개면 저장 버튼 없이 1개 더 찜하라고, 2개 이상이면 월드컵으로 안내한다', () => {
     expect(getLikedPopupCopy(1)).toEqual({
-      description: '지금 찜한 주택은 1개예요.\n1개 더 찜하면 주택 이상형 월드컵을 할 수 있어요.',
+      title: '첫 번째 주택을 찜했어요',
+      description: '하나만 더 찜하면\n주택 이상형 월드컵을 시작할 수 있어요.',
       primaryLabel: null,
     });
     expect(getLikedPopupCopy(3)).toEqual({
-      description: '이 공고에서 찜한 주택이 3개예요.',
-      primaryLabel: '찜한 주택 3개로 이상형 월드컵 하기',
+      title: '3개를 찜했어요',
+      description: '이제 주택 이상형 월드컵으로\n둘씩 비교해 1위를 뽑을 수 있어요.',
+      primaryLabel: '주택 이상형 월드컵 하기',
     });
   });
 });

@@ -40,7 +40,6 @@ interface HousingTabProps {
   /** 찜 안내·실패 문구. 화면이 토스트로 띄운다 */
   onMessage: (message: string) => void;
   /** 이 공고에 저장한 주택의 모집단위(F1 `saved`, -594). 없으면 null */
-  savedRecruitUnitId: string | null;
 }
 
 /**
@@ -59,15 +58,14 @@ export function HousingTab({
   onUnitPress,
   complexes,
   onMessage,
-  savedRecruitUnitId,
 }: HousingTabProps) {
   const isReduceMotion = useReduceMotion();
   const [view, setView] = useState<HousingView>('list');
   const [hasOpenedMap, setHasOpenedMap] = useState(false);
   const [contentOpacity] = useState(() => new Animated.Value(1));
   const list = useMemo(
-    () => getHousingTabList(allList.units, offeredList?.units ?? null, savedRecruitUnitId),
-    [allList.units, offeredList, savedRecruitUnitId],
+    () => getHousingTabList(allList.units, offeredList?.units ?? null),
+    [allList.units, offeredList],
   );
   const pins = useMemo(() => listHousingPins(list, complexes), [list, complexes]);
   const count = useCrossfadeText(String(list.totalCount), isReduceMotion);
@@ -138,7 +136,6 @@ export function HousingTab({
                   <RecruitUnitCard
                     unit={unit}
                     displayName={getDisplayName(unit)}
-                    isSaved={unit.recruitUnitId === savedRecruitUnitId}
                     supplyFrame={supplyFrame}
                     onPress={() => onUnitPress(unit.recruitUnitId)}
                     likeButton={renderLikeButton(unit)}
@@ -161,7 +158,6 @@ export function HousingTab({
               key={unit.recruitUnitId}
               unit={unit}
               displayName={getDisplayName(unit)}
-              isSaved={false}
               isOffered={false}
               supplyFrame={allList.supplyFrame}
               onPress={() => onUnitPress(unit.recruitUnitId)}
@@ -182,6 +178,16 @@ export function HousingTab({
         </Animated.Text>
       </View>
       <HousingViewSwitch view={view} onChange={handleViewChange} />
+      {hasOfferedUnits ? (
+        <HouseLikeEntry
+          slot="box"
+          noticeId={noticeId}
+          trackId={trackId}
+          applicantType={applicantType}
+          onSavedHousePress={onUnitPress}
+          onMessage={onMessage}
+        />
+      ) : null}
       <Animated.View style={{ opacity: contentOpacity }}>
         {view === 'list' ? listContent : null}
         {hasOpenedMap ? (
@@ -191,7 +197,6 @@ export function HousingTab({
               pins={pins}
               supplyFrame={supplyFrame}
               notOfferedNote={`${typeName}으로는 신청할 수 없어요`}
-              savedRecruitUnitId={savedRecruitUnitId}
               onUnitPress={onUnitPress}
               getDisplayName={getDisplayName}
               renderLikeButton={renderLikeButton}
@@ -201,6 +206,7 @@ export function HousingTab({
       </Animated.View>
       {hasOfferedUnits ? (
         <HouseLikeEntry
+          slot="band"
           noticeId={noticeId}
           trackId={trackId}
           applicantType={applicantType}

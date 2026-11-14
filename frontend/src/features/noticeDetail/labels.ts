@@ -1,6 +1,7 @@
 // 판정 코드를 화면 문구로 바꾼다. API는 코드만 주고 문장은 FE가 만든다(명세 v0.3).
 
-import type { AgencyCode } from '@/features/notice/types';
+import { AGENCY_LABELS } from '@/features/notice/labels';
+import type { AgencyCode, ReceiptStatus } from '@/features/notice/types';
 import { formatDotDate, getDayDiff, type DateKey } from '@/utils/date';
 
 import { BOOLEAN_FIELD_COPY, FIELD_LABELS } from './conditionFields';
@@ -1457,4 +1458,19 @@ export function getNearbyCountText(
     return { lead, strong: `${label} ${count}곳` };
   }
   return { lead: `${lead} ${label}${hasFinalConsonant(label) ? '이' : '가'} 없어요`, strong: null };
+}
+
+/** 공고 상세 하단 왼쪽 버튼(Figma 11/14 `2483:1962` ⑦). 공고문 PDF를 앱 안에서 연다 */
+export const NOTICE_FILE_BUTTON_LABEL = '공고문 보기';
+
+/**
+ * 공고 상세 하단 오른쪽 버튼 글자(Figma 11/14 `2483:1962` ⑦). 어느 경우든 앱 밖으로 나가 ↗를 붙인다.
+ * 접수 중에만 신청으로 보내고, 접수 전·마감에는 기관 웹페이지를 열어 「보기」라고 말한다.
+ * 기관을 모르면 「공급기관에서 보기」다. 가는 곳(A14 `applyUrl`)은 세 경우 모두 같고 글자만 다르다.
+ */
+export function getNoticeApplyButtonLabel(status: ReceiptStatus, agency: AgencyCode): string {
+  if (status === 'OPEN') {
+    return '신청하러 가기 ↗';
+  }
+  return `${AGENCY_LABELS[agency] ?? '공급기관'}에서 보기 ↗`;
 }

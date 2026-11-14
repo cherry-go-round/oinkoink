@@ -1,10 +1,12 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Tossface } from '@/components/Tossface';
 import { getPlaceTossface } from '@/features/noticeDetail/complexMap';
 import type { ApplicantType } from '@/features/noticeDetail/types';
-import { cardShadow, colors } from '@/theme/colors';
+import { cardPressedShadow, cardShadow, colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { textStyles } from '@/theme/typography';
 
 import type { HouseLike } from '../types';
@@ -16,6 +18,10 @@ import {
   NO_STATION_TEXT,
   type DuelFacility,
 } from '../worldCupCompare';
+
+/** 카드 누름(Figma 확정 메모 ④): 0.98배 + 그림자 약하게, 100ms */
+const PRESSED_SCALE = 0.98;
+const PRESS_DURATION = 100;
 
 /** 노선 배지 색(서울교통공사 노선 색). 모르는 노선은 남색 */
 const LINE_COLORS: Record<string, string> = {
@@ -60,66 +66,83 @@ export function WorldCupDuelCard({
   applicantType,
   onPress,
 }: WorldCupDuelCardProps) {
+  const isReduceMotion = useReduceMotion();
+  const [scale] = useState(() => new Animated.Value(1));
   const station = findNearestStation(house);
   const rows = listDuelRows(house, rival, commuteMinutes, rivalCommuteMinutes);
   const facilities = listDuelFacilities(house, rival, applicantType);
 
+  function animateScale(toValue: number) {
+    if (isReduceMotion) {
+      return;
+    }
+    Animated.timing(scale, {
+      toValue,
+      duration: PRESS_DURATION,
+      useNativeDriver: true,
+    }).start();
+  }
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${getHouseName(house)} 고르기`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-    >
-      <Text style={styles.title} numberOfLines={2}>
-        {getHouseName(house)}
-      </Text>
-      {station ? (
-        <View style={styles.station}>
-          {station.lineBadges.length > 0 ? (
-            <View style={styles.lineBadges}>
-              {station.lineBadges.map((badge) => (
-                <View
-                  key={badge}
-                  style={[
-                    styles.lineBadge,
-                    { backgroundColor: LINE_COLORS[badge] ?? colors.textAccent },
-                  ]}
-                >
-                  <Text style={styles.lineBadgeText}>{badge}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-          <Text style={styles.stationName}>{station.name}</Text>
-          <Text style={styles.stationDistance}>{station.distanceText}</Text>
-        </View>
-      ) : (
-        <Text style={styles.noStation}>{NO_STATION_TEXT}</Text>
-      )}
-
-      <View style={styles.rows}>
-        {rows.map((row) => (
-          <View key={row.label} style={styles.row}>
-            <Text style={styles.rowLabel}>{row.label}</Text>
-            <Text style={[styles.rowValue, row.isMissing && styles.rowValueMissing]}>
-              {row.value}
-            </Text>
-            {row.differenceText ? (
-              <Text style={styles.difference}>{row.differenceText}</Text>
+    <Animated.View style={{ transform: [{ scale }] }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${getHouseName(house)} 고르기`}
+        onPress={onPress}
+        onPressIn={() => animateScale(PRESSED_SCALE)}
+        onPressOut={() => animateScale(1)}
+        style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      >
+        <Text style={styles.title} numberOfLines={2}>
+          {getHouseName(house)}
+        </Text>
+        {station ? (
+          <View style={styles.station}>
+            {station.lineBadges.length > 0 ? (
+              <View style={styles.lineBadges}>
+                {station.lineBadges.map((badge) => (
+                  <View
+                    key={badge}
+                    style={[
+                      styles.lineBadge,
+                      { backgroundColor: LINE_COLORS[badge] ?? colors.textAccent },
+                    ]}
+                  >
+                    <Text style={styles.lineBadgeText}>{badge}</Text>
+                  </View>
+                ))}
+              </View>
             ) : null}
+            <Text style={styles.stationName}>{station.name}</Text>
+            <Text style={styles.stationDistance}>{station.distanceText}</Text>
           </View>
-        ))}
-      </View>
+        ) : (
+          <Text style={styles.noStation}>{NO_STATION_TEXT}</Text>
+        )}
 
-      <View style={styles.divider} />
+        <View style={styles.rows}>
+          {rows.map((row) => (
+            <View key={row.label} style={styles.row}>
+              <Text style={styles.rowLabel}>{row.label}</Text>
+              <Text style={[styles.rowValue, row.isMissing && styles.rowValueMissing]}>
+                {row.value}
+              </Text>
+              {row.differenceText ? (
+                <Text style={styles.difference}>{row.differenceText}</Text>
+              ) : null}
+            </View>
+          ))}
+        </View>
 
-      <View style={styles.facilities}>
-        {facilities.map((facility) => (
-          <FacilityCell key={facility.code} facility={facility} />
-        ))}
-      </View>
-    </Pressable>
+        <View style={styles.divider} />
+
+        <View style={styles.facilities}>
+          {facilities.map((facility) => (
+            <FacilityCell key={facility.code} facility={facility} />
+          ))}
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -153,8 +176,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     boxShadow: cardShadow,
   },
+  // 누르는 동안 그림자만 약하게(확정 메모 ④). 크기는 0.98로 따로 줄인다
   cardPressed: {
-    opacity: 0.9,
+    boxShadow: cardPressedShadow,
   },
   // 공고 상세 주택 카드(`RecruitUnitCard`)와 같은 단 수: 이름 16 Bold · 금액 값 14 Bold.
   // Figma 대결 카드(18/16)보다 한 단 작아 세로 800인 폰에서도 두 카드가 들어간다(-790).

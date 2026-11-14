@@ -17,7 +17,6 @@ interface HousingMapViewProps {
   supplyFrame: SupplyFrame | null;
   /** 내 유형 모집이 없는 주택을 골랐을 때 카드 아래 안내. 예: 「청년 유형으로는 신청할 수 없어요」 */
   notOfferedNote: string;
-  savedRecruitUnitId: string | null;
   onUnitPress: (recruitUnitId: string) => void;
   /** 카드에 보일 이름(-767 `getUnitDisplayName`) */
   getDisplayName: (unit: RecruitUnit) => string;
@@ -34,7 +33,6 @@ export function HousingMapView({
   pins,
   supplyFrame,
   notOfferedNote,
-  savedRecruitUnitId,
   onUnitPress,
   getDisplayName,
   renderLikeButton,
@@ -61,7 +59,6 @@ export function HousingMapView({
           <RecruitUnitCard
             unit={selected.unit}
             displayName={getDisplayName(selected.unit)}
-            isSaved={selected.unit.recruitUnitId === savedRecruitUnitId}
             isOffered={selected.isOffered}
             supplyFrame={supplyFrame}
             onPress={() => onUnitPress(selected.unit.recruitUnitId)}
