@@ -38,7 +38,7 @@ import {
 } from '../housingTypes';
 import { listUnitPlansWithComplex } from '../photoSlides';
 import { getRentConditionLabel, getRentRowTitle } from '../labels';
-import type { RentConditionRow } from '../types';
+import type { ApplicantType, RentConditionRow } from '../types';
 
 /** 주택형을 바꿀 때 금액 상자·평면도가 바뀌는 시간(Figma 동작 주석 ①) */
 const HOUSE_TYPE_FADE_DURATION = 150;
@@ -50,6 +50,8 @@ interface HousingDetailScreenProps {
   trackId: string | null;
   /** 모집호수·기준 문구에 쓰는 신청 유형 이름. 예: '청년'. 모르면 null */
   applicantTypeLabel: string | null;
+  /** 월드컵 대결 카드 시설 칸을 가르는 신청 유형 코드(-790). 모르면 null */
+  applicantType: ApplicantType | null;
 }
 
 /**
@@ -63,6 +65,7 @@ export function HousingDetailScreen({
   recruitUnitId,
   trackId,
   applicantTypeLabel,
+  applicantType,
 }: HousingDetailScreenProps) {
   const { data: detail, error, reload } = useRecruitUnit(noticeId, recruitUnitId, trackId);
   // 위치(A28)는 부가 정보라 실패하면 칸만 뺀다. 주택 탭에서 이미 받았으면 다시 부르지 않는다.
@@ -296,6 +299,7 @@ export function HousingDetailScreen({
           <HouseLikeButton
             noticeId={noticeId}
             trackId={trackId}
+            applicantType={applicantType}
             recruitUnitId={recruitUnitId}
             houseTypes={detail?.unit?.houseTypes ?? []}
             unitName={unitDisplayName ?? unitName}

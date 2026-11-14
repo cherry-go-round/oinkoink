@@ -13,6 +13,8 @@ import { textStyles } from '@/theme/typography';
 
 import { useHouseLikes } from '../hooks/useHouseLikes';
 import { useSaveHouse } from '../hooks/useSaveHouse';
+import type { ApplicantType } from '@/features/noticeDetail/types';
+
 import { getLikeEntryAction, LIKE_ENTRY_DESCRIPTION, LIKE_ENTRY_TITLE } from '../likeEntry';
 import { openWorldCup } from '../navigation';
 import { getHouseRentLine, getHouseTitle } from '../worldCup';
@@ -26,6 +28,8 @@ interface HouseLikeEntryProps {
   noticeId: string;
   /** 공고 상세에서 고른 신청 구분. 모르면 null */
   trackId: string | null;
+  /** 월드컵 대결 카드 시설 칸을 가르는 신청 유형(-790). 모르면 null */
+  applicantType: ApplicantType | null;
   /** 저장한 주택 상자의 「주택 바로보기 ›」. 주택 상세로 간다 */
   onSavedHousePress: (recruitUnitId: string) => void;
   /** 저장 취소 실패 안내(토스트) */
@@ -42,6 +46,7 @@ interface HouseLikeEntryProps {
 export function HouseLikeEntry({
   noticeId,
   trackId,
+  applicantType,
   onSavedHousePress,
   onMessage,
 }: HouseLikeEntryProps) {
@@ -91,7 +96,7 @@ export function HouseLikeEntry({
               label="다시 고르기"
               size="small"
               variant="light"
-              onPress={() => openWorldCup(noticeId, trackId)}
+              onPress={() => openWorldCup(noticeId, trackId, applicantType)}
             />
           </View>
         </View>
@@ -121,7 +126,7 @@ export function HouseLikeEntry({
 
   function handleBandPress() {
     if (getLikeEntryAction(likeCount) === 'OPEN_WORLD_CUP') {
-      openWorldCup(noticeId, trackId);
+      openWorldCup(noticeId, trackId, applicantType);
     } else {
       setIsNeedMoreOpen(true);
     }

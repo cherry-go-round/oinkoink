@@ -10,6 +10,8 @@ import { sizes } from '@/theme/spacing';
 
 import { useHouseLikes } from '../hooks/useHouseLikes';
 import { findHouseLike, isUnitLiked, listLikeChanges, type HouseTypeOption } from '../likeEntry';
+import type { ApplicantType } from '@/features/noticeDetail/types';
+
 import { openWorldCup } from '../navigation';
 import { HouseLikedSheet } from './HouseLikedSheet';
 import { HouseTypeLikeSheet } from './HouseTypeLikeSheet';
@@ -18,6 +20,8 @@ interface HouseLikeButtonProps {
   noticeId: string;
   /** 공고 상세에서 고른 신청 구분. 모르면 null */
   trackId: string | null;
+  /** 월드컵 대결 카드 시설 칸을 가르는 신청 유형(-790). 모르면 null */
+  applicantType: ApplicantType | null;
   recruitUnitId: string;
   /** 그 단지의 배정 주택형(A15 `houseTypes`). 찜(F2) 주소에 넣는 값이다 */
   houseTypes: readonly string[];
@@ -41,6 +45,7 @@ const PULSE_SCALE = 1.2;
 export function HouseLikeButton({
   noticeId,
   trackId,
+  applicantType,
   recruitUnitId,
   houseTypes,
   unitName,
@@ -177,7 +182,7 @@ export function HouseLikeButton({
       {likedCount !== null ? (
         <HouseLikedSheet
           likeCount={likedCount}
-          onNextPress={() => openWorldCup(noticeId, trackId)}
+          onNextPress={() => openWorldCup(noticeId, trackId, applicantType)}
           onClose={() => setLikedCount(null)}
         />
       ) : null}

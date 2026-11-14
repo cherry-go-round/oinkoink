@@ -22,6 +22,7 @@ export const fineSpacing = {
   10: 10,
   11: 11, // 내 정보 메뉴·알림 설정 줄 위아래(Figma 09 확정 `2149:372`)
   14: 14,
+  18: 18, // 월드컵 대결 카드 위아래(Figma 05-2 확정 `2294:20111`, -790)
 } as const;
 
 // 모서리. Foundations 「07 홈 기준 규칙」: 화면 흰 면 위쪽 28 · 시트·팝업 24 · 카드 20 · 팝오버 16 ·
@@ -175,7 +176,11 @@ export const sizes = {
   worldCupEntryPhotoHeight: 72, // 월드컵 시작 참가 카드 사진 자리(Figma 09 `1776:756`)
   worldCupResultPhotoHeight: 120, // 결승 결과 카드 사진 자리(Figma 09 `1776:843`)
   worldCupVs: 36, // 대결 사이 VS 동그라미
-  worldCupMascot: 96, // 결승 결과 마스코트
+  worldCupMascot: 120, // 결승 박수 돼지(Figma 05-2 확정 `2294:20260`, -790)
+  worldCupStartTrophy: 40, // 월드컵 시작 🏆(Figma `2294:20353`)
+  lineBadge: 18, // 대결 카드 가까운 역 노선 배지(Figma `2294:20111`)
+  lifestyleRow: 36, // 생활환경 비교 한 줄 높이(Figma 시안 C `2358:1130`)
+  duelRowLabel: 72, // 대결 카드 비교 줄 이름표 칸
   sliderThumb: 24, // 보증금 슬라이더(Figma `432:529`)
   sliderTrack: 4,
   sliderTouchHeight: 28,
