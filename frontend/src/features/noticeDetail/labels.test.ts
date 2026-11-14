@@ -10,6 +10,7 @@ import {
   getConditionBadge,
   getConditionName,
   getConditionReason,
+  getNoticeApplyButtonLabel,
   getRentConditionLabel,
   getIncompleteDirectionText,
   getDisplayComparison,
@@ -1183,5 +1184,20 @@ describe('주변 시설 수 문장(-746)', () => {
       lead: '1km 안에 카페가 없어요',
       strong: null,
     });
+  });
+});
+
+describe('getNoticeApplyButtonLabel', () => {
+  it('접수 중에만 신청으로 보낸다', () => {
+    expect(getNoticeApplyButtonLabel('OPEN', 'LH')).toBe('신청하러 가기 ↗');
+  });
+
+  it('접수 전·마감에는 기관 웹페이지를 연다고 말한다', () => {
+    expect(getNoticeApplyButtonLabel('UPCOMING', 'LH')).toBe('LH에서 보기 ↗');
+    expect(getNoticeApplyButtonLabel('CLOSED', 'SH')).toBe('SH에서 보기 ↗');
+  });
+
+  it('모르는 기관 코드는 「공급기관」으로 말한다', () => {
+    expect(getNoticeApplyButtonLabel('CLOSED', 'XX' as 'LH')).toBe('공급기관에서 보기 ↗');
   });
 });

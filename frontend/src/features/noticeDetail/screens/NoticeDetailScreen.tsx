@@ -49,6 +49,7 @@ import {
   getApplicantTypeLabel,
   getConditionName,
   getHeroCopy,
+  getNoticeApplyButtonLabel,
   getTrackName,
   getTrackSummary,
   type NoticeFileTarget,
@@ -405,6 +406,7 @@ export function NoticeDetailScreen({
         <DetailBottomBar
           bottomInset={insets.bottom}
           isNoticeOpenDisabled={!summary.noticeFileId && !summary.applyUrl}
+          applyLabel={getNoticeApplyButtonLabel(summary.receipt.status, summary.agency)}
           isApplyDisabled={!summary.applyUrl}
           onNoticeOpenPress={handleNoticeOpenPress}
           onApplyPress={handleApplyPress}
