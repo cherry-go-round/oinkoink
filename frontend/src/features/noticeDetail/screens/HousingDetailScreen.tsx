@@ -23,15 +23,21 @@ import { FloorPlanSection } from '../components/housing/FloorPlanSection';
 import { HouseTypeTabs } from '../components/housing/HouseTypeTabs';
 import { HousingDetailHeader } from '../components/housing/HousingDetailHeader';
 import { RentAmountBox } from '../components/housing/RentAmountBox';
+import { RentConditionChips } from '../components/housing/RentConditionChips';
 import { useAreaUnit } from '../hooks/useAreaUnit';
 import { useDepositConversions } from '../hooks/useDepositConversions';
 import { useFloorPlans } from '../hooks/useFloorPlans';
 import { useRecruitUnit } from '../hooks/useRecruitUnit';
 import { useNoticeComplexes } from '../hooks/useNoticeComplexes';
 import { sortFloorPlansByRows } from '../floorPlans';
-import { findGroupConversion, listGroupFloorPlans, listHouseTypeGroups } from '../housingTypes';
+import {
+  findGroupConversion,
+  listConditionRows,
+  listGroupFloorPlans,
+  listHouseTypeGroups,
+} from '../housingTypes';
 import { listUnitPlansWithComplex } from '../photoSlides';
-import { getRentRowTitle } from '../labels';
+import { getRentConditionLabel, getRentRowTitle } from '../labels';
 import type { RentConditionRow } from '../types';
 
 /** 주택형을 바꿀 때 금액 상자·평면도가 바뀌는 시간(Figma 동작 주석 ①) */
@@ -96,10 +102,28 @@ export function HousingDetailScreen({
     [detail, unitHouseTypes],
   );
   const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null);
+  // 고른 조건 칩. 탭 키와 같이 둬서, 다른 탭으로 가면 그 탭의 대표 행으로 돌아간다(-793)
+  const [selectedCondition, setSelectedCondition] = useState<{
+    groupKey: string;
+    rowId: string;
+  } | null>(null);
   // 보증금 전환 막대를 만지는 동안 세로 스크롤을 끈다. 안드로이드에서 스크롤이 막대 끌기를 가로채서다(-789).
   const [isSliderTouching, setIsSliderTouching] = useState(false);
   const selectedGroup =
     houseTypeGroups.find((group) => group.key === selectedGroupKey) ?? houseTypeGroups[0] ?? null;
+  // 같은 주택형의 조건별 행(가군·나군 등, -793). 고른 칩이 없으면 탭의 대표 행이다.
+  const conditionRows = useMemo(
+    () => (selectedGroup ? listConditionRows(selectedGroup) : []),
+    [selectedGroup],
+  );
+  const selectedRow =
+    conditionRows.find(
+      (row) =>
+        selectedCondition?.groupKey === selectedGroup?.key &&
+        row.rentConditionId === selectedCondition?.rowId,
+    ) ??
+    selectedGroup?.row ??
+    null;
   // 찜한 주택형 탭 옆 작은 하트(-751). 탭마다 찜할 A15 주택형(`likeHouseType`)이 있을 때만 보인다.
   const { data: likesData } = useHouseLikes(noticeId, trackId);
   // 면적 단위(-748). 탭 이름만 바꾸고, 앱이 켜져 있는 동안 다른 주택 상세에도 유지한다.
@@ -152,6 +176,12 @@ export function HousingDetailScreen({
     }).start();
   }
 
+  function handleConditionSelect(rowId: string) {
+    if (selectedGroup) {
+      setSelectedCondition({ groupKey: selectedGroup.key, rowId });
+    }
+  }
+
   function handleEvidenceDocumentOpen(subject: EvidenceSubject, item: EvidenceItem) {
     setIsEvidenceSheetHidden(true);
     router.push({
@@ -181,8 +211,9 @@ export function HousingDetailScreen({
       houseTypeGroups.length > 1 ? `주택형 ${houseTypeGroups.length}개` : '',
     ].filter((pill) => pill !== '');
     const selectedConversion =
-      selectedGroup && conversionsRequest.data
-        ? (findGroupConversion(selectedGroup, conversionsRequest.data)?.conversion ?? null)
+      selectedGroup && selectedRow && conversionsRequest.data
+        ? (findGroupConversion(selectedGroup, conversionsRequest.data, selectedRow)?.conversion ??
+          null)
         : null;
     content = (
       <ScrollView contentContainerStyle={styles.scrollContent} scrollEnabled={!isSliderTouching}>
@@ -193,7 +224,7 @@ export function HousingDetailScreen({
         />
 
         <Text style={[styles.sectionTitle, styles.rentTitle]}>주택형별 임대 조건</Text>
-        {selectedGroup ? (
+        {selectedGroup && selectedRow ? (
           <>
             <HouseTypeTabs
               tabs={houseTypeTabs}
@@ -204,12 +235,23 @@ export function HousingDetailScreen({
             />
             {/* 주택형을 바꾸면 상자를 새로 그려 보증금 전환이 「기본」으로 돌아간다(Figma 동작 주석 ③). */}
             <Animated.View style={[styles.houseType, { opacity: groupOpacity }]}>
+              {conditionRows.length > 0 ? (
+                <RentConditionChips
+                  chips={conditionRows.map((row) => ({
+                    key: row.rentConditionId,
+                    label: getRentConditionLabel(row.condition?.key ?? null),
+                  }))}
+                  selectedKey={selectedRow.rentConditionId}
+                  onSelect={handleConditionSelect}
+                />
+              ) : null}
+              {/* 조건 칩을 바꿔도 상자를 새로 그려 보증금 전환이 「기본」으로 돌아간다 */}
               <RentAmountBox
-                key={`${selectedGroup.key}-amount`}
-                row={selectedGroup.row}
+                key={`${selectedGroup.key}-${selectedRow.rentConditionId}-amount`}
+                row={selectedRow}
                 conversion={selectedConversion}
                 applicantTypeLabel={applicantTypeLabel}
-                onEvidencePress={() => handleEvidencePress(selectedGroup.row)}
+                onEvidencePress={() => handleEvidencePress(selectedRow)}
                 onSliderTouchChange={setIsSliderTouching}
               />
               {unitFloorPlans ? (

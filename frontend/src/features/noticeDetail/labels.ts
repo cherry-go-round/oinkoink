@@ -1347,6 +1347,56 @@ export function listRentRowNotes(row: RentConditionRow): string[] {
   return sourceText !== null && !amountTexts.includes(sourceText) ? [sourceText] : [];
 }
 
+/** 추출 조건 키 한 조각(`GROUP=GA`)의 칩 이름. 값은 추출이 자유롭게 지어 알려진 것만 바꾼다(-793). */
+const RENT_CONDITION_LABELS: Record<string, string> = {
+  'GROUP=GA': '「가」군',
+  'GROUP=가': '「가」군',
+  'GROUP=NA': '「나」군',
+  'GROUP=나': '「나」군',
+  'INCOME=PRESENT': '소득 있음',
+  'INCOME=ABSENT': '소득 없음',
+  'INCOME=NONE': '소득 없음',
+  'INCOME=LE50': '소득 50% 이하',
+  'INCOME=GT50_LE100': '소득 50% 초과 100% 이하',
+};
+
+/**
+ * 같은 주택형에서 금액을 가르는 조건 키(A17 `condition.key`)의 칩 이름(-793).
+ * 알려진 키는 사람 말로, `RANK=2,3`은 「2·3순위」, `BAND=1`은 「1구간」, 그 밖은 `=` 뒤 값(밑줄은 띄어쓰기)이다.
+ * 조건이 여럿이면(`CHANNEL=ONLINE,RANK=1`) 「 · 」로 잇는다. 전원 대상(null·'ALL')은 '전체'.
+ */
+export function getRentConditionLabel(key: string | null): string {
+  if (key === null || key === 'ALL') {
+    return '전체';
+  }
+  const parts = key.split(',').reduce<string[]>((pieces, piece) => {
+    // 「RANK=2,3」처럼 값만 이어진 조각은 앞 조각의 값에 붙인다
+    if (!piece.includes('=') && pieces.length > 0) {
+      pieces[pieces.length - 1] = `${pieces[pieces.length - 1]},${piece}`;
+      return pieces;
+    }
+    return [...pieces, piece];
+  }, []);
+  return parts.map(getRentConditionPartLabel).join(' · ');
+}
+
+function getRentConditionPartLabel(part: string): string {
+  const known = RENT_CONDITION_LABELS[part.trim()];
+  if (known) {
+    return known;
+  }
+  const [name, value = ''] = part.split('=');
+  const values = value.split(',').map((item) => item.trim());
+  if (name.trim() === 'RANK') {
+    return `${values.join('·')}순위`;
+  }
+  if (name.trim() === 'BAND') {
+    return `${values.join('·')}구간`;
+  }
+  const text = (value || name).replaceAll('_', ' ').trim();
+  return text || part;
+}
+
 /** 임대조건 행 이름. 단지형은 주택형, 호별형은 주택(동·호), 그 밖은 '공통' */
 export function getRentRowTitle(row: RentConditionRow): string {
   if (row.houseType) {

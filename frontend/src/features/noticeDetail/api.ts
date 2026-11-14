@@ -107,23 +107,20 @@ async function getDepositConversion(
 }
 
 /**
- * 보증금 전환 계산기의 주택형들. 주택형마다 A17 첫 행으로 A18을 불러 상태(계산 가능·조건 없음 등)를 받는다.
- * 같은 주택형에 행이 여러 개여도(증액 전환 행·감액 전환 행 등) 첫 행만 쓴다(-345 결정 2).
+ * 보증금 전환 계산들. A17 행마다 A18을 불러 상태(계산 가능·조건 없음 등)를 받는다(-793).
+ * 화면은 금액 상자에 보이는 행의 계산을 쓴다(`findGroupConversion`). 증액 전환 행·감액 전환 행처럼
+ * 조건으로 고르지 않는 행은 탭의 대표 행 계산만 쓰인다(-345 결정 2).
  */
 export async function listDepositConversions(
   noticeId: string,
   rows: RentConditionRow[],
 ): Promise<DepositConversionOption[]> {
-  const firstRows = new Map<string, RentConditionRow>();
-  for (const row of rows) {
-    const houseType = getRentRowTitle(row);
-    if (!firstRows.has(houseType)) {
-      firstRows.set(houseType, row);
-    }
-  }
+  // 같은 주택형도 조건(가군·나군 등)마다 금액이 달라 행마다 부른다(-793)
+  const uniqueRows = [...new Map(rows.map((row) => [row.rentConditionId, row])).values()];
   return Promise.all(
-    [...firstRows].map(async ([houseType, row]) => ({
-      houseType,
+    uniqueRows.map(async (row) => ({
+      rentConditionId: row.rentConditionId,
+      houseType: getRentRowTitle(row),
       conversion: await getDepositConversion(noticeId, row.rentConditionId),
     })),
   );

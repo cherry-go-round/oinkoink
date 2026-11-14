@@ -174,15 +174,44 @@ export function findLikeHouseType(
     : null;
 }
 
-/** 탭의 보증금 전환(A18). 전환 계산은 같은 이름의 첫 행으로 불렀으므로 행 이름으로 찾는다 */
+/**
+ * 탭 안에서 조건으로 고를 행(-793). 같은 주택형인데 조건(가군·나군, 소득 구간 등)마다 금액이 다른 행들이다.
+ * 내 조건이 아닌 행(FALSE)은 빼고, 조건 키마다 `pickRow`로 한 행을 고른다. 조건이 하나뿐이면 빈 목록이다
+ * (고를 것이 없어 칩을 두지 않는다). 순서는 A17 행 순서다.
+ * 증액·감액 전환 행(`CONVERSION=…`)은 같은 주택의 전환 상태라 조건으로 나누지 않는다(-345 결정 2).
+ */
+export function listConditionRows(group: HouseTypeGroup): RentConditionRow[] {
+  const rowsByKey = new Map<string, RentConditionRow[]>();
+  for (const row of group.rows) {
+    if (row.condition?.appliesToMe === 'FALSE') {
+      continue;
+    }
+    const conditionKey = row.condition?.key ?? 'ALL';
+    const key = conditionKey.startsWith('CONVERSION=') ? 'ALL' : conditionKey;
+    rowsByKey.set(key, [...(rowsByKey.get(key) ?? []), row]);
+  }
+  if (rowsByKey.size < 2) {
+    return [];
+  }
+  // 탭의 대표 행이 든 조건은 그 행을 칩으로 써서, 처음 화면에서 대표 행의 칩이 골라져 보이게 한다
+  return [...rowsByKey.values()].map((rows) =>
+    rows.includes(group.row) ? group.row : pickRow(rows),
+  );
+}
+
+/**
+ * 금액 상자에 보이는 행의 보증금 전환(A18). 행마다 불렀으므로 그 행 id로 찾는다(-793).
+ * 못 찾으면(옛 응답·행 id 없음) 행 이름, 그다음 탭에 묶인 행 이름으로 찾는다(배정 기준 탭, -779).
+ */
 export function findGroupConversion(
   group: HouseTypeGroup,
   options: readonly DepositConversionOption[],
+  row: RentConditionRow = group.row,
 ): DepositConversionOption | null {
-  // 탭에 행 이름이 여럿 묶이면(배정 기준 탭, -779) 금액 상자에 보이는 행 이름을 먼저 찾는다
-  const shownTitle = getRentRowTitle(group.row);
+  const shownTitle = getRentRowTitle(row);
   const titles = new Set(group.rows.map(getRentRowTitle));
   return (
+    options.find((option) => option.rentConditionId === row.rentConditionId) ??
     options.find((option) => option.houseType === shownTitle) ??
     options.find((option) => titles.has(option.houseType)) ??
     null

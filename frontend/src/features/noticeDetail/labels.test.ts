@@ -10,6 +10,7 @@ import {
   getConditionBadge,
   getConditionName,
   getConditionReason,
+  getRentConditionLabel,
   getIncompleteDirectionText,
   getDisplayComparison,
   getEligibilityStepCopy,
@@ -231,6 +232,23 @@ describe('보증금 전환(A18)', () => {
         incompleteDirections: ['DEPOSIT_INCREASE', 'DEPOSIT_DECREASE'],
       }),
     ).toBeNull();
+  });
+});
+
+describe('금액 조건 칩 이름(-793)', () => {
+  it('알려진 조건 키는 사람 말로, 모르는 키는 값을 그대로 보인다', () => {
+    expect(getRentConditionLabel('GROUP=GA')).toBe('「가」군');
+    expect(getRentConditionLabel('GROUP=나')).toBe('「나」군');
+    expect(getRentConditionLabel('INCOME=GT50_LE100')).toBe('소득 50% 초과 100% 이하');
+    expect(getRentConditionLabel('RANK=2,3')).toBe('2·3순위');
+    expect(getRentConditionLabel('BAND=1')).toBe('1구간');
+    expect(getRentConditionLabel('TARGET=산단근로자')).toBe('산단근로자');
+    expect(getRentConditionLabel('TARGET=INDUSTRIAL_WORKER_NEWLYWED')).toBe(
+      'INDUSTRIAL WORKER NEWLYWED',
+    );
+    expect(getRentConditionLabel('CHANNEL=ONLINE,RANK=1')).toBe('ONLINE · 1순위');
+    expect(getRentConditionLabel(null)).toBe('전체');
+    expect(getRentConditionLabel('ALL')).toBe('전체');
   });
 });
 

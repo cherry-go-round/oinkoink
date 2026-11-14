@@ -684,8 +684,11 @@ export interface DepositConversionResponse {
   incompleteDirections: DepositConversionDirection['direction'][];
 }
 
-/** 보증금 전환 계산기의 주택형 하나. 주택형마다 A17 첫 행으로 A18을 부른다. */
+/** 보증금 전환 계산 하나. A17 행마다 A18을 부른다(-793). */
 export interface DepositConversionOption {
+  /** 부른 A17 행 */
+  rentConditionId: string;
+  /** 그 행 이름(`getRentRowTitle`) */
   houseType: string;
   conversion: DepositConversionResponse;
 }

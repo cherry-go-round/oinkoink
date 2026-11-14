@@ -2,6 +2,7 @@ import {
   findGroupConversion,
   findLikeHouseType,
   listGroupFloorPlans,
+  listConditionRows,
   listHouseTypeGroups,
   listRowsForHouseType,
 } from './housingTypes';
@@ -190,6 +191,58 @@ describe('findGroupConversion', () => {
       { houseType: '18A', conversion: {} },
     ] as DepositConversionOption[];
     expect(findGroupConversion(group, options)?.houseType).toBe('18A');
+  });
+
+  it('같은 주택형도 고른 행 id의 전환을 쓴다(-793)', () => {
+    const rows = [row('ga', { houseType: '32A' }), row('na', { houseType: '32A' })];
+    const [group] = listHouseTypeGroups(rows);
+    const options = [
+      { rentConditionId: 'ga', houseType: '32A', conversion: {} },
+      { rentConditionId: 'na', houseType: '32A', conversion: {} },
+    ] as DepositConversionOption[];
+    expect(findGroupConversion(group, options, rows[1])?.rentConditionId).toBe('na');
+    expect(findGroupConversion(group, options)?.rentConditionId).toBe('ga');
+  });
+});
+
+describe('listConditionRows', () => {
+  function keyed(key: string, appliesToMe: RentCondition['appliesToMe'] = null): RentCondition {
+    return { key, appliesToMe, missingFields: [] };
+  }
+
+  it('같은 주택형에 조건이 다른 행이 여럿이면 조건마다 한 행을 고를 수 있게 한다(-793 인제서화)', () => {
+    const [group] = listHouseTypeGroups([
+      row('ga', { houseType: '32A', attachKind: 'NOTICE', condition: keyed('GROUP=가') }),
+      row('na', { houseType: '32A', attachKind: 'NOTICE', condition: keyed('GROUP=나') }),
+    ]);
+    expect(listConditionRows(group).map((item) => item.rentConditionId)).toEqual(['ga', 'na']);
+  });
+
+  it('조건이 하나뿐이거나 내 조건이 아닌 행을 빼고 하나가 남으면 고를 것이 없다', () => {
+    const [single] = listHouseTypeGroups([row('a', { houseType: '26A' })]);
+    expect(listConditionRows(single)).toEqual([]);
+    const [mine] = listHouseTypeGroups([
+      row('le50', { condition: keyed('INCOME=LE50', 'TRUE') }),
+      row('gt50', { condition: keyed('INCOME=GT50_LE100', 'FALSE') }),
+    ]);
+    expect(listConditionRows(mine)).toEqual([]);
+  });
+
+  it('같은 조건 키의 행은 이 신청 구분 행을 고르고, 전환 방향 행은 조건으로 나누지 않는다', () => {
+    const [group] = listHouseTypeGroups([
+      row('common-ga', { condition: keyed('GROUP=GA') }),
+      row('track-ga', { condition: keyed('GROUP=GA'), trackId: 'AT-1' }),
+      row('na', { condition: keyed('GROUP=NA') }),
+    ]);
+    expect(listConditionRows(group).map((item) => item.rentConditionId)).toEqual([
+      'track-ga',
+      'na',
+    ]);
+    const [conversion] = listHouseTypeGroups([
+      row('up', { condition: keyed('CONVERSION=RENT_TO_DEPOSIT') }),
+      row('down', { condition: keyed('CONVERSION=DEPOSIT_TO_RENT') }),
+    ]);
+    expect(listConditionRows(conversion)).toEqual([]);
   });
 });
 
