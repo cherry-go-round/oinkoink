@@ -6,7 +6,7 @@ import { SheetModal } from '@/components/SheetModal';
 import { Tossface } from '@/components/Tossface';
 import { getPlaceTossface } from '@/features/noticeDetail/complexMap';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, spacing } from '@/theme/spacing';
+import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import type { HouseLike } from '../types';
@@ -64,7 +64,9 @@ export function LifestyleCompareSheet({ left, right, onClose }: LifestyleCompare
           <ScrollView contentContainerStyle={styles.list}>
             {groups.map((group) => (
               <View key={group.title} style={styles.group}>
-                <Text style={styles.groupTitle}>{group.title}</Text>
+                <View style={styles.groupTitleChip}>
+                  <Text style={styles.groupTitle}>{group.title}</Text>
+                </View>
                 {group.rows.map((row) => {
                   const tossface = getPlaceTossface(row.code);
                   return (
@@ -154,17 +156,26 @@ const styles = StyleSheet.create({
   list: {
     paddingBottom: spacing[32],
   },
+  // 묶음 제목은 바로 아래 줄에 붙인다(시안 C: 띠 아래 0, 줄 높이 36으로 사이를 둔다)
   group: {
-    paddingTop: spacing[20],
-    gap: spacing[12],
+    paddingTop: spacing[32],
+  },
+  // 묶음 제목은 연회색 띠로 둔다(11/13 시안 C 채택, 11/14). 줄 이름과 크기가 비슷해 바탕이 없으면 묻힌다
+  groupTitleChip: {
+    alignSelf: 'flex-start',
+    paddingVertical: spacing[4],
+    paddingHorizontal: fineSpacing[10],
+    borderRadius: radius[6],
+    backgroundColor: colors.bgSubtle,
   },
   groupTitle: {
-    ...textStyles.caption12Medium,
-    color: colors.textSecondary,
+    ...textStyles.caption12Bold,
+    color: colors.textPrimary,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: sizes.lifestyleRow,
     gap: spacing[8],
   },
   placeColumn: {

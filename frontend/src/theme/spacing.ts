@@ -179,6 +179,7 @@ export const sizes = {
   worldCupMascot: 120, // 결승 박수 돼지(Figma 05-2 확정 `2294:20260`, -790)
   worldCupStartTrophy: 40, // 월드컵 시작 🏆(Figma `2294:20353`)
   lineBadge: 18, // 대결 카드 가까운 역 노선 배지(Figma `2294:20111`)
+  lifestyleRow: 36, // 생활환경 비교 한 줄 높이(Figma 시안 C `2358:1130`)
   duelRowLabel: 72, // 대결 카드 비교 줄 이름표 칸
   sliderThumb: 24, // 보증금 슬라이더(Figma `432:529`)
   sliderTrack: 4,
