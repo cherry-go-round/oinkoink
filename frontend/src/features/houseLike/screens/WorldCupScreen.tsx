@@ -351,16 +351,19 @@ function WorldCupStart({ houses, onStartPress, onBackPress }: WorldCupStartProps
           style={styles.headline}
         >{`찜한 주택 ${houses.length}개 중\n가장 마음에 드는 주택을 골라요`}</Text>
         <Text style={styles.guide}>한 번에 두 주택을 비교하고, 더 마음에 드는 쪽을 선택해요.</Text>
+        {/* 참가 주택 줄은 공고 카드처럼 위부터 차례로 들어온다(확정 메모 ③) */}
         <View style={styles.entrants}>
-          {houses.map((house) => (
-            <View key={getCommuteKey(house)} style={styles.entrant}>
-              <Text style={styles.entrantName} numberOfLines={1}>
-                {getHouseName(house)}
-              </Text>
-              <Text style={styles.entrantMeta} numberOfLines={1}>
-                {getHouseSummaryLine(house)}
-              </Text>
-            </View>
+          {houses.map((house, index) => (
+            <FadeInView key={getCommuteKey(house)} delay={index * ENTRANT_STEP_DELAY}>
+              <View style={styles.entrant}>
+                <Text style={styles.entrantName} numberOfLines={1}>
+                  {getHouseName(house)}
+                </Text>
+                <Text style={styles.entrantMeta} numberOfLines={1}>
+                  {getHouseSummaryLine(house)}
+                </Text>
+              </View>
+            </FadeInView>
           ))}
         </View>
       </ScrollView>
@@ -383,6 +386,9 @@ interface WorldCupResultProps {
   onDetailPress: () => void;
   onSavePress: () => void;
 }
+
+/** 시작 화면 참가 주택 줄(확정 메모 ③): 위부터 40ms 간격으로 페이드업 */
+const ENTRANT_STEP_DELAY = 40;
 
 /** 대결 카드 바뀜(확정 메모 ④): 진 카드 150ms 사라짐, 다음 두 카드는 40ms 간격 페이드업 */
 const LOSER_FADE_DURATION = 150;
