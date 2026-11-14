@@ -12,7 +12,7 @@ const WORLD_CUP_MIN_LIKES = 2;
 
 /** 주택 탭 맨 아래 월드컵 띠 문구(01-1). 찜 개수와 상관없이 같은 모양이다(-769). */
 export const LIKE_ENTRY_TITLE = '주택 이상형 월드컵';
-export const LIKE_ENTRY_DESCRIPTION = '찜한 주택 중 가장 마음에 드는 곳을 골라보세요.';
+export const LIKE_ENTRY_DESCRIPTION = '찜한 주택을 둘씩 비교해 보세요.';
 
 /** 띠를 눌렀을 때 할 일. 찜이 2개 미만이면 월드컵 대신 가운데 팝업으로 이유를 알린다(-769) */
 export type LikeEntryAction = 'NO_LIKES_DIALOG' | 'ONE_MORE_DIALOG' | 'OPEN_WORLD_CUP';
@@ -30,39 +30,52 @@ export interface WorldCupNeedMoreCopy {
   buttonLabel: string;
 }
 
-/** 찜 0·1개 가운데 팝업(Figma 05-2 확정 `2311:20926`·`2311:21057`). 설명 줄바꿈은 시안 그대로다 */
+/**
+ * 찜 0·1개 가운데 팝업(Figma 05-2 확정 `2368:5324`·`2368:5199`, 11/14 문구). 설명 줄바꿈은 시안 그대로다.
+ * 0개는 왜 눌리지 않는지 대신 무엇을 하면 되는지 말한다. 「찜해 주세요」는 「찜하다」를 붙이고 보조 용언을 띄운 꼴이다.
+ */
 export function getWorldCupNeedMoreCopy(likeCount: number): WorldCupNeedMoreCopy {
   if (likeCount <= 0) {
     return {
-      title: '찜한 주택이 아직 없어요',
-      description: '마음에 드는 주택을 2개 이상 찜하면\n주택 이상형 월드컵을 시작할 수 있어요.',
+      title: '비교할 주택을 먼저 찜해 주세요',
+      description: '관심 있는 주택의 하트를 누르면\n서로 비교해 볼 수 있어요.',
       buttonLabel: '주택 둘러보기',
     };
   }
   return {
-    title: '하나 더 찜하면 시작할 수 있어요',
-    description: '주택 이상형 월드컵에서\n찜한 주택을 비교해 보세요.',
+    title: '찜한 주택이 하나예요',
+    description: '주택을 하나 더 찜하면 비교해 볼 수 있어요.',
     buttonLabel: '하나 더 찜하기',
   };
 }
 
 export interface LikedPopupCopy {
+  title: string;
   description: string;
-  /** 기본 버튼(월드컵 하기). 찜이 2개 미만이면 null — 「더 둘러볼게요」가 기본 버튼이 된다(-769) */
+  /** 기본 버튼(월드컵 하기). 찜이 2개 미만이면 null — 「계속 둘러보기」가 기본 버튼이 된다(-769) */
   primaryLabel: string | null;
 }
 
-/** 03·03-1 찜 직후 팝업. 개수는 F2 응답 `likeCount`다. 찜 1개로 바로 저장하는 길은 없다(11/13 확정). */
+/** 찜 직후 시트의 닫기 버튼. 개수와 상관없이 같은 말을 쓴다(11/14) */
+export const LIKED_POPUP_CLOSE_LABEL = '계속 둘러보기';
+
+/**
+ * 03·03-1 찜 직후 시트. 개수는 F2 응답 `likeCount`다. 찜 1개로 바로 저장하는 길은 없다(11/13 확정).
+ * 둘 다 「…찜했어요」로 방금 한 일을 확인해 주고, 2개 이상은 개수와 다음에 할 일을 함께 말한다(11/14 문구).
+ * 월드컵 버튼은 다음 화면의 「시작하기」와 겹치지 않게 「주택 이상형 월드컵 하기」다.
+ */
 export function getLikedPopupCopy(likeCount: number): LikedPopupCopy {
   if (likeCount < WORLD_CUP_MIN_LIKES) {
     return {
-      description: `지금 찜한 주택은 ${likeCount}개예요.\n1개 더 찜하면 주택 이상형 월드컵을 할 수 있어요.`,
+      title: '첫 번째 주택을 찜했어요',
+      description: '하나만 더 찜하면\n주택 이상형 월드컵을 시작할 수 있어요.',
       primaryLabel: null,
     };
   }
   return {
-    description: `이 공고에서 찜한 주택이 ${likeCount}개예요.`,
-    primaryLabel: `찜한 주택 ${likeCount}개로 이상형 월드컵 하기`,
+    title: `${likeCount}개를 찜했어요`,
+    description: '이제 주택 이상형 월드컵으로\n둘씩 비교해 1위를 뽑을 수 있어요.',
+    primaryLabel: '주택 이상형 월드컵 하기',
   };
 }
 

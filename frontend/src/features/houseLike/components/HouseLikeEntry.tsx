@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
+import { FadeInView } from '@/components/FadeInView';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { Icon } from '@/components/Icon';
 import { Tossface } from '@/components/Tossface';
@@ -76,17 +76,15 @@ export function HouseLikeEntry({
   const savedHouse = data.likes.find((like) => like.saved);
   if (savedHouse) {
     return (
-      <View style={styles.savedBox}>
-        <View style={styles.savedHeader}>
-          <Text style={styles.savedLabel}>이 공고에 저장한 주택</Text>
-          <Badge label="저장됨" />
-        </View>
+      // 정하기가 끝나고 돌아오면 상자가 위에서 8px 페이드업으로 나타난다(확정 메모 ⑪)
+      <FadeInView style={styles.savedBox}>
+        <Text style={styles.savedLabel}>신청할 주택</Text>
         <Text style={styles.savedTitle}>{getHouseTitle(savedHouse)}</Text>
         <Text style={styles.savedRent}>{getHouseRentLine(savedHouse)}</Text>
         <View style={styles.savedButtons}>
           <View style={styles.savedButton}>
             <Button
-              label="주택 바로보기"
+              label="주택 바로보기 ›"
               size="small"
               onPress={() => onSavedHousePress(savedHouse.recruitUnitId)}
             />
@@ -107,18 +105,18 @@ export function HouseLikeEntry({
           onPress={() => setIsClearConfirmOpen(true)}
           style={styles.clearLink}
         >
-          <Text style={styles.clearText}>저장 취소</Text>
+          <Text style={styles.clearText}>신청할 주택에서 제외</Text>
         </Pressable>
         {isClearConfirmOpen ? (
           <DeleteConfirmDialog
-            title="저장을 취소할까요?"
-            description="찜은 그대로 남아요."
-            confirmLabel="저장 취소"
+            title="신청할 주택에서 제외할까요?"
+            description="찜한 주택에는 그대로 남아 있어요."
+            confirmLabel="제외"
             onConfirm={() => void handleClearConfirm()}
             onCancel={() => setIsClearConfirmOpen(false)}
           />
         ) : null}
-      </View>
+      </FadeInView>
     );
   }
 
@@ -203,11 +201,6 @@ const styles = StyleSheet.create({
     padding: spacing[16],
     borderRadius: radius[16],
     backgroundColor: colors.bgInfo,
-  },
-  savedHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   savedLabel: {
     ...textStyles.caption12Medium,

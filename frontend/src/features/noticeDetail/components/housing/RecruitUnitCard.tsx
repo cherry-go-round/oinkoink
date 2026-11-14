@@ -23,7 +23,7 @@ interface RecruitUnitCardProps {
   onPress: () => void;
   /** 카드 오른쪽 위 찜 하트(-593). 카드 이동과 따로 눌린다. 내 유형 모집이 없는 주택은 null */
   likeButton: ReactNode;
-  /** 이 공고에 저장한 주택이면 굵은 테두리와 「저장됨 · 이 공고에 신청할 주택」 띠(06, -594) */
+  /** 이 공고의 신청할 주택이면 굵은 테두리와 「신청할 주택」 띠(06, -594 · 문구 11/14) */
   isSaved: boolean;
   /** 내 유형 모집이 있는 주택인지. false면 이름·금액을 차분한 색으로 그린다(-766) */
   isOffered?: boolean;
@@ -76,7 +76,7 @@ export function RecruitUnitCard({
     <View style={isSaved && styles.savedFrame}>
       {isSaved ? (
         <View style={styles.savedBand}>
-          <Text style={styles.savedBandText}>저장됨 · 이 공고에 신청할 주택</Text>
+          <Text style={styles.savedBandText}>신청할 주택</Text>
         </View>
       ) : null}
       <View>
