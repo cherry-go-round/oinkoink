@@ -24,7 +24,11 @@ import { WorldCupNeedMoreDialog } from './WorldCupNeedMoreDialog';
 const PRESSED_SCALE = 0.98;
 const PRESS_DURATION = 100;
 
+/** 이 자리에 무엇을 그리는지. 상자는 목록 위, 띠는 목록 아래다(Figma 05-2 확정 `2397:2`) */
+export type HouseLikeEntrySlot = 'box' | 'band';
+
 interface HouseLikeEntryProps {
+  slot: HouseLikeEntrySlot;
   noticeId: string;
   /** 공고 상세에서 고른 신청 구분. 모르면 null */
   trackId: string | null;
@@ -44,6 +48,7 @@ interface HouseLikeEntryProps {
  *   있다. 2개 이상이면 월드컵으로, 0·1개면 가운데 팝업으로 이유를 알린다(Figma 05-2 확정 ① 줄, -769)
  */
 export function HouseLikeEntry({
+  slot,
   noticeId,
   trackId,
   applicantType,
@@ -74,6 +79,11 @@ export function HouseLikeEntry({
     return null;
   }
   const savedHouse = data.likes.find((like) => like.saved);
+  // 상자 자리에는 신청할 주택이 있을 때만, 띠 자리에는 없을 때만 그린다(시안 `2397:2`: 상자가 월드컵 띠를 대신한다)
+  const hasSavedHouse = savedHouse !== undefined;
+  if ((slot === 'box') !== hasSavedHouse) {
+    return null;
+  }
   if (savedHouse) {
     return (
       // 정하기가 끝나고 돌아오면 상자가 위에서 8px 페이드업으로 나타난다(확정 메모 ⑪)

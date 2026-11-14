@@ -23,8 +23,6 @@ interface RecruitUnitCardProps {
   onPress: () => void;
   /** 카드 오른쪽 위 찜 하트(-593). 카드 이동과 따로 눌린다. 내 유형 모집이 없는 주택은 null */
   likeButton: ReactNode;
-  /** 이 공고의 신청할 주택이면 굵은 테두리와 「신청할 주택」 띠(06, -594 · 문구 11/14) */
-  isSaved: boolean;
   /** 내 유형 모집이 있는 주택인지. false면 이름·금액을 차분한 색으로 그린다(-766) */
   isOffered?: boolean;
   /** 카드 아래 ⓘ 안내(지도에서 고른 모집 없는 주택, -766). 없으면 그리지 않는다 */
@@ -43,7 +41,6 @@ export function RecruitUnitCard({
   supplyFrame,
   onPress,
   likeButton,
-  isSaved,
   isOffered = true,
   note = null,
 }: RecruitUnitCardProps) {
@@ -73,66 +70,52 @@ export function RecruitUnitCard({
 
   // 하트는 카드 버튼 밖 형제로 둔다(웹에서 버튼 안에 버튼을 넣을 수 없다).
   return (
-    <View style={isSaved && styles.savedFrame}>
-      {isSaved ? (
-        <View style={styles.savedBand}>
-          <Text style={styles.savedBandText}>신청할 주택</Text>
-        </View>
-      ) : null}
-      <View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={onPress}
-          onPressIn={() => animateScale(PRESSED_SCALE)}
-          onPressOut={() => animateScale(1)}
-        >
-          {({ pressed }) => (
-            <Animated.View
-              style={[
-                styles.card,
-                pressed && styles.cardPressed,
-                isSaved && styles.savedCard,
-                { transform: [{ scale }] },
-              ]}
-            >
-              <Text style={[styles.name, !isOffered && styles.mutedName]}>{displayName}</Text>
-              {priceRows.length > 0 ? (
-                <View style={styles.prices}>
-                  {priceRows.map((row) => (
-                    <View key={row.label} style={styles.priceRow}>
-                      <Text style={styles.priceLabel}>{row.label}</Text>
-                      <Text style={[styles.price, !isOffered && styles.mutedPrice]}>
-                        {row.value}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              ) : (
-                getNoPriceLines(unit, supplyFrame).map((line) => (
-                  <Text key={line} style={styles.notice}>
-                    {line}
-                  </Text>
-                ))
-              )}
-              {unit.rentConditional ? (
-                <Text style={styles.notice}>신청 조건에 따라 금액이 달라요</Text>
-              ) : null}
-              {metaItems.length > 0 ? (
-                <Text style={[styles.meta, !isOffered && styles.mutedMeta]}>
-                  {metaItems.join(' · ')}
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        onPressIn={() => animateScale(PRESSED_SCALE)}
+        onPressOut={() => animateScale(1)}
+      >
+        {({ pressed }) => (
+          <Animated.View
+            style={[styles.card, pressed && styles.cardPressed, { transform: [{ scale }] }]}
+          >
+            <Text style={[styles.name, !isOffered && styles.mutedName]}>{displayName}</Text>
+            {priceRows.length > 0 ? (
+              <View style={styles.prices}>
+                {priceRows.map((row) => (
+                  <View key={row.label} style={styles.priceRow}>
+                    <Text style={styles.priceLabel}>{row.label}</Text>
+                    <Text style={[styles.price, !isOffered && styles.mutedPrice]}>{row.value}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              getNoPriceLines(unit, supplyFrame).map((line) => (
+                <Text key={line} style={styles.notice}>
+                  {line}
                 </Text>
-              ) : null}
-              {note ? (
-                <View style={styles.note}>
-                  <Icon name="info" size={14} color={colors.iconInactive} />
-                  <Text style={styles.noteText}>{note}</Text>
-                </View>
-              ) : null}
-            </Animated.View>
-          )}
-        </Pressable>
-        {likeButton ? <View style={styles.like}>{likeButton}</View> : null}
-      </View>
+              ))
+            )}
+            {unit.rentConditional ? (
+              <Text style={styles.notice}>신청 조건에 따라 금액이 달라요</Text>
+            ) : null}
+            {metaItems.length > 0 ? (
+              <Text style={[styles.meta, !isOffered && styles.mutedMeta]}>
+                {metaItems.join(' · ')}
+              </Text>
+            ) : null}
+            {note ? (
+              <View style={styles.note}>
+                <Icon name="info" size={14} color={colors.iconInactive} />
+                <Text style={styles.noteText}>{note}</Text>
+              </View>
+            ) : null}
+          </Animated.View>
+        )}
+      </Pressable>
+      {likeButton ? <View style={styles.like}>{likeButton}</View> : null}
     </View>
   );
 }
@@ -221,25 +204,6 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Medium,
     flex: 1,
     color: colors.textSecondary,
-  },
-  savedFrame: {
-    overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: colors.textAccent,
-    borderRadius: radius[20],
-  },
-  savedBand: {
-    paddingHorizontal: spacing[12],
-    paddingVertical: fineSpacing[6],
-    backgroundColor: colors.textAccent,
-  },
-  savedBandText: {
-    ...textStyles.caption12Bold,
-    color: colors.textInverse,
-  },
-  savedCard: {
-    borderRadius: 0,
-    boxShadow: [],
   },
   // 44pt 누르는 영역을 카드 오른쪽 위 모서리에 붙인다.
   like: {

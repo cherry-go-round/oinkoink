@@ -138,7 +138,6 @@ export function HousingTab({
                   <RecruitUnitCard
                     unit={unit}
                     displayName={getDisplayName(unit)}
-                    isSaved={unit.recruitUnitId === savedRecruitUnitId}
                     supplyFrame={supplyFrame}
                     onPress={() => onUnitPress(unit.recruitUnitId)}
                     likeButton={renderLikeButton(unit)}
@@ -161,7 +160,6 @@ export function HousingTab({
               key={unit.recruitUnitId}
               unit={unit}
               displayName={getDisplayName(unit)}
-              isSaved={false}
               isOffered={false}
               supplyFrame={allList.supplyFrame}
               onPress={() => onUnitPress(unit.recruitUnitId)}
@@ -182,6 +180,16 @@ export function HousingTab({
         </Animated.Text>
       </View>
       <HousingViewSwitch view={view} onChange={handleViewChange} />
+      {hasOfferedUnits ? (
+        <HouseLikeEntry
+          slot="box"
+          noticeId={noticeId}
+          trackId={trackId}
+          applicantType={applicantType}
+          onSavedHousePress={onUnitPress}
+          onMessage={onMessage}
+        />
+      ) : null}
       <Animated.View style={{ opacity: contentOpacity }}>
         {view === 'list' ? listContent : null}
         {hasOpenedMap ? (
@@ -201,6 +209,7 @@ export function HousingTab({
       </Animated.View>
       {hasOfferedUnits ? (
         <HouseLikeEntry
+          slot="band"
           noticeId={noticeId}
           trackId={trackId}
           applicantType={applicantType}

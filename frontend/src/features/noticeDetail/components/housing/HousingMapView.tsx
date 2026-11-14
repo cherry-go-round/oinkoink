@@ -61,7 +61,6 @@ export function HousingMapView({
           <RecruitUnitCard
             unit={selected.unit}
             displayName={getDisplayName(selected.unit)}
-            isSaved={selected.unit.recruitUnitId === savedRecruitUnitId}
             isOffered={selected.isOffered}
             supplyFrame={supplyFrame}
             onPress={() => onUnitPress(selected.unit.recruitUnitId)}
