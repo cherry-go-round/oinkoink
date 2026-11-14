@@ -22,3 +22,24 @@ export function openWorldCup(
     },
   });
 }
+
+/**
+ * 생활환경 비교(-796)를 연다. 시트가 아니라 페이지라서 뒤로 가면 대결 화면이 그대로 남는다(11/14).
+ * 주소에 두 주택 키(`recruitUnitId:houseType`)를 싣는다.
+ */
+export function openLifestyleCompare(
+  noticeId: string,
+  trackId: string | null,
+  leftKey: string,
+  rightKey: string,
+): void {
+  router.push({
+    pathname: '/announcements/[id]/lifestyle-compare',
+    params: {
+      id: noticeId,
+      left: leftKey,
+      right: rightKey,
+      ...(trackId ? { trackId } : {}),
+    },
+  });
+}

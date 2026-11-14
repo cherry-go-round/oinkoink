@@ -114,6 +114,11 @@ function RootNavigator() {
             <Stack.Screen name="announcements/[id]" />
             <Stack.Screen name="announcements/[id]/houses/[unitId]" />
             <Stack.Screen name="announcements/[id]/world-cup" />
+            {/* 생활환경 비교는 오른쪽에서 밀고 들어온다(Figma 확정 메모 ⑫, -796) */}
+            <Stack.Screen
+              name="announcements/[id]/lifestyle-compare"
+              options={{ animation: 'slide_from_right' }}
+            />
             <Stack.Screen name="documents/[documentId]" />
             <Stack.Screen name="applications/new" />
             <Stack.Screen name="applications/[applicationId]" />

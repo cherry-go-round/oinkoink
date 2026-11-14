@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Linking,
   Pressable,
   ScrollView,
@@ -15,30 +16,35 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
+import { FadeInView } from '@/components/FadeInView';
 import { Icon } from '@/components/Icon';
 import { LinkLabel } from '@/components/LinkLabel';
 import { Toast } from '@/components/Toast';
 import { Tossface } from '@/components/Tossface';
+import { useCrossfadeText } from '@/hooks/useCrossfadeText';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useNoticeSummary } from '@/features/noticeDetail/hooks/useNoticeSummary';
 import type { ApplicantType } from '@/features/noticeDetail/types';
 import { cardShadow, colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { LifestyleCompareSheet } from '../components/LifestyleCompareSheet';
 import { SavedHouseSheet } from '../components/SavedHouseSheet';
 import { WorldCupDuelCard } from '../components/WorldCupDuelCard';
 import { useHouseLikes } from '../hooks/useHouseLikes';
+import { openLifestyleCompare } from '../navigation';
+import { getHouseKey } from './LifestyleCompareScreen';
 import { useSaveHouse, type SavedHouseResult } from '../hooks/useSaveHouse';
 import { getCommuteKey, useWorldCupCommutes } from '../hooks/useWorldCupCommutes';
 import { houseLikeKeys } from '../queryKeys';
 import type { HouseLike } from '../types';
+import { getSavedHouseNextStep, getSavedHouseReceiptText } from '../savedHouseSheet';
+import type { SavedHouseNextKind } from '../savedHouseSheet';
 import {
   chooseWorldCupWinner,
   getHouseName,
   getHouseSummaryLine,
   getSaveErrorNotice,
-  getSavedHouseDeadlineText,
   getWorldCupRoundLabel,
   WORLD_CUP_START_LABEL,
   startWorldCup,
@@ -69,10 +75,12 @@ export function WorldCupScreen({ noticeId, trackId, applicantType }: WorldCupScr
   const [entrants, setEntrants] = useState<HouseLike[] | null>(null);
   const [state, setState] = useState<WorldCupState | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const isReduceMotion = useReduceMotion();
+  // 고른 카드는 그대로 두고 진 카드만 사라진다(확정 메모 ④). 사라진 뒤 다음 대진으로 넘어간다
+  const [losingHouseKey, setLosingHouseKey] = useState<string | null>(null);
+  const [loserOpacity] = useState(() => new Animated.Value(1));
   const [savedResult, setSavedResult] = useState<SavedHouseResult | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  // 대결 카드 아래 「생활환경 모두 비교하기」로 연 시트
-  const [isCompareOpen, setIsCompareOpen] = useState(false);
   // 다시 눌러도 실패하는 저장 오류(-561). 토스트가 사라지면 월드컵을 닫는다.
   const [shouldCloseAfterToast, setShouldCloseAfterToast] = useState(false);
   const likes = likesRequest.data?.likes ?? null;
@@ -85,6 +93,7 @@ export function WorldCupScreen({ noticeId, trackId, applicantType }: WorldCupScr
   }
   const commutes = useWorldCupCommutes(entrants ?? [], (entrants?.length ?? 0) > 1);
   const noticeTitle = summaryQuery.data?.title ?? null;
+  const receipt = summaryQuery.data?.receipt ?? null;
 
   function findCommuteMinutes(house: HouseLike): number | null {
     return commutes?.minutesByKey[getCommuteKey(house)] ?? null;
@@ -130,16 +139,52 @@ export function WorldCupScreen({ noticeId, trackId, applicantType }: WorldCupScr
     }
   }
 
-  function handleApplyPress() {
-    const applyUrl = summaryQuery.data?.applyUrl;
-    if (applyUrl) {
-      Linking.openURL(applyUrl).catch(() => setToastMessage('페이지를 열지 못했어요'));
+  /**
+   * 카드를 고르면 진 카드만 150ms 동안 사라지고 다음 대진으로 넘어간다(확정 메모 ④).
+   * 「동작 줄이기」면 바로 넘어간다.
+   */
+  function handleChoose(winner: HouseLike, loser: HouseLike) {
+    if (!state) {
+      return;
     }
+    if (isReduceMotion) {
+      setState(chooseWorldCupWinner(state, winner));
+      return;
+    }
+    setLosingHouseKey(getHouseKey(loser));
+    Animated.timing(loserOpacity, {
+      toValue: 0,
+      duration: LOSER_FADE_DURATION,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (!finished) {
+        return;
+      }
+      setLosingHouseKey(null);
+      loserOpacity.setValue(1);
+      setState(chooseWorldCupWinner(state, winner));
+    });
+  }
+
+  /** 정하기 완료 시트의 「다음에 할 일」 첫 줄. 접수 상태에 따라 가는 곳이 다르다(11/14) */
+  function handleNextStepPress(kind: SavedHouseNextKind) {
+    if (kind === 'APPLY') {
+      const applyUrl = summaryQuery.data?.applyUrl;
+      if (applyUrl) {
+        Linking.openURL(applyUrl).catch(() => setToastMessage('페이지를 열지 못했어요'));
+      }
+      return;
+    }
+    setSavedResult(null);
+    if (kind === 'SCHEDULE') {
+      router.navigate(`/announcements/${noticeId}?tab=schedule`);
+      return;
+    }
+    router.navigate('/applications/new');
   }
 
   let title = '주택 이상형 월드컵';
   let content;
-  let duelHouses: [HouseLike, HouseLike] | null = null;
   if (!entrants) {
     content = likesRequest.error ? (
       <ErrorState error={likesRequest.error} onRetryPress={likesRequest.reload} />
@@ -167,34 +212,48 @@ export function WorldCupScreen({ noticeId, trackId, applicantType }: WorldCupScr
   } else if (state.champion === null) {
     title = getWorldCupRoundLabel(state);
     const [first, second] = state.matches[state.matchIndex];
-    duelHouses = [first, second];
     content = (
       <ScrollView contentContainerStyle={styles.duelContent}>
         <Text style={styles.duelGuide}>더 마음에 드는 주택을 골라 주세요</Text>
-        <WorldCupDuelCard
-          house={first}
-          rival={second}
-          commuteMinutes={findCommuteMinutes(first)}
-          rivalCommuteMinutes={findCommuteMinutes(second)}
-          applicantType={applicantType}
-          onPress={() => setState(chooseWorldCupWinner(state, first))}
-        />
+        <DuelSlot
+          key={`${state.matchIndex}-first`}
+          isLosing={losingHouseKey === getHouseKey(first)}
+          loserOpacity={loserOpacity}
+        >
+          <WorldCupDuelCard
+            house={first}
+            rival={second}
+            commuteMinutes={findCommuteMinutes(first)}
+            rivalCommuteMinutes={findCommuteMinutes(second)}
+            applicantType={applicantType}
+            onPress={() => handleChoose(first, second)}
+          />
+        </DuelSlot>
         <View style={styles.vs}>
           <View style={styles.vsLine} />
           <Text style={styles.vsText}>vs</Text>
           <View style={styles.vsLine} />
         </View>
-        <WorldCupDuelCard
-          house={second}
-          rival={first}
-          commuteMinutes={findCommuteMinutes(second)}
-          rivalCommuteMinutes={findCommuteMinutes(first)}
-          applicantType={applicantType}
-          onPress={() => setState(chooseWorldCupWinner(state, second))}
-        />
+        <DuelSlot
+          key={`${state.matchIndex}-second`}
+          delay={DUEL_CARD_STEP_DELAY}
+          isLosing={losingHouseKey === getHouseKey(second)}
+          loserOpacity={loserOpacity}
+        >
+          <WorldCupDuelCard
+            house={second}
+            rival={first}
+            commuteMinutes={findCommuteMinutes(second)}
+            rivalCommuteMinutes={findCommuteMinutes(first)}
+            applicantType={applicantType}
+            onPress={() => handleChoose(second, first)}
+          />
+        </DuelSlot>
         <Pressable
           accessibilityRole="button"
-          onPress={() => setIsCompareOpen(true)}
+          onPress={() =>
+            openLifestyleCompare(noticeId, trackId, getHouseKey(first), getHouseKey(second))
+          }
           style={styles.compareLink}
         >
           <LinkLabel label="생활환경 모두 비교하기" style={styles.compareLinkLabel} />
@@ -216,6 +275,9 @@ export function WorldCupScreen({ noticeId, trackId, applicantType }: WorldCupScr
     );
   }
 
+  // 회차 글자는 바뀔 때 크로스페이드(확정 메모 ④)
+  const { text: shownTitle, opacity: titleOpacity } = useCrossfadeText(title, isReduceMotion);
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.topBar}>
@@ -227,25 +289,23 @@ export function WorldCupScreen({ noticeId, trackId, applicantType }: WorldCupScr
         >
           <Icon name="x" size={24} color={colors.textPrimary} />
         </Pressable>
-        <Text style={styles.topBarTitle}>{title}</Text>
+        <Animated.Text style={[styles.topBarTitle, { opacity: titleOpacity }]}>
+          {shownTitle}
+        </Animated.Text>
         <View style={styles.closeButton} />
       </View>
       {content}
-      {isCompareOpen && duelHouses ? (
-        <LifestyleCompareSheet
-          left={duelHouses[0]}
-          right={duelHouses[1]}
-          onClose={() => setIsCompareOpen(false)}
-        />
-      ) : null}
       {savedResult && state?.champion ? (
         <SavedHouseSheet
           noticeTitle={noticeTitle}
           house={state.champion}
-          deadlineText={
-            savedResult.item ? getSavedHouseDeadlineText(savedResult.item, savedResult.asOf) : null
-          }
-          onApplyPress={summaryQuery.data?.applyUrl ? handleApplyPress : null}
+          receiptText={getSavedHouseReceiptText(
+            savedResult.item,
+            savedResult.item ? savedResult.asOf : null,
+            receipt,
+          )}
+          nextStep={getSavedHouseNextStep(receipt, Boolean(summaryQuery.data?.applyUrl))}
+          onNextStepPress={handleNextStepPress}
           onApplicationsPress={() => {
             setSavedResult(null);
             router.navigate('/applications');
@@ -324,6 +384,35 @@ interface WorldCupResultProps {
   onSavePress: () => void;
 }
 
+/** 대결 카드 바뀜(확정 메모 ④): 진 카드 150ms 사라짐, 다음 두 카드는 40ms 간격 페이드업 */
+const LOSER_FADE_DURATION = 150;
+const DUEL_CARD_STEP_DELAY = 40;
+
+/** 결승 진입(Figma 확정 메모 ⑧): 돼지 0.85 → 1, 아래 글자·카드는 60ms 간격으로 페이드업 */
+const MASCOT_FROM_SCALE = 0.85;
+const RESULT_STEP_DELAY = 60;
+
+/** 대결 카드 한 자리: 새 대진이면 페이드업, 진 카드면 그 자리에서 사라진다(확정 메모 ④) */
+function DuelSlot({
+  children,
+  delay = 0,
+  isLosing,
+  loserOpacity,
+}: {
+  children: ReactNode;
+  delay?: number;
+  isLosing: boolean;
+  loserOpacity: Animated.Value;
+}) {
+  return (
+    <FadeInView delay={delay}>
+      <Animated.View style={isLosing ? { opacity: loserOpacity } : undefined}>
+        {children}
+      </Animated.View>
+    </FadeInView>
+  );
+}
+
 /**
  * 04-2 결승(Figma 05-2 확정 `2294:20260`). 박수 돼지 · 「내가 고른 1위」 · 단지 이름 · 조건 카드
  * (보증금 · 월 임대료 · 전용면적 · 가까운 역)와 「주택 상세 보기」. 아래는 저장·다시 비교하기다.
@@ -336,6 +425,17 @@ function WorldCupResult({
   onDetailPress,
   onSavePress,
 }: WorldCupResultProps) {
+  const isReduceMotion = useReduceMotion();
+  // 박수 돼지: 0.85 → 1 약한 스프링 한 번(확정 메모 ⑧)
+  const [mascotScale] = useState(() => new Animated.Value(isReduceMotion ? 1 : MASCOT_FROM_SCALE));
+
+  useEffect(() => {
+    if (isReduceMotion) {
+      return;
+    }
+    Animated.spring(mascotScale, { toValue: 1, bounciness: 6, useNativeDriver: true }).start();
+  }, [isReduceMotion, mascotScale]);
+
   // 상대가 없으니 자기 자신과 견줘 차이 글자 없이 값만 쓴다.
   const rows = listDuelRows(champion, champion, commuteMinutes, commuteMinutes).filter(
     (row) => row.label !== '직장까지',
@@ -345,15 +445,22 @@ function WorldCupResult({
   return (
     <View style={styles.flex}>
       <ScrollView contentContainerStyle={styles.resultContent}>
-        <Image
-          source={require('@/assets/images/mascot/pig-world-cup-win.png')}
-          accessibilityIgnoresInvertColors
-          contentFit="contain"
-          style={styles.mascot}
-        />
-        <Text style={styles.resultLabelTitle}>내가 고른 1위</Text>
-        <Text style={styles.resultTitle}>{getHouseName(champion)}</Text>
-        <View style={styles.resultCard}>
+        {/* 결승 진입(Figma 확정 메모 ⑧): 돼지는 0.85 → 1 약한 스프링, 아래 글자·카드는 8px 페이드업 60ms 간격 */}
+        <Animated.View style={{ transform: [{ scale: mascotScale }] }}>
+          <Image
+            source={require('@/assets/images/mascot/pig-world-cup-win.png')}
+            accessibilityIgnoresInvertColors
+            contentFit="contain"
+            style={styles.mascot}
+          />
+        </Animated.View>
+        <FadeInView>
+          <Text style={styles.resultLabelTitle}>내가 고른 1위</Text>
+        </FadeInView>
+        <FadeInView delay={RESULT_STEP_DELAY}>
+          <Text style={styles.resultTitle}>{getHouseName(champion)}</Text>
+        </FadeInView>
+        <FadeInView delay={RESULT_STEP_DELAY * 2} style={styles.resultCard}>
           {rows.map((row) => (
             <View key={row.label} style={styles.resultRow}>
               <Text style={styles.resultLabel}>{row.label}</Text>
@@ -372,10 +479,10 @@ function WorldCupResult({
           <Pressable accessibilityRole="button" onPress={onDetailPress} style={styles.detailLink}>
             <LinkLabel label="주택 상세 보기" style={styles.detailLinkLabel} />
           </Pressable>
-        </View>
+        </FadeInView>
       </ScrollView>
       <View style={styles.bottomActions}>
-        <Button label="신청 관리에 저장" isDisabled={isSaving} onPress={onSavePress} />
+        <Button label="이 주택으로 정하기" isDisabled={isSaving} onPress={onSavePress} />
         {onRetryPress ? (
           <Pressable accessibilityRole="button" onPress={onRetryPress} style={styles.textButton}>
             <Text style={styles.textButtonLabel}>다시 비교하기</Text>
