@@ -155,6 +155,11 @@ class DbRolePermissionTest {
             "backend", Set.of("SELECT"), "ai_worker", Set.of("SELECT", "INSERT", "UPDATE")));
         expected.put("notice_source_response", Map.of(
             "backend", Set.of("SELECT"), "ai_worker", Set.of("SELECT", "INSERT", "UPDATE")));
+        // 모집단위·주택형 → 공고 단지 연결(S15P31A303-784): ai_worker가 적재 때 맞추고 다시 맞출 때 덮어씀, backend는 읽기만
+        expected.put("recruitment_unit_complex_link", Map.of(
+            "backend", Set.of("SELECT"), "ai_worker", Set.of("SELECT", "INSERT", "UPDATE")));
+        expected.put("house_type_complex_link", Map.of(
+            "backend", Set.of("SELECT"), "ai_worker", Set.of("SELECT", "INSERT", "UPDATE")));
         // 공고별 주택 찜·저장한 주택(S15P31A303-533): backend만 CRUD, AI 계정은 없음
         expected.put("notice_house_like", Map.of(
             "backend", Set.of("SELECT", "INSERT", "UPDATE", "DELETE")));
