@@ -40,24 +40,17 @@ function groupByRecruitGroup(units: readonly RecruitUnit[]): HousingUnitGroup[] 
 /**
  * 주택 탭 목록. `offeredUnits`는 내 신청 구분의 A15 목록이고, 신청 유형을 모르면 null(전체를 모두 위에 둔다).
  * 위 주택은 금액이 내 신청 구분 행 기준인 `offeredUnits` 값을 쓰고, 아래 주택은 공고 전체 목록 값을 쓴다.
- * 저장한 주택은 위 목록 맨 앞으로 올린다(-594).
+ * 신청할 주택도 자리를 옮기지 않는다 — 목록 위 「신청할 주택」 상자가 그 일을 한다(11/14 확정 `2397:2`, -796).
  */
 export function getHousingTabList(
   allUnits: readonly RecruitUnit[],
   offeredUnits: readonly RecruitUnit[] | null,
-  savedRecruitUnitId: string | null,
 ): HousingTabList {
   const offered = offeredUnits ?? allUnits;
   const offeredIds = new Set(offered.map((unit) => unit.recruitUnitId));
   const notOfferedUnits =
     offeredUnits === null ? [] : allUnits.filter((unit) => !offeredIds.has(unit.recruitUnitId));
-  const sortedOffered = savedRecruitUnitId
-    ? [
-        ...offered.filter((unit) => unit.recruitUnitId === savedRecruitUnitId),
-        ...offered.filter((unit) => unit.recruitUnitId !== savedRecruitUnitId),
-      ]
-    : [...offered];
-  const offeredGroups = groupByRecruitGroup(sortedOffered);
+  const offeredGroups = groupByRecruitGroup(offered);
   return {
     totalCount: offered.length + notOfferedUnits.length,
     offeredGroups,
