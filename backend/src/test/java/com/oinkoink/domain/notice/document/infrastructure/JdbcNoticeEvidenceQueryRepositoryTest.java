@@ -47,7 +47,7 @@ class JdbcNoticeEvidenceQueryRepositoryTest {
             .containsExactly("DOC-b40127b8ea0f0d07", "DOC-52279bd57fac9b00");
         assertThat(query.findFile("DOC-a0a0a0a0a0a0a0a0")).map(NoticeFile::objectKey).contains("raw/a.jpg");
         assertThat(query.findFloorPlans(900001)).containsExactly(new NoticeFloorPlan("DOC-a0a0a0a0a0a0a0a0", "31A.jpg",
-            "raw/a.jpg", "https://apply.lh.or.kr/upload/Files/upload_dec/a.jpg", "31A(청년)", null));
+            "raw/a.jpg", "https://apply.lh.or.kr/upload/Files/upload_dec/a.jpg", "31A(청년)", null, null));
         assertThat(query.findFloorPlans(900002)).isEmpty();
     }
 }

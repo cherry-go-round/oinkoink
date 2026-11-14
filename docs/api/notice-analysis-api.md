@@ -440,6 +440,15 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 수정은 모두 「현실이 바뀜」으로 보고 저장한 날부터 적용한다. 잘못 입력 정정을 묻는 화면·요청 칸은 없다. U1·U4·A23 요청·응답 모양은 그대로다
 - 기준일에 맞는 값은 판정 엔진이 고른다. BE는 판정 요청 `person.fact_history`에 값이 바뀐 칸의 시점별 값을 싣는다(BE 내부 계약, judgment README). 엔진이 이 칸을 받게 배포될 때까지 BE 설정으로 보내기를 꺼 두므로, 그 전까지 판정은 지금 값으로 한다
 
+### 11/14 단지 순번으로 모집단위·사진·평면도 잇기 (-785)
+
+- A28 `complexes[]`에 `complexIndex`(기관 목록 순번, 0부터)를 더했다.
+- A15 `units[]`에 `complexIndex`를 더했다. AI가 적재 때 이은 기관 단지(-784)의 A28 순번이고, 잇지 못했거나 단지 목록이 없는 공고(SH·GH·매입)는 `null`이다. 화면은 이 값이 있으면 이름으로 맞추지 않고 그 단지를 쓴다.
+- A30 `floorPlans[]`에 `complexIndex`를 더했다. `complexName`이 기관 단지명과 글자까지 같을 때만 온다.
+- A28 `photo`는 단지가 여럿인 LH 공고에도 단지마다 온다. 이미지 문서의 기관 단지명(783)이 그 단지 이름과 같은 이미지에서 고른다.
+- F1 `complex`는 A15 `complexIndex`가 있으면 그 단지이고, 없으면 지금처럼 이름으로 잇는다.
+- 다른 칸은 그대로다.
+
 ### 11/13 보증금 전환 방향별 끝점 (-755)
 
 - A18은 방향마다 따로 계산한다. 한 방향을 확정하지 못해도 다른 방향은 `AVAILABLE`로 보이고, 확정하지 못한 방향은 새 칸 `incompleteDirections`(방향 코드 목록)에 온다. 모든 방향을 확정하지 못해야 `RULE_INCOMPLETE`다. 지금까지는 한 방향만 실패해도 전체가 `RULE_INCOMPLETE`였다.
@@ -2854,7 +2863,8 @@ GET /notices/{noticeId}/recruit-units?trackId={trackId}
       "rentStatus": "PRESENT",
       "rentConditional": false,
       "houseListPublic": null,
-      "supportLimitMax": null
+      "supportLimitMax": null,
+      "complexIndex": 0
     }
   ]
 }
@@ -2875,6 +2885,7 @@ GET /notices/{noticeId}/recruit-units?trackId={trackId}
 | `rentConditional` | `BE` | 같은 주택형에 적용 조건이 다른 행이 둘 이상이면 `true` → 「주택형·신청 조건에 따라 달라요 · 주택 상세에서 확인」 |
 | `houseListPublic` | `DB` | 호별형. 주택목록 공개 여부. `false`면 「계약 시 안내」. 다른 형은 `null` |
 | `supportLimitMax` | `DB` | 물색형. 전세금 지원 한도 최대(원). 다른 형은 `null` |
+| `complexIndex` | `AI` | 이 모집단위에 이은 기관 단지의 A28 `complexes[]` 순번(-785). AI가 적재 때 규칙으로 이은 LH 공고만 있고(`recruitment_unit_complex_link`, -784), 잇지 못했거나 단지 목록이 없는 공고(SH·GH·매입)는 `null`. 화면은 `null`일 때만 이름으로 맞춘다 |
 
 ### A15 추가 확인
 
@@ -4151,6 +4162,7 @@ GET /notices/{noticeId}/complexes
   "noticeId": "N-LH-2015122300020987",
   "complexes": [
     {
+      "complexIndex": 0,
       "name": "인천논현3단지",
       "address": "인천광역시 남동구 논현로 45",
       "latitude": 37.4007,
@@ -4194,6 +4206,7 @@ GET /notices/{noticeId}/complexes
 | 필드 | 출처 | 설명 |
 | --- | --- | --- |
 | `complexes` | `DB` | `notice_complex`. LH는 기관 단지(-505), GH는 공고 상세의 지구(-507), SH는 SH주택정보에서 찾은 모집단위 단지(-507), 매입임대는 주택목록 주택의 건물(도로명+건물번호마다 한 곳, -506)이다. 어느 것도 없는 공고(전세임대, 주택목록 없는 매입임대, SH주택정보에 없는 SH 단지)는 빈 배열 |
+| `complexIndex` | `DB` | 기관 목록 순번(0부터, -785). A15 `units[].complexIndex`·A30 `floorPlans[].complexIndex`가 이 값을 가리킨다 |
 | `name` | `DB` | 기관이 준 단지명. A15 `name`과 다를 수 있다. 매입임대 건물은 주택목록의 건물 이름(SH `주택명`)이고 없으면 생략 |
 | `address` | `DB` | 표준 도로명주소. 찾지 못했으면 기관 원문 주소(상세주소를 이음). 둘 다 없으면 생략 |
 | `latitude`·`longitude` | `AI` | WGS84 좌표. 위치를 찾지 못했으면 둘 다 생략 |
@@ -4202,7 +4215,7 @@ GET /notices/{noticeId}/complexes
 | `nearby` | `AI` | 반경 생활시설. 구하지 않았으면 생략 |
 | `nearby.categories[]` | `AI` | 지하철역 `SW8`·버스 정류장 `BUS`·대형마트 `MT1`·편의점 `CS2`·카페 `CE7`·병원 `HP8`·약국 `PM9`·은행 `BK9`·공공기관 `PO3`·학교 `SC4`·어린이집·유치원 `PS3` 순서(화면 칩 순서, -520·-522). `count`는 반경 안 전체 개수, `places`는 가까운 순 최대 5곳. 버스 정류장은 0곳이거나 정보가 없는 지역이면 빠진다 |
 | `nearby.categories[].radiusM` | `AI` | 이 종류만의 반경(m). 버스 정류장 `500`, 그 밖은 `null`(`nearby.radiusM`을 쓴다) (-522) |
-| `photo` | `DB` | 단지 사진 한 장(-737). LH 상세 API 단지 이미지 중 「전경사진」, 없으면 「단지조감도」 첫 장이다(F1 `complex.photo`와 같은 규칙, -608). 이미지가 어느 단지 것인지 저장돼 있지 않아 **단지가 하나인 공고만** 온다. 단지가 여럿이거나 사진이 없거나 SH·GH·매입임대 공고면 생략 |
+| `photo` | `DB` | 단지 사진 한 장(-737). LH 상세 API 단지 이미지 중 「전경사진」, 없으면 「단지조감도」 첫 장이다(F1 `complex.photo`와 같은 규칙, -608). 단지가 하나면 공고 이미지 전부에서, 여럿이면 이미지 문서의 기관 단지명(783)이 그 단지 이름과 같은 이미지에서 고른다(-785). 사진이 없거나 SH·GH·매입임대 공고면 생략 |
 | `photo.fileId` | `DB` | 문서 id. 서명 주소가 닫히면 A9 `GET /files/{fileId}/access`로 새 주소를 받는다 |
 | `photo.label` | `DB` | 기관 분류 이름(「전경사진」·「단지조감도」) |
 | `photo.url`·`photo.expiresAt` | `BE` | A9와 같은 5분 서명 주소와 닫히는 시각(KST). 서명 설정이 없으면 생략 |
@@ -4354,6 +4367,7 @@ GET /notices/{noticeId}/floor-plans
       "fileId": "DOC-b6fa6e2ef4c60045",
       "houseType": "31A(청년)",
       "complexName": "정선사북 행복주택",
+      "complexIndex": 0,
       "fileName": "31A_평면도정선사북1029.jpg",
       "sourceName": "LH청약플러스",
       "sourceUrl": "https://apply.lh.or.kr/upload/Files/upload_dec/2025/LSE/10/30/2025103064124842.jpg",
@@ -4369,6 +4383,7 @@ GET /notices/{noticeId}/floor-plans
 | `fileId` | `DB` | 문서 id. A9로도 열 수 있다 |
 | `houseType` | `DB` | 주택형 기관 원값(`payload_json.house_type`). 예: 31A(청년)·49A·36L·20평형A·29S. 한 장에 모든 형이 있으면 `null` |
 | `complexName` | `DB` | 평면도가 속한 단지 이름 원값(`payload_json.complex_name`). SH는 모집단위 이름, 마이홈포털·LH는 기관 단지명, GH는 지구명. 모르면 `null` |
+| `complexIndex` | `DB` | `complexName`이 글자까지 같은 기관 단지(A28)의 순번(-785). 같은 이름 단지가 없거나 둘 이상이면 `null`. 화면은 모집단위 단지의 순번과 같은 평면도를 먼저 쓴다 |
 | `fileName` | `DB` | 원문 파일명이나 탭 이름 |
 | `sourceName` | `BE` | 출처 이름. 원문 주소 호스트로 정한다(apply.lh.or.kr → LH청약플러스, apply.gh.or.kr·apply-cdn.gh.or.kr → GH주택청약센터, www.myhome.go.kr → 마이홈포털, www.i-sh.co.kr → SH주택정보, 그 밖은 호스트) |
 | `sourceUrl` | `DB` | 기관 원문 이미지 주소. 화면의 「원문 보기」 |
@@ -6654,7 +6669,7 @@ DELETE /me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}?trackId={t
 
 | 필드 | 출처 | 설명 |
 | --- | --- | --- |
-| `complex` | `BE` | 모집단위(A15 `name`)를 기관 단지(A28)에 이은 결과. LH·SH·GH 공고에서 채워진다(SH·GH -636). 공고에 기관 단지 목록이 없거나(매입·전세임대, SH 매입임대) 이을 수 없으면 `null` |
+| `complex` | `BE` | 모집단위를 기관 단지(A28)에 이은 결과. A15 `complexIndex`가 있으면 그 단지(-785)이고, 없으면 모집단위 이름(A15 `name`)으로 잇는다. LH·SH·GH 공고에서 채워진다(SH·GH -636). 공고에 기관 단지 목록이 없거나(매입·전세임대, SH 매입임대) 이을 수 없으면 `null` |
 | `complex.name`·`address` | `DB` | A28 `name`·`address`와 같다. 기관 단지명은 A15 `name`과 다를 수 있다. 없으면 `null` |
 | `complex.latitude`·`longitude` | `AI` | A28과 같은 WGS84 좌표. 위치를 못 찾았으면 둘 다 `null`. 출퇴근 경로(A29) `origins[]`에 그대로 쓸 수 있다 |
 | `complex.nearby[]` | `AI/BE` | A28 `nearby.categories[]`를 종류마다 한 줄로 줄인 것. 순서·종류 코드는 A28과 같다(`SW8` 지하철역 · `BUS` 버스 정류장 · `MT1` 대형마트 · `CS2` 편의점 · `CE7` 카페 · `HP8` 병원 · `PM9` 약국 · `BK9` 은행 · `PO3` 공공기관 · `SC4` 학교 · `PS3` 어린이집·유치원). 주변 시설을 구하지 않았으면 빈 배열. 버스 정류장은 0곳이거나 정보가 없는 지역이면 빠진다 |

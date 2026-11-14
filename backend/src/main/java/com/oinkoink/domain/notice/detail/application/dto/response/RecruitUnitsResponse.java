@@ -31,6 +31,8 @@ public record RecruitUnitsResponse(
      * @param rentConditional 같은 주택형에 적용 조건이 다른 행이 둘 이상이면 true
      * @param houseListPublic 호별형만. 공고가 주택 목록을 실었으면 true. 다른 형은 null
      * @param supportLimitMax 물색형만. 지원 한도표(원)의 최댓값. 다른 형은 null
+     * @param complexIndex 이 모집단위에 이은 기관 단지의 A28 {@code complexes[]} 순번(0부터, -785). LH 공고에서 AI가 적재 때
+     *     이은 경우만 있고, 잇지 못했거나 단지 목록이 없는 공고(SH·GH·매입)는 null
      */
     public record Unit(
         String recruitUnitId,
@@ -46,7 +48,8 @@ public record RecruitUnitsResponse(
         @Nullable String rentStatus,
         boolean rentConditional,
         @Nullable Boolean houseListPublic,
-        @Nullable Long supportLimitMax) {
+        @Nullable Long supportLimitMax,
+        @Nullable Integer complexIndex) {
     }
 
     /**

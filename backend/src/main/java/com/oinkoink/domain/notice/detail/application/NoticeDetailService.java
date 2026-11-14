@@ -296,7 +296,8 @@ public class NoticeDetailService {
             rentStatus(rents),
             isRentConditional(rents),
             UNIT.equals(context.supplyFrame()) ? !unit.houses().isEmpty() : null,
-            context.supportLimitMax());
+            context.supportLimitMax(),
+            unit.complexIndex());
     }
 
     /**

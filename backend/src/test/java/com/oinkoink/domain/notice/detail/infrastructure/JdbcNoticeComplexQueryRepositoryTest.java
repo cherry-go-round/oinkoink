@@ -1,6 +1,7 @@
 package com.oinkoink.domain.notice.detail.infrastructure;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.List;
 
@@ -17,6 +18,10 @@ import com.oinkoink.domain.notice.detail.application.NoticeComplexQueryRepositor
 import com.oinkoink.domain.notice.detail.application.NoticeComplexQueryRepository.ComplexImage;
 import com.oinkoink.domain.notice.detail.application.NoticeComplexQueryRepository.Coordinates;
 import com.oinkoink.domain.notice.detail.application.NoticeComplexQueryRepository.NoticeComplex;
+import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository;
+import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.RecruitUnit;
+import com.oinkoink.domain.notice.document.application.NoticeEvidenceQueryRepository;
+import com.oinkoink.domain.notice.document.application.NoticeEvidenceQueryRepository.NoticeFloorPlan;
 import com.oinkoink.support.TestcontainersConfiguration;
 
 /**
@@ -30,6 +35,12 @@ class JdbcNoticeComplexQueryRepositoryTest {
 
     @Autowired
     private NoticeComplexQueryRepository complexQuery;
+
+    @Autowired
+    private NoticeQueryRepository noticeQuery;
+
+    @Autowired
+    private NoticeEvidenceQueryRepository evidenceQuery;
 
     @Autowired
     private JdbcClient jdbcClient;
@@ -70,6 +81,7 @@ class JdbcNoticeComplexQueryRepositoryTest {
         List<NoticeComplex> complexes = complexQuery.findComplexes(versionId);
 
         assertThat(complexes).extracting(NoticeComplex::name).containsExactly("인천논현3단지", "부산모라");
+        assertThat(complexes).extracting(NoticeComplex::complexIndex).containsExactly(0, 1);
         NoticeComplex located = complexes.getFirst();
         assertThat(located.address()).isEqualTo("인천광역시 남동구 논현로 45");
         assertThat(located.coordinates()).isEqualTo(new Coordinates(37.4, 126.72));
@@ -124,7 +136,57 @@ class JdbcNoticeComplexQueryRepositoryTest {
         assertThat(images).extracting(ComplexImage::fileId)
             .as("받지 않은 파일·이미지가 아닌 파일·분류 이름 없는 행은 뺀다. 고르기는 ComplexPhotoRule")
             .containsExactly("DOC-plan", "DOC-bird", "DOC-view");
-        assertThat(images.getLast()).isEqualTo(new ComplexImage("DOC-view", "전경사진", "raw/d.jpg"));
+        assertThat(images.getLast()).isEqualTo(new ComplexImage("DOC-view", "전경사진", "raw/d.jpg", null));
         assertThat(complexQuery.findComplexImages(-1L)).isEmpty();
+    }
+
+    @Test
+    void recruitUnitCarriesLinkedComplexIndex() {
+        // -784 AI가 적재 때 이은 연결. 제주시 모집단위(900001) → 부산모라(순번 1)
+        jdbcClient.sql("""
+                insert into housing.recruitment_unit_complex_link (recruit_unit_id, notice_complex_id, match_method,
+                    complex_name)
+                select 900001, c.notice_complex_id, 'NAME_CORE', c.name
+                from housing.notice_complex c
+                where c.notice_version_id = :versionId and c.complex_order = 1
+                """)
+            .param("versionId", versionId)
+            .update();
+
+        List<RecruitUnit> units = noticeQuery.findRecruitUnits(versionId, 0);
+
+        assertThat(units).extracting(RecruitUnit::complexIndex).containsExactly(1);
+    }
+
+    @Test
+    void recruitUnitWithoutLinkHasNoComplexIndex() {
+        assertThat(noticeQuery.findRecruitUnits(versionId, 0)).extracting(RecruitUnit::complexIndex)
+            .containsOnlyNulls();
+    }
+
+    @Test
+    void imagesAndFloorPlansCarryComplexNameAndExactNameIndex() {
+        jdbcClient.sql("""
+                insert into housing.notice_document (notice_version_id, document_kind, file_format, source_url,
+                    s3_key, processing_status, source_document_id, payload_json)
+                values
+                    (:versionId, 'OTHER', 'OTHER', 'https://apply.lh.or.kr/v', 'raw/v.jpg', 'COLLECTED', 'DOC-view',
+                     '{"source_category_label":"전경사진","complex_name":"부산모라"}'),
+                    (:versionId, 'OTHER', 'OTHER', 'https://apply.lh.or.kr/p', 'raw/p.jpg', 'COLLECTED', 'DOC-plan-1',
+                     '{"source_category_label":"평면도","complex_name":"부산모라","house_type":"26A"}'),
+                    (:versionId, 'OTHER', 'OTHER', 'https://apply.lh.or.kr/q', 'raw/q.jpg', 'COLLECTED', 'DOC-plan-2',
+                     '{"source_category_label":"평면도","complex_name":"부산 모라","house_type":"36A"}')
+                """)
+            .param("versionId", versionId)
+            .update();
+
+        assertThat(complexQuery.findComplexImages(versionId)).extracting(ComplexImage::complexName)
+            .contains("부산모라");
+        // 단지명이 글자까지 같을 때만 순번을 준다(띄어쓰기가 다르면 null, -785)
+        assertThat(evidenceQuery.findFloorPlans(versionId))
+            .extracting(NoticeFloorPlan::fileId, NoticeFloorPlan::complexIndex)
+            .containsExactlyInAnyOrder(
+                tuple("DOC-plan-1", 1),
+                tuple("DOC-plan-2", null));
     }
 }

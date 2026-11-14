@@ -146,6 +146,8 @@ public interface NoticeQueryRepository {
      * 모집단위(단지·주택군·지역).
      *
      * @param houses 호별형 주택. 공고가 주택 목록을 싣지 않았으면 빈 목록
+     * @param complexIndex AI가 적재 때 이은 기관 단지(-784 {@code recruitment_unit_complex_link})의 A28 목록 순번
+     *     ({@code notice_complex.complex_order}, 0부터). 잇지 못했으면 null
      */
     record RecruitUnit(
         String recruitUnitId,
@@ -153,7 +155,8 @@ public interface NoticeQueryRepository {
         String unitKind,
         @Nullable String recruitGroupId,
         Address address,
-        List<House> houses) {
+        List<House> houses,
+        @Nullable Integer complexIndex) {
     }
 
     /**

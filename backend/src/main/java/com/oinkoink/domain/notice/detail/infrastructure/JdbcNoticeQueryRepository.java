@@ -176,10 +176,14 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
     @Override
     public List<RecruitUnit> findRecruitUnits(long noticeVersionId, int ruleRevision) {
         return jdbcClient.sql("""
-                select source_recruit_unit_id, name, unit_kind, houses_json, payload_json
-                from housing.recruitment_unit
-                where notice_version_id = :noticeVersionId and rule_revision = :ruleRevision
-                order by recruit_unit_id
+                select u.source_recruit_unit_id, u.name, u.unit_kind, u.houses_json, u.payload_json,
+                       c.complex_order
+                from housing.recruitment_unit u
+                left join housing.recruitment_unit_complex_link l on l.recruit_unit_id = u.recruit_unit_id
+                left join housing.notice_complex c
+                    on c.notice_complex_id = l.notice_complex_id and c.notice_version_id = u.notice_version_id
+                where u.notice_version_id = :noticeVersionId and u.rule_revision = :ruleRevision
+                order by u.recruit_unit_id
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
@@ -201,7 +205,8 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                     rs.getString("unit_kind"),
                     text(payload, "recruit_group_id"),
                     new Address(text(payload, "sido"), text(payload, "sigungu"), text(payload, "gu")),
-                    houses);
+                    houses,
+                    rs.getObject("complex_order", Integer.class));
             })
             .list();
     }
