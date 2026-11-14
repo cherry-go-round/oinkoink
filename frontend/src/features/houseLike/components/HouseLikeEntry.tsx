@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -11,13 +12,23 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+import { useNoticeSummary } from '@/features/noticeDetail/hooks/useNoticeSummary';
+
+import { useHasApplicationRecord } from '../hooks/useHasApplicationRecord';
 import { useHouseLikes } from '../hooks/useHouseLikes';
-import { useSaveHouse } from '../hooks/useSaveHouse';
+import { useSaveHouse, type SavedHouseResult } from '../hooks/useSaveHouse';
 import type { ApplicantType } from '@/features/noticeDetail/types';
 
 import { getLikeEntryAction, LIKE_ENTRY_DESCRIPTION, LIKE_ENTRY_TITLE } from '../likeEntry';
-import { openWorldCup } from '../navigation';
-import { getHouseRentLine, getHouseTitle } from '../worldCup';
+import { openSavedHouseNextStep, openWorldCup } from '../navigation';
+import {
+  getSavedHouseNextStep,
+  getSavedHouseReceiptText,
+  type SavedHouseNextKind,
+} from '../savedHouseSheet';
+import type { HouseLike } from '../types';
+import { getHouseRentLine, getHouseTitle, getSaveErrorNotice } from '../worldCup';
+import { SavedHouseSheet } from './SavedHouseSheet';
 import { WorldCupNeedMoreDialog } from './WorldCupNeedMoreDialog';
 
 /** 띠 누름(Figma 주택 탭 확정 주석 ⑧): 0.98배, 100ms. 공고 카드 누름과 같다 */
@@ -56,12 +67,44 @@ export function HouseLikeEntry({
   onMessage,
 }: HouseLikeEntryProps) {
   const { data } = useHouseLikes(noticeId, trackId);
-  const { clearSaved } = useSaveHouse(noticeId);
+  const { clearSaved, saveChampion } = useSaveHouse(noticeId);
+  const summaryQuery = useNoticeSummary(noticeId);
+  const hasApplicationRecord = useHasApplicationRecord(noticeId);
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
   const isReduceMotion = useReduceMotion();
   const [scale] = useState(() => new Animated.Value(1));
   const [isNeedMoreOpen, setIsNeedMoreOpen] = useState(false);
+  const [isDeciding, setIsDeciding] = useState(false);
+  // 정한 직후의 주택과 F6 응답. 찜(F1)을 다시 받으면 이 자리가 상자로 바뀌므로 시트는 여기에 붙들어 둔다
+  const [decided, setDecided] = useState<{ house: HouseLike; result: SavedHouseResult } | null>(
+    null,
+  );
+
+  /** 찜 1개 팝업의 「이 주택으로 정하기」(11/14). 이미 찜한 주택이라 F2 없이 F4만 부른다 */
+  async function handleDecide(house: HouseLike) {
+    if (isDeciding) {
+      return;
+    }
+    setIsDeciding(true);
+    try {
+      const result = await saveChampion(house);
+      setIsNeedMoreOpen(false);
+      setDecided({ house, result });
+    } catch (error) {
+      setIsNeedMoreOpen(false);
+      onMessage(getSaveErrorNotice(error).message);
+    } finally {
+      setIsDeciding(false);
+    }
+  }
+
+  function handleNextStepPress(kind: SavedHouseNextKind) {
+    if (kind !== 'APPLY') {
+      setDecided(null);
+    }
+    openSavedHouseNextStep(kind, noticeId, summaryQuery.data?.applyUrl, onMessage);
+  }
 
   async function handleClearConfirm() {
     setIsClearConfirmOpen(false);
@@ -79,6 +122,32 @@ export function HouseLikeEntry({
     return null;
   }
   const savedHouse = data.likes.find((like) => like.saved);
+  // 정한 직후에는 띠 자리가 시트만 들고 있는다. 시트를 닫으면 상자 자리가 이어받는다
+  if (slot === 'band' && decided) {
+    const receipt = summaryQuery.data?.receipt ?? null;
+    return (
+      <SavedHouseSheet
+        noticeTitle={summaryQuery.data?.title ?? null}
+        house={decided.house}
+        receiptText={getSavedHouseReceiptText(
+          decided.result.item,
+          decided.result.item ? decided.result.asOf : null,
+          receipt,
+        )}
+        nextStep={getSavedHouseNextStep(receipt, Boolean(summaryQuery.data?.applyUrl))}
+        onNextStepPress={handleNextStepPress}
+        onApplicationsPress={() => {
+          setDecided(null);
+          router.navigate('/applications');
+        }}
+        onBrowsePress={() => {
+          setDecided(null);
+          router.navigate('/announcements');
+        }}
+        onDismiss={() => setDecided(null)}
+      />
+    );
+  }
   // 상자 자리에는 신청할 주택이 있을 때만, 띠 자리에는 없을 때만 그린다(시안 `2397:2`: 상자가 월드컵 띠를 대신한다)
   const hasSavedHouse = savedHouse !== undefined;
   if ((slot === 'box') !== hasSavedHouse) {
@@ -121,7 +190,7 @@ export function HouseLikeEntry({
           <DeleteConfirmDialog
             title="신청할 주택에서 제외할까요?"
             description="찜한 주택에는 그대로 남아 있어요."
-            confirmLabel="제외"
+            confirmLabel="제외하기"
             onConfirm={() => void handleClearConfirm()}
             onCancel={() => setIsClearConfirmOpen(false)}
           />
@@ -131,6 +200,8 @@ export function HouseLikeEntry({
   }
 
   const { likeCount } = data;
+  // 찜이 하나뿐일 때 그 주택. 팝업에 한 줄로 보이고 「이 주택으로 정하기」가 저장하는 대상이다
+  const onlyLikedHouse = likeCount === 1 ? (data.likes[0] ?? null) : null;
 
   function handleBandPress() {
     if (getLikeEntryAction(likeCount) === 'OPEN_WORLD_CUP') {
@@ -171,7 +242,12 @@ export function HouseLikeEntry({
       {isNeedMoreOpen ? (
         <WorldCupNeedMoreDialog
           likeCount={likeCount}
-          likedHouse={likeCount === 1 ? (data.likes[0] ?? null) : null}
+          likedHouse={onlyLikedHouse}
+          // 신청 기록이 있는 공고에서는 정하기 입구를 숨긴다(11/14 확정 메모)
+          onDecidePress={
+            onlyLikedHouse && !hasApplicationRecord ? () => void handleDecide(onlyLikedHouse) : null
+          }
+          isDeciding={isDeciding}
           onClose={() => setIsNeedMoreOpen(false)}
         />
       ) : null}

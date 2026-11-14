@@ -1,8 +1,11 @@
 // 찜 흐름의 화면 이동. 다른 기능 화면을 가져오지 않고 src/app 주소로 옮긴다.
 
 import { router } from 'expo-router';
+import { Linking } from 'react-native';
 
 import type { ApplicantType } from '@/features/noticeDetail/types';
+
+import type { SavedHouseNextKind } from './savedHouseSheet';
 
 /**
  * 이상형 월드컵(04)을 연다. 찜이 2개 이상일 때만 띠·팝업에서 열린다(-769).
@@ -42,4 +45,28 @@ export function openLifestyleCompare(
       ...(trackId ? { trackId } : {}),
     },
   });
+}
+
+/**
+ * 04-3 정하기 완료 시트의 「다음에 할 일」 첫 줄(11/14). 결승과 주택 탭에서 같이 쓴다.
+ * 접수 중은 공급기관 페이지(앱 밖, ↗), 접수 전은 이 공고의 일정 탭, 마감은 신청 기록 등록으로 간다.
+ * 앱 안으로 옮기는 두 경우는 부르는 쪽이 시트를 먼저 닫는다.
+ */
+export function openSavedHouseNextStep(
+  kind: SavedHouseNextKind,
+  noticeId: string,
+  applyUrl: string | null | undefined,
+  onError: (message: string) => void,
+): void {
+  if (kind === 'APPLY') {
+    if (applyUrl) {
+      Linking.openURL(applyUrl).catch(() => onError('페이지를 열지 못했어요'));
+    }
+    return;
+  }
+  if (kind === 'SCHEDULE') {
+    router.navigate(`/announcements/${noticeId}?tab=schedule`);
+    return;
+  }
+  router.navigate('/applications/new');
 }

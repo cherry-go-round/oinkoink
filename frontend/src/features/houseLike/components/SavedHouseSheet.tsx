@@ -26,7 +26,10 @@ interface SavedHouseSheetProps {
   nextStep: SavedHouseNextStep | null;
   onNextStepPress: (kind: SavedHouseNextKind) => void;
   onApplicationsPress: () => void;
+  /** 글자 버튼 「다른 공고 더 둘러보기」 */
   onBrowsePress: () => void;
+  /** 막·뒤로 가기로 닫았을 때. 글자 버튼과 달리 화면을 옮기지 않는다 */
+  onDismiss: () => void;
 }
 
 /**
@@ -43,6 +46,7 @@ export function SavedHouseSheet({
   onNextStepPress,
   onApplicationsPress,
   onBrowsePress,
+  onDismiss,
 }: SavedHouseSheetProps) {
   const insets = useSafeAreaInsets();
   const isReduceMotion = useReduceMotion();
@@ -61,17 +65,19 @@ export function SavedHouseSheet({
   }
 
   // 시트가 닫힘 애니메이션을 시작할 때 onClose를 부르므로, 고른 줄은 상태가 아니라 ref로 넘긴다.
-  // 막·뒤로 가기로 닫으면 둘러보기다.
-  const nextRef = useRef<'APPLICATIONS' | SavedHouseNextKind | null>(null);
+  // 아무것도 고르지 않고 막·뒤로 가기로 닫았으면 화면을 옮기지 않는다.
+  const nextRef = useRef<'APPLICATIONS' | 'BROWSE' | SavedHouseNextKind | null>(null);
 
   function handleClose() {
     const next = nextRef.current;
     if (next === 'APPLICATIONS') {
       onApplicationsPress();
+    } else if (next === 'BROWSE') {
+      onBrowsePress();
     } else if (next) {
       onNextStepPress(next);
     } else {
-      onBrowsePress();
+      onDismiss();
     }
   }
 
@@ -139,7 +145,10 @@ export function SavedHouseSheet({
           </View>
           <Pressable
             accessibilityRole="button"
-            onPress={close}
+            onPress={() => {
+              nextRef.current = 'BROWSE';
+              close();
+            }}
             onPressIn={() => animateBrowseScale(TEXT_BUTTON_PRESSED_SCALE)}
             onPressOut={() => animateBrowseScale(1)}
             style={styles.textButton}

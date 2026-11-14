@@ -5,7 +5,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -31,8 +30,10 @@ import { textStyles } from '@/theme/typography';
 
 import { SavedHouseSheet } from '../components/SavedHouseSheet';
 import { WorldCupDuelCard } from '../components/WorldCupDuelCard';
+import { useHasApplicationRecord } from '../hooks/useHasApplicationRecord';
 import { useHouseLikes } from '../hooks/useHouseLikes';
-import { openLifestyleCompare } from '../navigation';
+import { DECIDE_HOUSE_LABEL } from '../likeEntry';
+import { openLifestyleCompare, openSavedHouseNextStep } from '../navigation';
 import { getHouseKey } from './LifestyleCompareScreen';
 import { useSaveHouse, type SavedHouseResult } from '../hooks/useSaveHouse';
 import { getCommuteKey, useWorldCupCommutes } from '../hooks/useWorldCupCommutes';
@@ -71,6 +72,7 @@ export function WorldCupScreen({ noticeId, trackId, applicantType }: WorldCupScr
   const summaryQuery = useNoticeSummary(noticeId);
   const queryClient = useQueryClient();
   const { saveChampion } = useSaveHouse(noticeId);
+  const hasApplicationRecord = useHasApplicationRecord(noticeId);
   // 처음 받은 찜으로 대진을 짠다. 저장 뒤 찜 목록을 다시 받아도 진행 중인 대진은 바뀌지 않는다.
   const [entrants, setEntrants] = useState<HouseLike[] | null>(null);
   const [state, setState] = useState<WorldCupState | null>(null);
@@ -168,19 +170,10 @@ export function WorldCupScreen({ noticeId, trackId, applicantType }: WorldCupScr
 
   /** 정하기 완료 시트의 「다음에 할 일」 첫 줄. 접수 상태에 따라 가는 곳이 다르다(11/14) */
   function handleNextStepPress(kind: SavedHouseNextKind) {
-    if (kind === 'APPLY') {
-      const applyUrl = summaryQuery.data?.applyUrl;
-      if (applyUrl) {
-        Linking.openURL(applyUrl).catch(() => setToastMessage('페이지를 열지 못했어요'));
-      }
-      return;
+    if (kind !== 'APPLY') {
+      setSavedResult(null);
     }
-    setSavedResult(null);
-    if (kind === 'SCHEDULE') {
-      router.navigate(`/announcements/${noticeId}?tab=schedule`);
-      return;
-    }
-    router.navigate('/applications/new');
+    openSavedHouseNextStep(kind, noticeId, summaryQuery.data?.applyUrl, setToastMessage);
   }
 
   let title = '주택 이상형 월드컵';
@@ -270,7 +263,7 @@ export function WorldCupScreen({ noticeId, trackId, applicantType }: WorldCupScr
         isSaving={isSaving || shouldCloseAfterToast}
         onRetryPress={isSingle ? null : () => setState(startWorldCup(entrants))}
         onDetailPress={() => handleHouseDetailPress(champion)}
-        onSavePress={() => handleSavePress(champion)}
+        onSavePress={hasApplicationRecord ? null : () => handleSavePress(champion)}
       />
     );
   }
@@ -314,6 +307,7 @@ export function WorldCupScreen({ noticeId, trackId, applicantType }: WorldCupScr
             setSavedResult(null);
             router.navigate('/announcements');
           }}
+          onDismiss={() => setSavedResult(null)}
         />
       ) : null}
       {toastMessage ? (
@@ -384,7 +378,8 @@ interface WorldCupResultProps {
   /** 찜 1개로 바로 온 결승이면 null(다시 할 대진이 없음) */
   onRetryPress: (() => void) | null;
   onDetailPress: () => void;
-  onSavePress: () => void;
+  /** 신청 기록이 있는 공고면 null — 정하기 버튼을 두지 않는다(11/14 확정 메모) */
+  onSavePress: (() => void) | null;
 }
 
 /** 시작 화면 참가 주택 줄(확정 메모 ③): 위부터 40ms 간격으로 페이드업 */
@@ -488,7 +483,9 @@ function WorldCupResult({
         </FadeInView>
       </ScrollView>
       <View style={styles.bottomActions}>
-        <Button label="이 주택으로 정하기" isDisabled={isSaving} onPress={onSavePress} />
+        {onSavePress ? (
+          <Button label={DECIDE_HOUSE_LABEL} isDisabled={isSaving} onPress={onSavePress} />
+        ) : null}
         {onRetryPress ? (
           <Pressable accessibilityRole="button" onPress={onRetryPress} style={styles.textButton}>
             <Text style={styles.textButtonLabel}>다시 비교하기</Text>
