@@ -89,6 +89,7 @@ from oinkoink_ai.store.collect_store import (
     list_supply_type_mappings,
     update_post_status,
 )
+from oinkoink_ai.store.complex_links import save_complex_links
 from oinkoink_ai.store.jobs import BatchJob, finish_batch_job
 from oinkoink_ai.store.notice_store import (
     SavedRevision,
@@ -397,6 +398,27 @@ def _save_complexes(
     if found["buildings"]:
         counts["complexes"] += found["buildings"]
         counts["complexes_located"] += found["located"]
+    if notice.complexes:
+        _save_complex_links(notice_version_id, connect, counts)
+
+
+def _save_complex_links(
+    notice_version_id: str, connect: OpenConnection, counts: Counter[str]
+) -> None:
+    """단지를 저장한 뒤 공개 차수의 모집단위·주택형을 단지에 잇는다(784).
+
+    실패해도 공고 처리는 그대로다.
+    """
+    try:
+        with connect() as conn:
+            summary = save_complex_links(conn, notice_version_id)
+    except Exception as error:  # 연결은 부가 정보라 공고 처리 결과를 바꾸지 않는다
+        counts["complex_link_failed"] += 1
+        logger.exception("%s 단지 연결 실패 (%s)", notice_version_id, type(error).__name__)
+        return
+    if summary is not None:
+        counts["complex_unit_links"] += len(summary.unit_links)
+        counts["complex_house_type_links"] += len(summary.house_type_links)
 
 
 def _save_floor_plans(

@@ -51,6 +51,9 @@
   채운다. 재생 결과가 공개 차수와 같을 때만 올린다(500).
 - `reextract-docs --ids NV,… [--apply]`: 서류 묶음만 GMS로 다시 부르고 나머지 객체는 공개 차수
   그대로 둔다(652). 처리 기록이 없어도 된다. `--apply`가 없으면 서류 묶음·어림 크레딧만 낸다.
+- `link-complexes [--ids NV…] [--apply]`: LH 공고 공개 차수의 모집단위·배정·임대조건을
+  공고 단지·공급 주택형에 잇는다(784). 기본은 맞춘 수만 세고, `--apply`면 연결 행을 저장한다.
+  `--ids`가 없으면 LH 현재 공고 버전 전부다. 공급 주택형은 `fill-complexes`가 채운다.
 """
 
 from __future__ import annotations
@@ -104,6 +107,7 @@ from oinkoink_ai.schema.codes import (
     LegalType,
     SupplyFrame,
 )
+from oinkoink_ai.store.complex_links import save_complex_links
 from oinkoink_ai.store.complex_store import (
     list_current_notice_versions,
     update_image_complex_names,
@@ -398,6 +402,45 @@ def run_fill_complexes(settings: Settings, start: date, end: date, connect: Conn
                 images += update_image_complex_names(conn, version_id, names)
             filled += 1 if detail.complexes else 0
     logger.info("fill-complexes: 단지가 있는 공고 %d건, 단지명을 채운 이미지 %d건", filled, images)
+    return 0
+
+
+def run_link_complexes(
+    settings: Settings, connect: Connect, ids: Sequence[str], *, apply: bool
+) -> int:
+    """LH 공고 공개 차수를 단지·공급 주택형에 잇는다(784). `apply`가 아니면 세기만 한다."""
+    with connect(settings) as conn:
+        targets = list(ids) or list(list_current_notice_versions(conn, Agency.LH).values())
+    units: Counter[str] = Counter()
+    house_types: Counter[str] = Counter()
+    linked = 0
+    keys_filled = 0
+    for version_id in targets:
+        with connect(settings) as conn:
+            if not apply:
+                conn.read_only = True
+            summary = save_complex_links(conn, version_id, apply=apply)
+        if summary is None:
+            continue
+        linked += 1
+        units.update(summary.units)
+        house_types.update(summary.house_types)
+        keys_filled += summary.keys_filled
+        logger.info(
+            "link-complexes %s: 모집단위 %s, 주택형 %s",
+            version_id,
+            dict(summary.units),
+            dict(summary.house_types),
+        )
+    logger.info(
+        "link-complexes%s: 공고 %d/%d, 모집단위 %s, 주택형 %s, 키를 채운 주택형 행 %d",
+        "" if apply else "(세기만)",
+        linked,
+        len(targets),
+        dict(units),
+        dict(house_types),
+        keys_filled,
+    )
     return 0
 
 
@@ -775,6 +818,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     docs.add_argument("--ids", required=True, help="공고 버전 id(쉼표)")
     docs.add_argument("--apply", action="store_true", help="GMS를 부르고 새 차수를 저장·공개한다")
     docs.add_argument("--credit-limit", type=int, default=20000, help="공고당 크레딧 상한")
+    links = commands.add_parser(
+        "link-complexes", help="모집단위·주택형을 공고 단지에 잇기(784). 기본은 수만 센다"
+    )
+    links.add_argument(
+        "--ids", default="", help="이 공고 버전 id(쉼표)만. 없으면 LH 현재 버전 전부"
+    )
+    links.add_argument("--apply", action="store_true", help="연결 행을 저장한다")
     backfill = commands.add_parser("reextract-backfill", help="로컬 처리 기록을 공개 차수에 채우기")
     backfill.add_argument("notice_version_id")
     backfill.add_argument("--records", type=Path, required=True, help="처리 기록 폴더(llm/)")
@@ -851,6 +901,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             [i.strip() for i in args.ids.split(",") if i.strip()],
             apply=args.apply,
             credit_limit=args.credit_limit,
+        )
+    if args.command == "link-complexes":
+        return run_link_complexes(
+            settings,
+            open_connection,
+            [i.strip() for i in args.ids.split(",") if i.strip()],
+            apply=args.apply,
         )
     if args.command == "reextract-backfill":
         return run_reextract_backfill(

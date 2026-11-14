@@ -25,6 +25,7 @@ from oinkoink_ai.collect.models import ComplexHouseType, ComplexInfo, ComplexSch
 from oinkoink_ai.geo.houses import HouseAddress
 from oinkoink_ai.geo.locate import ComplexLocation, LocateStatus
 from oinkoink_ai.schema.codes import Agency
+from oinkoink_ai.store.complex_links import build_house_type_key
 
 logger = logging.getLogger(__name__)
 
@@ -177,8 +178,8 @@ def _save_house_types(
             """
             INSERT INTO notice_complex_house_type (notice_complex_id, row_order, house_type,
                 exclusive_area, supply_area, total_household_count, supply_household_count,
-                deposit_amount, monthly_rent, source_json)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                deposit_amount, monthly_rent, source_json, house_type_key)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (notice_complex_id, row_order) DO UPDATE SET
                 house_type = EXCLUDED.house_type,
                 exclusive_area = EXCLUDED.exclusive_area,
@@ -188,6 +189,7 @@ def _save_house_types(
                 deposit_amount = EXCLUDED.deposit_amount,
                 monthly_rent = EXCLUDED.monthly_rent,
                 source_json = EXCLUDED.source_json,
+                house_type_key = EXCLUDED.house_type_key,
                 collected_at = clock_timestamp()
             """,
             (
@@ -201,6 +203,7 @@ def _save_house_types(
                 house.deposit_amount,
                 house.monthly_rent,
                 Jsonb(dict(house.source_row)),
+                build_house_type_key(house.house_type),
             ),
         )
 

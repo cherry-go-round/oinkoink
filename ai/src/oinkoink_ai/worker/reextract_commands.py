@@ -24,6 +24,7 @@ from oinkoink_ai.core.config import Settings
 from oinkoink_ai.extract import create_extract_client
 from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.clause_remap import remap_result_clause_ids
+from oinkoink_ai.store.complex_links import save_complex_links
 from oinkoink_ai.store.notice_store import (
     get_extraction_result,
     get_latest_rule_revision,
@@ -187,6 +188,8 @@ def run_reextract(
             logger.info(
                 "reextract %s: 차수 %d 저장, 공개=%s", version_id, revision, saved.published
             )
+            if saved.published:
+                _save_complex_links(conn, version_id)
     return 1 if failed else 0
 
 
@@ -346,6 +349,8 @@ def run_reextract_docs(
             logger.info(
                 "reextract-docs %s: 차수 %d 저장, 공개=%s", version_id, revision, saved.published
             )
+            if saved.published:
+                _save_complex_links(conn, version_id)
     logger.info(
         "reextract-docs 공고 %d, 서류 묶음 %d자, 어림 %d크레딧",
         len(ids),
@@ -367,3 +372,20 @@ def _count_rank_links(result: ExtractionResult) -> int:
     ranks = {r.rule_id for r in result.rule if r.effect.kind == "ASSIGN_RANK"}
     linked = {rid for d in result.doc_requirement for rid in d.supports_rule_ids or []}
     return len(ranks & linked)
+
+
+def _save_complex_links(conn: psycopg.Connection, version_id: str) -> None:
+    """새로 공개한 차수의 모집단위·주택형을 단지에 잇는다(784). 실패해도 저장한 차수는 그대로다."""
+    try:
+        with conn.transaction():
+            summary = save_complex_links(conn, version_id)
+    except Exception as error:  # 연결 트랜잭션만 되돌아간다
+        logger.error("%s 단지 연결 실패: %s: %s", version_id, type(error).__name__, error)
+        return
+    if summary is not None:
+        logger.info(
+            "%s 단지 연결: 모집단위 %d, 주택형 %d",
+            version_id,
+            len(summary.unit_links),
+            len(summary.house_type_links),
+        )
