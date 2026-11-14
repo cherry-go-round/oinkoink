@@ -44,6 +44,7 @@ interface HousingTabProps {
 
 /**
  * 주택 탭(Figma 주택 탭 확정 `2271:19668`, -766). 「모집 주택 N」 → 「목록 | 지도」 → 목록 또는 지도 → 찜·월드컵 입구.
+ * 단지가 1개면 「목록 | 지도」 없이 목록만 둔다(11/15).
  * 목록은 내 신청 유형 모집이 있는 주택을 모집 구분(예: 재공급)별로 위에 두고, 없는 주택은 맨 아래 한 줄로 접는다.
  * 지도는 처음 열 때 한 번 불러오고 목록과 오가도 유지한다(고른 핀 유지). 저장한 주택은 목록 맨 위에 띠와
  * 굵은 테두리로 보인다(-594).
@@ -72,6 +73,10 @@ export function HousingTab({
   const supplyFrame = (offeredList ?? allList).supplyFrame;
   const typeName = applicantTypeLabel ? `${applicantTypeLabel} 유형` : '내 유형';
   const hasOfferedUnits = list.offeredGroups.length > 0;
+  // 단지가 1개면 지도로 볼 것이 없어 「목록 | 지도」 없이 목록만 둔다(위치는 주택 상세에 있다, 11/15)
+  const canSwitchView = list.totalCount >= 2;
+  // 전환이 없으면 지도를 보던 중이었어도 목록을 보인다
+  const shownView: HousingView = canSwitchView ? view : 'list';
 
   useEffect(() => {
     contentOpacity.setValue(0);
@@ -177,7 +182,7 @@ export function HousingTab({
           {count.text}
         </Animated.Text>
       </View>
-      <HousingViewSwitch view={view} onChange={handleViewChange} />
+      {canSwitchView ? <HousingViewSwitch view={view} onChange={handleViewChange} /> : null}
       {hasOfferedUnits ? (
         <HouseLikeEntry
           slot="box"
@@ -189,9 +194,9 @@ export function HousingTab({
         />
       ) : null}
       <Animated.View style={{ opacity: contentOpacity }}>
-        {view === 'list' ? listContent : null}
+        {shownView === 'list' ? listContent : null}
         {hasOpenedMap ? (
-          <View style={view === 'map' ? undefined : styles.hidden}>
+          <View style={shownView === 'map' ? undefined : styles.hidden}>
             <HousingMapView
               list={list}
               pins={pins}
