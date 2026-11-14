@@ -329,8 +329,9 @@ def _find_tier(title: str, in_axis: bool = False) -> str | None:
     """계층 제목이면 계층 이름(번호 제외), 아니면 None.
 
     "○○ 계층" 꼴, 또는 번호 붙은 제목("4-5 고령자")에 대상 낱말·"수급자"가 있고 "자격"·"공급"이
-    없는 꼴이다("4-1 공통 신청자격", "2-1 일반공급 일정"은 계층이 아니다). 자격·선정 장 안
-    (in_axis)이면 대상 낱말이 없는 짧은 번호 제목도 계층이다("4-6. 산업단지 근로자", 671).
+    없는 꼴이다("4-1 공통 신청자격", "2-1 일반공급 일정"은 계층이 아니다). 단 대상 낱말이 있고
+    "…공급대상자"로 끝나는 번호 제목은 계층이다("4-5. 통합공공임대 일반공급대상자", 794). 자격·선정
+    장 안(in_axis)이면 대상 낱말이 없는 짧은 번호 제목도 계층이다("4-6. 산업단지 근로자", 671).
     서류·가점 제목은 대상 이름이 들어 있어도 계층이 아니다("■ 사회취약계층 입증서류"(341),
     "○ 사회취약계층 가점사항"(408)). 괄호 안 낱말과 신청 방법 제목
     ("■ 등기우편 신청 시 (… 고령자 등 정보취약계층)")도 계층이 아니다(510).
@@ -346,9 +347,11 @@ def _find_tier(title: str, in_axis: bool = False) -> str | None:
     if match is None or bare_match is None:
         return None
     name = bare_match.group(1)
-    if "자격" in name or "공급" in name.replace(" ", ""):
-        return None
     _, applicant = _find_applicant(name)
+    compact = name.replace(" ", "")
+    supply_target = compact.endswith("공급대상자") and applicant != ApplicantType.OTHER
+    if "자격" in name or ("공급" in compact and not supply_target):
+        return None
     label = _UNIT_LIST.sub("", match.group(1)).strip()
     if applicant != ApplicantType.OTHER or "수급자" in name:
         return label
