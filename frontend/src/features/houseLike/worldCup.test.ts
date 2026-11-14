@@ -12,18 +12,7 @@ import {
   getWorldCupRoundLabel,
   startWorldCup,
 } from './worldCup';
-import type { HouseLike, HouseLikeNearby, SavedHouseItem } from './types';
-
-function createNearby(code: string, label: string, nearestDistanceM: number | null) {
-  return {
-    code,
-    label,
-    radiusM: 1000,
-    count: nearestDistanceM === null ? 0 : 1,
-    nearestName: nearestDistanceM === null ? null : '가까운 곳',
-    nearestDistanceM,
-  } satisfies HouseLikeNearby;
-}
+import type { HouseLike, SavedHouseItem } from './types';
 
 function createHouse(name: string, house: Partial<HouseLike> = {}): HouseLike {
   return {
@@ -47,19 +36,6 @@ const GWACHEON_COMPLEX = '과천지식정보타운 S12블록 행복주택';
 
 function createComplex(name: string): NonNullable<HouseLike['complex']> {
   return { name, address: null, latitude: null, longitude: null, nearby: [], photo: null };
-}
-
-function withNearby(name: string, nearby: HouseLikeNearby[]): HouseLike {
-  return createHouse(name, {
-    complex: {
-      name,
-      address: null,
-      latitude: 37.5,
-      longitude: 127,
-      nearby,
-      photo: null,
-    },
-  });
 }
 
 describe('이상형 월드컵 대진', () => {
