@@ -34,7 +34,7 @@ public class JdbcNoticeComplexQueryRepository implements NoticeComplexQueryRepos
     @Override
     public List<NoticeComplex> findComplexes(long noticeVersionId) {
         return jdbcClient.sql("""
-                select c.name,
+                select c.complex_order, c.name,
                        coalesce(c.road_address,
                                 nullif(btrim(concat_ws(' ', c.source_address, c.source_detail_address)), ''))
                            as address,
@@ -52,7 +52,8 @@ public class JdbcNoticeComplexQueryRepository implements NoticeComplexQueryRepos
     @Override
     public List<ComplexImage> findComplexImages(long noticeVersionId) {
         return jdbcClient.sql("""
-                select d.source_document_id, d.payload_json ->> 'source_category_label' as label, d.s3_key
+                select d.source_document_id, d.payload_json ->> 'source_category_label' as label, d.s3_key,
+                       d.payload_json ->> 'complex_name' as complex_name
                 from housing.notice_document d
                 where d.notice_version_id = :noticeVersionId
                   and d.document_kind = 'OTHER' and d.file_format = 'OTHER'
@@ -62,7 +63,8 @@ public class JdbcNoticeComplexQueryRepository implements NoticeComplexQueryRepos
                 """)
             .param("noticeVersionId", noticeVersionId)
             .query((rs, _) -> new ComplexImage(
-                rs.getString("source_document_id"), rs.getString("label"), rs.getString("s3_key")))
+                rs.getString("source_document_id"), rs.getString("label"), rs.getString("s3_key"),
+                rs.getString("complex_name")))
             .list();
     }
 
@@ -73,6 +75,7 @@ public class JdbcNoticeComplexQueryRepository implements NoticeComplexQueryRepos
         boolean longitudeMissing = rs.wasNull();
         Coordinates coordinates = latitudeMissing || longitudeMissing ? null : new Coordinates(latitude, longitude);
         return new NoticeComplex(
+            rs.getInt("complex_order"),
             rs.getString("name"),
             rs.getString("address"),
             coordinates,

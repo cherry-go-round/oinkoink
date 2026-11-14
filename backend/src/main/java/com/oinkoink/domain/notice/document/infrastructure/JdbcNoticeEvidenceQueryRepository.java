@@ -58,7 +58,11 @@ public class JdbcNoticeEvidenceQueryRepository implements NoticeEvidenceQueryRep
                 select d.source_document_id, d.s3_key, d.source_url,
                        d.payload_json->>'source_label' file_name,
                        d.payload_json->>'house_type' house_type,
-                       d.payload_json->>'complex_name' complex_name
+                       d.payload_json->>'complex_name' complex_name,
+                       (select min(c.complex_order) from housing.notice_complex c
+                         where c.notice_version_id = d.notice_version_id
+                           and c.name = d.payload_json->>'complex_name'
+                        having count(*) = 1) complex_order
                 from housing.notice_document d
                 where d.notice_version_id = :noticeVersionId
                   and d.payload_json->>'source_category_label' = '평면도'
@@ -71,7 +75,8 @@ public class JdbcNoticeEvidenceQueryRepository implements NoticeEvidenceQueryRep
                 rs.getString("s3_key"),
                 rs.getString("source_url"),
                 rs.getString("house_type"),
-                rs.getString("complex_name")))
+                rs.getString("complex_name"),
+                rs.getObject("complex_order", Integer.class)))
             .list();
     }
 

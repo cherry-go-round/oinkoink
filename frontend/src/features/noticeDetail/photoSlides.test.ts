@@ -55,6 +55,28 @@ describe('listPhotoSlides', () => {
 });
 
 describe('listUnitPlansWithComplex', () => {
+  it('uses plans the server linked to the complex before matching names (-785)', () => {
+    const dongtanPlans = [
+      {
+        ...createPlan('a41-26a', '26A', 'https://s3/a41.jpg', '화성동탄2 A4-1블록 행복주택'),
+        complexIndex: 0,
+      },
+      {
+        ...createPlan('a53-26a', '26A', 'https://s3/a53.jpg', '화성동탄2 A-53블록 행복주택'),
+        complexIndex: 1,
+      },
+    ];
+
+    expect(
+      listUnitPlansWithComplex(
+        dongtanPlans,
+        'A53블록',
+        { name: '화성동탄2 A-53블록 행복주택', complexIndex: 1 },
+        ['26A'],
+      ).map((plan) => plan.fileId),
+    ).toEqual(['a53-26a']);
+  });
+
   const plans = [
     createPlan('plan-ochi', '26A', 'https://s3/ochi.jpg', '광주 오치1'),
     createPlan('plan-other', '26A', 'https://s3/other.jpg', '광주 두암4'),

@@ -49,8 +49,9 @@ import com.oinkoink.global.util.TimeZones;
  *
  * <p>찜은 모집단위 이름표 × 주택형으로 저장하고, 읽을 때 공고의 지금 버전·규칙 차수로 바꾼다({@link CurrentHouses}). 신청 구분을
  * 주면 그 신청 구분 배정이 있는 주택만 보인다. 카드의 이름·지역은 A15, 전용면적·금액은 A17 행에서 가져오고 금액은
- * {@link HouseRentRule}로 고른다. 단지 생활환경·사진은 모집단위 이름으로 이은 기관 단지(A28)에서 가져온다({@link ComplexMatchRule}·
- * {@link ComplexPhotoRule}, -608). 찜 개수는 늘 보이는 찜의 수다.
+ * {@link HouseRentRule}로 고른다. 단지 생활환경·사진은 모집단위에 이은 기관 단지(A28)에서 가져온다. AI가 적재 때 이은 단지가
+ * 있으면 그 단지이고(-785), 없으면 모집단위 이름으로 잇는다({@link ComplexMatchRule}·{@link ComplexPhotoRule}, -608).
+ * 찜 개수는 늘 보이는 찜의 수다.
  */
 @Service
 public class HouseLikeService {
@@ -102,7 +103,7 @@ public class HouseLikeService {
                 List<Row> rows = rowsByUnit.computeIfAbsent(unitId,
                     id -> noticeDetailService.getRentConditions(memberId, noticeId, id, trackId).rows());
                 return toLike(like, unit, rows, trackId,
-                    complexes.findComplex(unit == null ? null : unit.name()).orElse(null));
+                    complexes.findComplex(unit).orElse(null));
             })
             .toList();
         return new HouseLikesResponse(noticeId, trackId, likes.size(), likes);
@@ -114,11 +115,21 @@ public class HouseLikeService {
     private NoticeComplexes getNoticeComplexes(NoticeVersion version) {
         long versionId = version.noticeVersionId();
         List<NoticeComplex> complexes = complexQueryRepository.findComplexes(versionId);
-        List<ComplexImage> images = complexQueryRepository.findComplexImages(versionId);
-        OptionalInt photoIndex = ComplexPhotoRule.findPhotoIndex(complexes.size(),
+        List<ComplexImage> images = complexes.isEmpty()
+            ? List.of()
+            : complexQueryRepository.findComplexImages(versionId);
+        List<@Nullable Photo> photos = complexes.stream()
+            .<@Nullable Photo>map(complex -> findPhoto(images, complexes.size(), complex.name()))
+            .toList();
+        return new NoticeComplexes(complexes, photos);
+    }
+
+    /** 단지 하나의 사진({@link ComplexPhotoRule}). 단지가 여럿이면 기관 단지명이 같은 이미지에서 고른다(-785) */
+    private @Nullable Photo findPhoto(List<ComplexImage> images, int complexCount, @Nullable String complexName) {
+        OptionalInt index = ComplexPhotoRule.findPhotoIndex(complexCount, complexName,
+            images.stream().<@Nullable String>map(ComplexImage::complexName).toList(),
             images.stream().map(ComplexImage::label).toList());
-        Photo photo = photoIndex.isEmpty() ? null : toPhoto(images.get(photoIndex.getAsInt()));
-        return new NoticeComplexes(complexes, photo);
+        return index.isEmpty() ? null : toPhoto(images.get(index.getAsInt()));
     }
 
     /** A9와 같은 서명 주소. 서명 설정이 없으면 주소 없이 문서 id만 준다 */
@@ -243,20 +254,40 @@ public class HouseLikeService {
     }
 
     /**
-     * 공고의 기관 단지 목록과 그 공고의 단지 사진.
+     * 공고의 기관 단지 목록과 단지마다의 사진.
      *
-     * @param photo {@link ComplexPhotoRule}이 고른 단지 사진(단지가 하나인 공고만). 없으면 null
+     * @param photos {@link ComplexPhotoRule}이 고른 단지 사진. {@code complexes}와 같은 순서이고, 없으면 그 자리가 null
      */
-    private record NoticeComplexes(List<NoticeComplex> complexes, @Nullable Photo photo) {
+    private record NoticeComplexes(List<NoticeComplex> complexes, List<@Nullable Photo> photos) {
 
-        /** 모집단위 이름으로 기관 단지를 잇는다({@link ComplexMatchRule}). 이을 수 없으면 비어 있다 */
-        Optional<Complex> findComplex(@Nullable String unitName) {
-            List<@Nullable String> names = complexes.stream().<@Nullable String>map(NoticeComplex::name).toList();
-            OptionalInt index = ComplexMatchRule.findComplexIndex(names, unitName);
+        /**
+         * 모집단위의 기관 단지. AI가 적재 때 이은 단지(A15 {@code complexIndex}, -785)가 있으면 그 단지이고, 없으면 모집단위
+         * 이름으로 잇는다({@link ComplexMatchRule}, SH·GH·매입과 잇지 못한 모집단위). 이을 수 없으면 비어 있다.
+         */
+        Optional<Complex> findComplex(@Nullable Unit unit) {
+            if (unit == null) {
+                return Optional.empty();
+            }
+            Integer linked = unit.complexIndex();
+            OptionalInt index = linked != null
+                ? indexOf(linked)
+                : ComplexMatchRule.findComplexIndex(
+                    complexes.stream().<@Nullable String>map(NoticeComplex::name).toList(), unit.name());
             if (index.isEmpty()) {
                 return Optional.empty();
             }
-            return Optional.of(HouseComplexAssembler.toComplex(complexes.get(index.getAsInt()), photo));
+            int position = index.getAsInt();
+            return Optional.of(HouseComplexAssembler.toComplex(complexes.get(position), photos.get(position)));
+        }
+
+        /** A28 순번이 {@code complexIndex}인 단지의 목록 자리 */
+        private OptionalInt indexOf(int complexIndex) {
+            for (int position = 0; position < complexes.size(); position++) {
+                if (complexes.get(position).complexIndex() == complexIndex) {
+                    return OptionalInt.of(position);
+                }
+            }
+            return OptionalInt.empty();
         }
     }
 }

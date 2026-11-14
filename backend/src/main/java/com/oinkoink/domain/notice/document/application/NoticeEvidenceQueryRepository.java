@@ -82,6 +82,7 @@ public interface NoticeEvidenceQueryRepository {
      * @param sourceUrl 기관 원문 이미지 주소
      * @param houseType 주택형 기관 원값(예: 31A(청년)·49A·36L·29S). 한 장에 모든 형이 있으면 null
      * @param complexName 평면도가 속한 단지 이름 원값(-628). 모르면 null
+     * @param complexIndex {@code complexName}과 글자까지 같은 기관 단지(A28)의 순번(-785). 같은 이름 단지가 없거나 둘 이상이면 null
      */
     record NoticeFloorPlan(
         String fileId,
@@ -89,7 +90,8 @@ public interface NoticeEvidenceQueryRepository {
         @Nullable String objectKey,
         String sourceUrl,
         @Nullable String houseType,
-        @Nullable String complexName) {
+        @Nullable String complexName,
+        @Nullable Integer complexIndex) {
     }
 
     /**

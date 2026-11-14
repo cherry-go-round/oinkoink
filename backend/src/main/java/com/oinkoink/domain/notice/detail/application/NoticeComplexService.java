@@ -51,19 +51,18 @@ public class NoticeComplexService {
             .orElseThrow(() -> new NoticeDetailNotFoundException(noticeId));
         long versionId = version.noticeVersionId();
         List<NoticeComplex> complexes = complexQueryRepository.findComplexes(versionId);
-        // 사진은 단지가 하나일 때만 고르므로 그 단지에만 붙는다
-        Photo photo = findPhoto(versionId, complexes.size());
+        List<ComplexImage> images = complexes.isEmpty()
+            ? List.of()
+            : complexQueryRepository.findComplexImages(versionId);
+        // 단지가 여럿이면 단지명이 같은 이미지에서 단지마다 고른다(-785)
         return new NoticeComplexesResponse(noticeId, complexes.stream()
-            .map(complex -> toComplex(complex, photo))
+            .map(complex -> toComplex(complex, findPhoto(images, complexes.size(), complex.name())))
             .toList());
     }
 
-    private @Nullable Photo findPhoto(long versionId, int complexCount) {
-        if (complexCount != 1) {
-            return null;
-        }
-        List<ComplexImage> images = complexQueryRepository.findComplexImages(versionId);
-        OptionalInt index = ComplexPhotoRule.findPhotoIndex(complexCount,
+    private @Nullable Photo findPhoto(List<ComplexImage> images, int complexCount, @Nullable String complexName) {
+        OptionalInt index = ComplexPhotoRule.findPhotoIndex(complexCount, complexName,
+            images.stream().<@Nullable String>map(ComplexImage::complexName).toList(),
             images.stream().map(ComplexImage::label).toList());
         if (index.isEmpty()) {
             return null;
@@ -78,6 +77,7 @@ public class NoticeComplexService {
     private static Complex toComplex(NoticeComplex complex, @Nullable Photo photo) {
         Coordinates coordinates = complex.coordinates();
         return new Complex(
+            complex.complexIndex(),
             complex.name(),
             complex.address(),
             coordinates == null ? null : coordinates.latitude(),

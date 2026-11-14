@@ -77,7 +77,7 @@ class NoticeEvidenceControllerTest {
     @Test
     void floorPlansShowSourceAndSignedImageAndUnknownNoticeIsNotFound() throws Exception {
         when(fileService.getFloorPlans("N-1")).thenReturn(new NoticeFloorPlansResponse("N-1", List.of(
-            new FloorPlanItem("DOC-a", "31A(청년)", "정선사북 행복주택", "31A.jpg", "LH청약플러스",
+            new FloorPlanItem("DOC-a", "31A(청년)", "정선사북 행복주택", 0, "31A.jpg", "LH청약플러스",
                 "https://apply.lh.or.kr/upload/a.jpg", "https://bucket/raw/a.jpg?X-Amz-Signature=x",
                 OffsetDateTime.parse("2026-11-10T10:05:00+09:00")))));
         when(fileService.getFloorPlans("N-none")).thenThrow(new NoticeDetailNotFoundException("N-none"));

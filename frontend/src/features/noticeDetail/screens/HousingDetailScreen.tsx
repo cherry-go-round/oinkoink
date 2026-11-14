@@ -71,12 +71,13 @@ export function HousingDetailScreen({
   // 위치(A28)는 부가 정보라 실패하면 칸만 뺀다. 주택 탭에서 이미 받았으면 다시 부르지 않는다.
   const complexesRequest = useNoticeComplexes(noticeId);
   const unitName = detail?.unit?.name ?? null;
+  const unitComplexIndex = detail?.unit?.complexIndex ?? null;
   const unitComplex = useMemo(
     () =>
       unitName && complexesRequest.data
-        ? findComplexForUnit(complexesRequest.data.complexes, unitName)
+        ? findComplexForUnit(complexesRequest.data.complexes, unitName, unitComplexIndex)
         : null,
-    [unitName, complexesRequest.data],
+    [unitName, unitComplexIndex, complexesRequest.data],
   );
   const unitComplexes = useMemo(() => (unitComplex ? [unitComplex] : []), [unitComplex]);
   // 코드뿐인 이름(「B04-1」)에는 기관 단지명을 붙여 보인다(-767). 찜·평면도는 원래 이름으로 찾는다.

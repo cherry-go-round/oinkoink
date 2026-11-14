@@ -204,14 +204,24 @@ export function getBlockCode(name: string): string | null {
 }
 
 /**
- * 모집단위(A15)에 맞는 기관 단지(A28) 하나. 블록 번호가 같은 단지가 딱 하나면 그 단지, 아니면 이름의 지명 부분이
- * 서로 포함되는 단지가 딱 하나면 그 단지, 하나도 맞지 않는데 공고의 단지가 하나뿐이면 그 단지다. 여럿이 맞거나
+ * 모집단위(A15)에 맞는 기관 단지(A28) 하나. 서버가 이은 단지(`complexIndex`, -785)가 있으면 그 단지다.
+ * 없으면(SH·GH·매입, 서버가 잇지 못한 모집단위) 이름으로 맞춘다. 블록 번호가 같은 단지가 딱 하나면 그 단지, 아니면 이름의
+ * 지명 부분이 서로 포함되는 단지가 딱 하나면 그 단지, 하나도 맞지 않는데 공고의 단지가 하나뿐이면 그 단지다. 여럿이 맞거나
  * 고를 수 없으면 null(잘못된 위치를 보여 주지 않는다).
  */
 export function findComplexForUnit(
   complexes: readonly NoticeComplex[],
   unitName: string,
+  complexIndex: number | null = null,
 ): NoticeComplex | null {
+  if (complexIndex !== null) {
+    const linked = complexes.find(
+      (complex, position) => (complex.complexIndex ?? position) === complexIndex,
+    );
+    if (linked) {
+      return linked;
+    }
+  }
   const unitBlock = getBlockCode(unitName);
   if (unitBlock) {
     const sameBlock = complexes.filter((complex) => getBlockCode(complex.name ?? '') === unitBlock);

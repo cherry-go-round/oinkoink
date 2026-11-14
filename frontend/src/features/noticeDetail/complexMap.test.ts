@@ -187,6 +187,20 @@ describe('처음 고르기·종류 유지', () => {
 });
 
 describe('findComplexForUnit', () => {
+  it('서버가 이은 단지 순번이 있으면 이름과 상관없이 그 단지다(-785)', () => {
+    const complexes: NoticeComplex[] = [
+      { complexIndex: 0, name: '평택고덕AB-10(공임리츠) Ab-10' },
+      { complexIndex: 1, name: '평택고덕국제화계획 Aab1(공임리츠) A-1' },
+    ];
+
+    expect(findComplexForUnit(complexes, '고덕 A-10', 0)).toBe(complexes[0]);
+    expect(findComplexForUnit(complexes, '고덕 A-10', 1)).toBe(complexes[1]);
+    // 순번이 목록에 없으면 이름으로 맞춘다(지명이 둘에 걸려 고르지 않는다)
+    expect(findComplexForUnit(complexes, '고덕', 5)).toBeNull();
+    // 순번 칸이 없는 옛 응답은 목록 자리로 본다
+    expect(findComplexForUnit([{ name: '가' }, { name: '나' }], '다', 1)?.name).toBe('나');
+  });
+
   const guri: NoticeComplex = { name: '구리갈매(09,보금4) S1' };
   const dasan: NoticeComplex = { name: '다산 진건 A1 행복주택' };
 
