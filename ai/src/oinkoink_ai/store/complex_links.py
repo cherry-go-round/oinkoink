@@ -1,0 +1,549 @@
+"""모집단위·주택형을 공고 단지·공급 주택형에 잇기(784).
+
+추출 모집단위 이름(「고덕 A-10」)과 기관 단지 이름(「평택고덕AB-10(공임리츠) Ab-10」),
+추출 주택형(`084.9700A`·`26`)과 LH 공급 주택형(`84.9700A`·`26(고령자)`)은 표기가 다르다.
+적재할 때 규칙으로 한 번 맞춰 연결 표(`recruitment_unit_complex_link`·`house_type_complex_link`)에
+저장한다. 못 맞추면 행을 두지 않는다. 잘못된 단지·금액을 보여 주는 것보다 없는 편이 낫다.
+
+- 단지: BE `ComplexMatchRule`(-608·-636)을 옮기고 두 규칙을 더했다. 전체 이름이 포함 관계
+  (「경산삼주봉황1」 ↔ 「…1차」), 블록 숫자가 같고 글자가 포함 관계(「A-10」 ↔ 「AB-10」).
+- 주택형: LH 공급 행은 신청 계층별로 나뉘어 있다(「26(고령자)」·「26(청년)」).
+  괄호를 뺀 키(`build_house_type_key`)로 같은 주택형을 묶고, 그 키로 잇는다.
+
+대상은 LH 공고다. 단지·주택형 정답 목록(공급정보)이 LH에만 있다.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+import psycopg
+from psycopg.rows import dict_row
+
+# ---- 단지 맞추기(BE ComplexMatchRule)
+
+# 상품·블록 표기라 지명 비교에서 빼는 말. BE·FE 목록과 같다
+_NAME_NOISE_WORDS = (
+    "통합공공임대",
+    "공공임대",
+    "국민임대",
+    "영구임대",
+    "행복주택",
+    "아파트",
+    "역세권",
+    "블록",
+    "단지",
+)
+_FULL_NAME_NOISE_WORDS = ("경기행복주택", *_NAME_NOISE_WORDS)
+_SEOUL_REITS = re.compile(r"서울리츠\d*호")
+_NON_NAME_CHARACTER = re.compile(r"[^가-힣a-z0-9]")
+_PARENTHESES = re.compile(r"\([^)]*\)")
+_NON_HANGUL = re.compile(r"[^가-힣]")
+# 영문 1~3자 + (하이픈) + 숫자(+ 하이픈 숫자). 예: B-4, B2, A-10, Aab1, RH10-2
+_BLOCK_CODE = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]{1,3})-?(\d{1,3}(?:-\d{1,2})?)(?![0-9])")
+_MIN_CORE_LENGTH = 2
+# 전체 이름 포함 관계로 맞출 때 짧은 이름(「고덕」)이 여러 단지에 걸리지 않게 하는 최소 길이
+_MIN_CONTAINED_LENGTH = 4
+
+
+class UnitMatchMethod(StrEnum):
+    """모집단위 → 단지를 맞춘 규칙(DB `recruitment_unit_complex_link.match_method`)."""
+
+    FULL_NAME = "FULL_NAME"  # 상품 표기를 뺀 전체 이름이 같거나 포함 관계
+    NAME_CORE = "NAME_CORE"  # 지명이 서로 포함됨
+    ONLY_COMPLEX = "ONLY_COMPLEX"  # 공고의 단지가 하나뿐
+    BLOCK_CODE = "BLOCK_CODE"  # 블록 코드가 같음
+
+
+def _build_full_name(name: str | None) -> str:
+    """리츠 표기·공백·괄호·기호·상품 표기를 뺀 소문자 이름. 괄호 안 글자와 영문·숫자는 남긴다."""
+    text = _NON_NAME_CHARACTER.sub("", _SEOUL_REITS.sub("", (name or "").lower()))
+    for word in _FULL_NAME_NOISE_WORDS:
+        text = text.replace(word, "")
+    return text
+
+
+def _build_name_core(name: str | None) -> str:
+    """괄호 안·한글 아닌 글자·상품 표기를 뺀 지명."""
+    text = _NON_HANGUL.sub("", _PARENTHESES.sub("", name or ""))
+    for word in _NAME_NOISE_WORDS:
+        text = text.replace(word, "")
+    return text
+
+
+def _list_block_codes(name: str | None) -> list[tuple[str, str]]:
+    """이름 안의 블록 코드 (글자 대문자, 숫자). 괄호 안도 본다. 예: 「AB-10」 → ("AB", "10")."""
+    return [
+        (m.group(1).upper(), m.group(2).replace("-", "")) for m in _BLOCK_CODE.finditer(name or "")
+    ]
+
+
+def _find_single(indexes: Sequence[int]) -> int | None:
+    return indexes[0] if len(indexes) == 1 else None
+
+
+def find_complex_index(
+    complex_names: Sequence[str | None], unit_name: str | None
+) -> tuple[int, UnitMatchMethod] | None:
+    """모집단위 이름에 맞는 단지 순번(0부터)과 규칙. 고를 수 없으면 None.
+
+    1. 전체 이름이 같은 단지가 하나
+    2. 전체 이름이 포함 관계인 단지가 하나
+    3. 지명이 서로 포함되는 단지가 하나
+    4. 지명이 하나도 안 맞고 단지가 하나뿐
+    5. 후보 중 블록 코드가 같은 단지가 하나
+    6. 후보 중 블록 숫자가 같고 글자가 포함 관계인 단지가 하나
+
+    2·6은 BE 규칙에 없는 것을 더했다. 나머지 순서는 BE와 같다. 1~3에서는 양쪽 블록 코드의 숫자가
+    다르면 후보에서 뺀다(`_has_same_block`).
+    """
+    if not complex_names:
+        return None
+    unit_blocks = _list_block_codes(unit_name)
+    unit_full = _build_full_name(unit_name)
+    if len(unit_full) >= _MIN_CORE_LENGTH:
+        fulls = [_build_full_name(name) for name in complex_names]
+        same = _find_single([i for i, full in enumerate(fulls) if full == unit_full])
+        if same is not None:
+            return same, UnitMatchMethod.FULL_NAME
+        if len(unit_full) >= _MIN_CONTAINED_LENGTH:
+            contained = _find_single(
+                [
+                    i
+                    for i, full in enumerate(fulls)
+                    if len(full) >= _MIN_CONTAINED_LENGTH
+                    and (unit_full in full or full in unit_full)
+                    and _has_same_block(unit_blocks, complex_names[i])
+                ]
+            )
+            if contained is not None:
+                return contained, UnitMatchMethod.FULL_NAME
+    unit_core = _build_name_core(unit_name)
+    name_matched: list[int] = []
+    if len(unit_core) >= _MIN_CORE_LENGTH:
+        for index, name in enumerate(complex_names):
+            core = _build_name_core(name)
+            if (
+                len(core) >= _MIN_CORE_LENGTH
+                and (core in unit_core or unit_core in core)
+                and _has_same_block(unit_blocks, name)
+            ):
+                name_matched.append(index)
+    if len(name_matched) == 1:
+        return name_matched[0], UnitMatchMethod.NAME_CORE
+    if not name_matched and len(complex_names) == 1:
+        return 0, UnitMatchMethod.ONLY_COMPLEX
+    candidates = name_matched or list(range(len(complex_names)))
+    found = _find_by_block_code(complex_names, candidates, unit_blocks)
+    return (found, UnitMatchMethod.BLOCK_CODE) if found is not None else None
+
+
+def _has_same_block(unit_blocks: Sequence[tuple[str, str]], complex_name: str | None) -> bool:
+    """양쪽에 블록 코드가 있으면 숫자가 같은 코드가 하나는 있어야 한다. 한쪽이라도 없으면 참.
+
+    BE 규칙에 없는 것을 더했다. 지명만 같은 다른 블록을 막는다
+    (「남양주별내 A1-2」 ↔ 「남양주별내 A24BL」).
+    """
+    complex_blocks = _list_block_codes(complex_name)
+    if not unit_blocks or not complex_blocks:
+        return True
+    return any(
+        digits == unit_digits for _, digits in complex_blocks for _, unit_digits in unit_blocks
+    )
+
+
+def _find_by_block_code(
+    complex_names: Sequence[str | None],
+    candidates: Sequence[int],
+    unit_blocks: Sequence[tuple[str, str]],
+) -> int | None:
+    """블록 코드가 같은 후보가 하나면 그 단지.
+
+    같은 코드가 없으면 숫자가 같고 글자가 포함 관계인 후보가 하나일 때 그 단지다.
+    """
+    if not unit_blocks:
+        return None
+    unit_codes = {letters + digits for letters, digits in unit_blocks}
+    exact = [
+        i
+        for i in candidates
+        if unit_codes
+        & {letters + digits for letters, digits in _list_block_codes(complex_names[i])}
+    ]
+    if exact:
+        return _find_single(exact)
+    loose = [
+        i
+        for i in candidates
+        if any(
+            digits == unit_digits and (letters in unit_letters or unit_letters in letters)
+            for letters, digits in _list_block_codes(complex_names[i])
+            for unit_letters, unit_digits in unit_blocks
+        )
+    ]
+    return _find_single(loose)
+
+
+# ---- 주택형 맞추기
+
+# 주택형 이름 뒤의 대상 표기. 「26A-1형[고령자(주거약자용)]」처럼 대괄호 안에 괄호가 들기도 한다
+_BRACKETS = re.compile(r"\[[^\]]*\]")
+# 앞 0·정수·소수·글자(+ 「-1」 같은 꼬리). 예: 084.9700A → (84, .9700, A), 31A-1 → (31, -, A-1)
+_HOUSE_TYPE = re.compile(r"^0*(\d+)(\.\d+)?([A-Za-z]*(?:-\d+)?)")
+# 한 이름에 주택형이 여럿일 때의 구분(「26A/26B」, 「31B,S」, 「26C 36A」)
+_PIECE_SPLIT = re.compile(r"[/,·\s]+")
+
+
+class HouseTypeMatchMethod(StrEnum):
+    """주택형을 맞춘 규칙(DB `house_type_complex_link.match_method`). 약한 순서는 아래로."""
+
+    SAME_TEXT = "SAME_TEXT"  # 괄호·「형」·공백을 뺀 원값이 같음
+    SAME_KEY = "SAME_KEY"  # 주택형 키가 같음
+    SAME_AREA = "SAME_AREA"  # 전용면적(소수 2자리)과 글자가 같음
+    ONLY_NUMBER = "ONLY_NUMBER"  # 같은 정수의 주택형이 단지에 하나뿐
+
+
+_METHOD_ORDER = list(HouseTypeMatchMethod)
+
+
+def _list_house_type_pieces(text: str) -> list[str]:
+    """괄호·대괄호 안(대상 표기)을 빼고 주택형 조각으로 나눈다. 「형」을 빼고 영문은 대문자로."""
+    plain = _PARENTHESES.sub(" ", _BRACKETS.sub(" ", text))
+    return [p.replace("형", "").upper() for p in _PIECE_SPLIT.split(plain) if p.replace("형", "")]
+
+
+def _strip_house_type(text: str) -> str:
+    """조각을 「/」로 이은 원값. 원값끼리 비교할 때 쓴다."""
+    return "/".join(_list_house_type_pieces(text))
+
+
+def _build_piece_key(piece: str) -> str | None:
+    match = _HOUSE_TYPE.match(piece)
+    if match is None:
+        return None
+    number, decimals, letters = match.groups()
+    if decimals:
+        return f"{int(number) + float(decimals):.2f}{letters}"
+    return f"{int(number)}{letters}"
+
+
+def build_house_type_key(house_type: str) -> str | None:
+    """공급 주택형 원값의 키. 신청 계층 표기를 빼서 같은 주택형이 같은 키가 된다.
+
+    숫자로 시작하지 않는 조각이 있으면 None이다.
+
+    예: 「26(고령자)」·「26(청년)」 → 26, 「16A형(대학생, 청년)」 → 16A, 「84.9700A」 → 84.97A,
+    「31A-1형(주거약자)」 → 31A-1, 「21Aa/21Ab(…)」 → 21AA/21AB.
+    """
+    keys = [_build_piece_key(p) for p in _list_house_type_pieces(house_type)]
+    if not keys or any(k is None for k in keys):
+        return None
+    return "/".join(k for k in keys if k is not None)
+
+
+@dataclass(frozen=True)
+class SupplyHouseType:
+    """맞출 대상인 단지의 공급 주택형 한 줄."""
+
+    house_type: str
+    exclusive_area: float | None
+    key: str | None
+
+
+def _key_number(key: str) -> int | None:
+    match = re.match(r"^(\d+)", key)
+    return int(match.group(1)) if match else None
+
+
+def find_house_type_keys(
+    house_type: str, supply: Sequence[SupplyHouseType]
+) -> tuple[list[str], HouseTypeMatchMethod] | None:
+    """추출 주택형(여럿일 수 있음: 「26A/26B」, 「31B,S」)에 맞는 공급 주택형 키들과 가장 약한 규칙.
+
+    조각마다 하나의 키로 맞아야 성공이다. 하나라도 못 맞추면 None.
+    """
+    stripped = _strip_house_type(house_type)
+    same_text = sorted(
+        {s.key for s in supply if s.key and _strip_house_type(s.house_type) == stripped}
+    )
+    if len(same_text) == 1:
+        return same_text, HouseTypeMatchMethod.SAME_TEXT
+    keys: list[str] = []
+    methods: list[HouseTypeMatchMethod] = []
+    previous_number = ""
+    for raw in _list_house_type_pieces(house_type):
+        piece = raw if raw[0].isdigit() else previous_number + raw  # 「31B,S」의 S → 31S
+        found = _find_piece_key(piece, supply)
+        if found is None:
+            return None
+        keys.append(found[0])
+        methods.append(found[1])
+        number = re.match(r"^0*(\d+)", piece)
+        previous_number = number.group(1) if number else previous_number
+    if not keys:
+        return None
+    weakest = max(methods, key=_METHOD_ORDER.index)
+    return sorted(set(keys), key=keys.index), weakest
+
+
+def _find_piece_key(
+    piece: str, supply: Sequence[SupplyHouseType]
+) -> tuple[str, HouseTypeMatchMethod] | None:
+    key = _build_piece_key(piece)
+    if key is None:
+        return None
+    supply_keys = {s.key for s in supply if s.key}
+    if key in supply_keys:
+        return key, HouseTypeMatchMethod.SAME_KEY
+    match = _HOUSE_TYPE.match(piece)
+    if match and match.group(2):  # 소수가 있으면 전용면적으로 맞춘다
+        area = int(match.group(1)) + float(match.group(2))
+        letters = match.group(3)
+        by_area = {
+            s.key
+            for s in supply
+            if s.key
+            and s.exclusive_area is not None
+            and round(s.exclusive_area, 2) == round(area, 2)
+            and s.key.endswith(letters)
+        }
+        if len(by_area) == 1:
+            return by_area.pop(), HouseTypeMatchMethod.SAME_AREA
+        return None
+    number = _key_number(key)
+    same_number = {k for k in supply_keys if _key_number(k) == number}
+    if len(same_number) == 1:
+        return same_number.pop(), HouseTypeMatchMethod.ONLY_NUMBER
+    return None
+
+
+# ---- DB 저장
+
+# 다시 받을 때 줄어든 주택형 행은 지우지 못해 남는다(783).
+# 단지의 가장 최근 저장보다 이만큼 이전이면 옛 행이다
+_STALE_HOUSE_TYPE = "10 minutes"
+
+
+@dataclass
+class ComplexLinkSummary:
+    """한 공고 버전을 맞춘 결과. 로그·`link-complexes` 집계용."""
+
+    notice_version_id: str
+    units: Counter[str] = field(default_factory=Counter)  # 규칙별 수, 못 맞춘 것은 "UNMATCHED"
+    house_types: Counter[str] = field(default_factory=Counter)
+    unit_links: list[tuple[int, int, UnitMatchMethod, str]] = field(default_factory=list)
+    house_type_links: list[tuple[str, int, int, str, HouseTypeMatchMethod]] = field(
+        default_factory=list
+    )
+    keys_filled: int = 0
+
+
+def save_complex_links(
+    conn: psycopg.Connection, notice_version_id: str, *, apply: bool = True
+) -> ComplexLinkSummary | None:
+    """공고 버전(계약 id NV-…)의 공개 차수를 단지·공급 주택형에 맞춰 연결 행을 저장한다.
+
+    LH 공고가 아니거나, 공개 차수·단지가 없으면 None. `apply`가 아니면 맞추기만 하고 쓰지 않는다.
+    같은 차수를 다시 돌리면 같은 행을 덮어쓴다.
+    새 규칙에서 못 맞추게 된 옛 연결 행은 지우지 못해 남는다.
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT v.notice_version_id AS pk, v.rule_revision, n.agency
+            FROM notice_version v JOIN notice n ON n.notice_id = v.notice_id
+            WHERE v.source_notice_version_id = %s
+            """,
+            (notice_version_id,),
+        )
+        version = cur.fetchone()
+        if version is None or version["rule_revision"] is None or version["agency"] != "LH":
+            return None
+        cur.execute(
+            "SELECT notice_complex_id, name FROM notice_complex WHERE notice_version_id = %s"
+            " ORDER BY complex_order",
+            (version["pk"],),
+        )
+        complexes = cur.fetchall()
+        if not complexes:
+            return None
+        summary = ComplexLinkSummary(notice_version_id)
+        supply = _list_supply_house_types(cur, [c["notice_complex_id"] for c in complexes])
+        if apply:
+            summary.keys_filled = _update_missing_keys(cur, supply)
+        scope = (version["pk"], version["rule_revision"])
+        unit_complex = _build_unit_links(cur, scope, complexes, summary)
+        _build_house_type_links(cur, scope, complexes, supply, unit_complex, summary)
+        if apply:
+            _save_links(cur, summary)
+    return summary
+
+
+def _list_supply_house_types(
+    cur: psycopg.Cursor[dict], complex_ids: list[int]
+) -> dict[int, list[tuple[int, SupplyHouseType]]]:
+    """단지 id → (주택형 행 id, 공급 주택형). 다시 받을 때 남은 옛 행은 뺀다."""
+    cur.execute(
+        f"""
+        SELECT t.notice_complex_house_type_id AS id, t.notice_complex_id, t.house_type,
+               t.exclusive_area, t.house_type_key
+        FROM notice_complex_house_type t
+        JOIN (SELECT notice_complex_id, max(collected_at) AS latest
+              FROM notice_complex_house_type WHERE notice_complex_id = ANY(%s)
+              GROUP BY notice_complex_id) m ON m.notice_complex_id = t.notice_complex_id
+        WHERE t.collected_at >= m.latest - interval '{_STALE_HOUSE_TYPE}'
+        ORDER BY t.notice_complex_id, t.row_order
+        """,
+        (complex_ids,),
+    )
+    result: dict[int, list[tuple[int, SupplyHouseType]]] = {}
+    for row in cur.fetchall():
+        area = float(row["exclusive_area"]) if row["exclusive_area"] is not None else None
+        key = row["house_type_key"] or build_house_type_key(row["house_type"])
+        house = SupplyHouseType(row["house_type"], area, key)
+        result.setdefault(row["notice_complex_id"], []).append((row["id"], house))
+    return result
+
+
+def _update_missing_keys(
+    cur: psycopg.Cursor[dict], supply: dict[int, list[tuple[int, SupplyHouseType]]]
+) -> int:
+    """784 전에 저장한 주택형 행의 키를 채운다."""
+    cur.execute(
+        "SELECT notice_complex_house_type_id FROM notice_complex_house_type"
+        " WHERE notice_complex_id = ANY(%s) AND house_type_key IS NULL",
+        (list(supply),),
+    )
+    missing = {row["notice_complex_house_type_id"] for row in cur.fetchall()}
+    filled = 0
+    for rows in supply.values():
+        for row_id, house in rows:
+            if row_id in missing and house.key:
+                cur.execute(
+                    "UPDATE notice_complex_house_type SET house_type_key = %s"
+                    " WHERE notice_complex_house_type_id = %s",
+                    (house.key, row_id),
+                )
+                filled += 1
+    return filled
+
+
+def _build_unit_links(
+    cur: psycopg.Cursor[dict],
+    scope: tuple[int, int],
+    complexes: list[dict],
+    summary: ComplexLinkSummary,
+) -> dict[int, int]:
+    """단지형 모집단위를 단지에 맞춘다. 돌려주는 값은 모집단위 id → 단지 id."""
+    cur.execute(
+        "SELECT recruit_unit_id, name, unit_kind FROM recruitment_unit"
+        " WHERE notice_version_id = %s AND rule_revision = %s ORDER BY recruit_unit_id",
+        scope,
+    )
+    names = [c["name"] for c in complexes]
+    linked: dict[int, int] = {}
+    for unit in cur.fetchall():
+        if unit["unit_kind"] != "COMPLEX":
+            continue
+        found = find_complex_index(names, unit["name"])
+        if found is None:
+            summary.units["UNMATCHED"] += 1
+            continue
+        index, method = found
+        complex_row = complexes[index]
+        linked[unit["recruit_unit_id"]] = complex_row["notice_complex_id"]
+        summary.units[method] += 1
+        summary.unit_links.append(
+            (unit["recruit_unit_id"], complex_row["notice_complex_id"], method, complex_row["name"])
+        )
+    return linked
+
+
+def _build_house_type_links(
+    cur: psycopg.Cursor[dict],
+    scope: tuple[int, int],
+    complexes: list[dict],
+    supply: dict[int, list[tuple[int, SupplyHouseType]]],
+    unit_complex: dict[int, int],
+    summary: ComplexLinkSummary,
+) -> None:
+    """배정·임대조건 행의 주택형을 공급 주택형 키에 맞춘다.
+
+    - 모집단위가 단지에 이어졌으면 그 단지에서만 찾는다.
+    - 모집단위가 없으면(공고 전체 행) 그 주택형이 있는 단지마다 잇는다.
+    - 모집단위가 있는데 단지를 못 맞췄으면, 주택형이 맞는 단지가 하나일 때만 잇는다.
+    """
+    cur.execute(
+        """
+        SELECT 'ALLOCATION' AS kind, supply_allocation_id AS id, recruit_unit_id, house_type
+        FROM supply_allocation
+        WHERE notice_version_id = %s AND rule_revision = %s AND house_type IS NOT NULL
+        UNION ALL
+        SELECT 'RENT', rent_condition_id, recruit_unit_id, payload_json->>'house_type'
+        FROM rental_terms
+        WHERE notice_version_id = %s AND rule_revision = %s
+          AND payload_json->>'house_type' IS NOT NULL
+        ORDER BY 1, 2
+        """,
+        (*scope, *scope),
+    )
+    complex_ids = [c["notice_complex_id"] for c in complexes]
+    for row in cur.fetchall():
+        unit_id = row["recruit_unit_id"]
+        if unit_id in unit_complex:
+            targets = [unit_complex[unit_id]]
+        else:
+            targets = complex_ids
+        matches = []
+        for complex_id in targets:
+            houses = [house for _, house in supply.get(complex_id, [])]
+            found = find_house_type_keys(row["house_type"], houses) if houses else None
+            if found is not None:
+                matches.append((complex_id, found))
+        if unit_id is not None and unit_id not in unit_complex and len(matches) > 1:
+            matches = []
+        if not matches:
+            summary.house_types[f"{row['kind']}_UNMATCHED"] += 1
+            continue
+        for complex_id, (keys, method) in matches:
+            summary.house_types[f"{row['kind']}_{method}"] += 1
+            summary.house_type_links.append(
+                (row["kind"], row["id"], complex_id, ",".join(keys), method)
+            )
+
+
+def _save_links(cur: psycopg.Cursor[dict], summary: ComplexLinkSummary) -> None:
+    for unit_id, complex_id, method, name in summary.unit_links:
+        cur.execute(
+            """
+            INSERT INTO recruitment_unit_complex_link
+                (recruit_unit_id, notice_complex_id, match_method, complex_name)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (recruit_unit_id) DO UPDATE SET
+                notice_complex_id = EXCLUDED.notice_complex_id,
+                match_method = EXCLUDED.match_method,
+                complex_name = EXCLUDED.complex_name,
+                linked_at = clock_timestamp()
+            """,
+            (unit_id, complex_id, str(method), name or ""),
+        )
+    for kind, row_id, complex_id, key, method in summary.house_type_links:
+        allocation_id = row_id if kind == "ALLOCATION" else None
+        rent_id = row_id if kind == "RENT" else None
+        cur.execute(
+            """
+            INSERT INTO house_type_complex_link
+                (supply_allocation_id, rent_condition_id, notice_complex_id, house_type_key,
+                 match_method)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (supply_allocation_id, rent_condition_id, notice_complex_id) DO UPDATE SET
+                house_type_key = EXCLUDED.house_type_key,
+                match_method = EXCLUDED.match_method,
+                linked_at = clock_timestamp()
+            """,
+            (allocation_id, rent_id, complex_id, key[:64], str(method)),
+        )
