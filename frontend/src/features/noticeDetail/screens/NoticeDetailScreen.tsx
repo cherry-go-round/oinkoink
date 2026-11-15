@@ -138,7 +138,8 @@ export function NoticeDetailScreen({
     handleStickyBarLayout,
   } = useSectionScroll(hasStickyBar);
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
-  // 처음 열 탭: 그 영역을 잰 뒤 한 번만 옮긴다. 영역 높이를 재면 다시 그려져 그때 다시 시도한다.
+  // 처음 열 탭: 그 영역을 잰 뒤 옮긴다. 영역 높이를 재면 다시 그려져 그때 다시 시도한다.
+  // 옮긴 뒤 위 영역 내용이 늦게 와 목표가 밀리는 건 useSectionScroll이 따라가며 맞춘다(-819).
   const isInitialTabAppliedRef = useRef(initialTab === undefined || initialTab === 'analysis');
   useEffect(() => {
     if (!isInitialTabAppliedRef.current && initialTab && handleTabPress(initialTab)) {
