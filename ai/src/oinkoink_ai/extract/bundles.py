@@ -228,6 +228,11 @@ _DOC_PROOF_TITLE = re.compile(r"증명서|확인서|입증|증빙")
 _DOC_HEAD_MAX_CHARS = 80
 _DOC_HEAD_AT = 30  # 빈칸 지운 머리 줄에서 서류 목록 제목이 시작하는 자리 상한
 _DOC_HEAD_TABLE_WITHIN = 3  # 머리 줄 뒤 이 조항 수 안에 표가 있어야 한다
+# 본문 문단 머리 줄은 뒤 목록 항목을 세지 않는다(806 LH 61190 「예비입주자 제출서류」
+# 뒤 「- …」 안내 8줄 다음에 표). 제목 머리 줄은 세는다(제주 청년매입
+# 「4 서류제출 대상자 접수서류 안내」 뒤 MyMy 그림 표)
+_DOC_HEAD_SKIP_AFTER = "paragraph"
+_DOC_HEAD_SKIPPED = "list"
 _DOC_HEAD_SUFFIX = "-H"
 # 머리 줄이 아닌 것: 주석 줄(「* 세대구성원의 범위를 확인하신 후 제출 서류 시 …」 LH 931), 서식 제목
 # (「심사서류제출 신청서」 SH 299476), 제출 방법·작성 안내(「■ 심사서류 제출방법」 SH 310650)
@@ -716,9 +721,10 @@ def _build_doc_bundles(
 def _list_doc_head_tail(bundle: Bundle, index: _Index) -> list[str] | None:
     """서류 목록 머리 줄부터 묶음 끝까지의 조항. 없으면 None.
 
-    머리 줄은 짧고 앞부분에 서류 목록 제목이 있으며, 바로 뒤 몇 조항 안에 표가 있다. 뒤 조항에
-    서류 이름이 여럿 나올 때만 본다. 서식 절은 보지 않는다. 유의사항 문장(「제출서류 미비 시 …」)이
-    머리 줄로 잡히지 않게 한다.
+    머리 줄은 짧고 앞부분에 서류 목록 제목이 있으며, 바로 뒤 몇 조항 안에 표가 있다. 머리 줄이
+    본문 문단이면 그 사이의 목록 항목은 세지 않는다(806). 뒤 조항에 서류 이름이 여럿 나올 때만
+    본다. 서식 절은 보지 않는다. 유의사항 문장(「제출서류 미비 시 …」)이 머리 줄로 잡히지 않게
+    한다.
     """
     if not bundle.section_path or _is_form_title(bundle.section_path[-1]):
         return None
@@ -732,7 +738,10 @@ def _list_doc_head_tail(bundle: Bundle, index: _Index) -> list[str] | None:
         if _DOC_HEAD_NOTE.match(compact) or _DOC_HEAD_NOT_LIST.match(rest):
             continue
         tail = bundle.clause_ids[n:]
-        near = tail[1 : 1 + _DOC_HEAD_TABLE_WITHIN]
+        after = tail[1:]
+        if index.extras[clause_id].category == _DOC_HEAD_SKIP_AFTER:
+            after = [cid for cid in after if index.extras[cid].category != _DOC_HEAD_SKIPPED]
+        near = after[:_DOC_HEAD_TABLE_WITHIN]
         if not any(index.extras[cid].category == "table" for cid in near):
             continue
         names = "\n".join(

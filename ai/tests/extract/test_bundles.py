@@ -1271,6 +1271,61 @@ def test_doc_head_needs_table_right_after(make_clause, make_document) -> None:
     assert _doc_ids(build_bundles(make_document(clauses))) == {}
 
 
+def test_doc_head_paragraph_skips_list_items_before_table(make_clause, make_document) -> None:
+    """806 LH 61190: 문단 머리 줄 뒤 「▌공통 안내사항」 문단과 「- …」 목록 8줄 다음에 표가 온다."""
+    from oinkoink_ai.parse.document import ClauseExtra
+
+    path = ["Ⅱ 신청자격 및 예비입주자 선정방법", "▌일정 및 장소"]
+    notes = [f"C-aaaaaaaa-{n:04d}" for n in range(5, 13)]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", path[1], path),
+        make_clause("C-aaaaaaaa-0002", "• 서류제출대상자는 등기우편으로 발송 " + _FILLER, path),
+        make_clause("C-aaaaaaaa-0003", "예비입주자 제출서류 (이후 발급분에 한함)", path),
+        make_clause("C-aaaaaaaa-0004", "▌공통 안내사항 [모든 서류는 주민등록번호 표기]", path),
+        *[make_clause(cid, "- 서류제출 기한 내 등기우편 미도달시 제외", path) for cid in notes],
+        make_clause("C-aaaaaaaa-0013", _DOC_ROWS, path),
+    ]
+    extras = {
+        "C-aaaaaaaa-0001": ClauseExtra(category="heading1"),
+        "C-aaaaaaaa-0003": ClauseExtra(category="paragraph"),
+        "C-aaaaaaaa-0004": ClauseExtra(category="paragraph"),
+        **{cid: ClauseExtra(category="list") for cid in notes},
+        "C-aaaaaaaa-0013": ClauseExtra(category="table"),
+    }
+
+    found = _doc_ids(build_bundles(make_document(clauses, extras=extras)))
+
+    assert found == {"DOC-B01-H": ["C-aaaaaaaa-0003", "C-aaaaaaaa-0004", *notes, "C-aaaaaaaa-0013"]}
+
+
+def test_doc_head_heading_counts_list_items(make_clause, make_document) -> None:
+    """806 제주 청년매입 「4 서류제출 대상자 접수서류 안내」: 제목 머리 줄은 목록 항목도 센다.
+
+    뒤 네 번째 조항인 MyMy 안내 그림 표를 서류 표로 보지 않는다.
+    """
+    from oinkoink_ai.parse.document import ClauseExtra
+
+    path = ["4 서류제출 대상자 접수서류 안내"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", path[0], path),
+        make_clause("C-aaaaaaaa-0002", "• 공고일 이후 발급한 서류만 인정", path),
+        make_clause("C-aaaaaaaa-0003", "• 주민등록표등본, 가족관계증명서 발급 시 " + _FILLER, path),
+        make_clause("C-aaaaaaaa-0004", "• 증빙서류 미제출 시 순위 및 가점 인정이 불가", path),
+        make_clause("C-aaaaaaaa-0005", "| MyMy서비스 이용 가이드 | 인감증명서 | 등본 |", path),
+    ]
+    extras = {
+        "C-aaaaaaaa-0001": ClauseExtra(category="heading1"),
+        "C-aaaaaaaa-0002": ClauseExtra(category="paragraph"),
+        "C-aaaaaaaa-0003": ClauseExtra(category="list"),
+        "C-aaaaaaaa-0004": ClauseExtra(category="paragraph"),
+        "C-aaaaaaaa-0005": ClauseExtra(category="table"),
+    }
+
+    found = _doc_ids(build_bundles(make_document(clauses, extras=extras)))
+
+    assert not any(bundle_id.endswith("-H") for bundle_id in found)
+
+
 def test_contract_guide_with_documents_makes_doc_bundle(make_clause, make_document) -> None:
     """652 LH 020932 「ㅇ 현장 계약 (별도안내)」: 제목에 서류가 없는 계약 지참 서류 표."""
     path = ["9. 당첨 발표 및 계약안내", "ㅇ 현장 계약 (별도안내)"]
