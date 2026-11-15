@@ -331,3 +331,34 @@ describe('저장된 주택형 키로 맞추기(-799)', () => {
     expect(listGroupFloorPlans(groups[0], plans).map((found) => found.fileId)).toEqual(['p16']);
   });
 });
+
+describe('겹치는 탭 이름(-810)', () => {
+  it('배정 기준 탭 이름이 겹치면 그 탭들만 배정 주택형 이름으로 보인다(오산 26D)', () => {
+    const rows = [
+      row('ga', {
+        houseType: '26D',
+        condition: { key: 'GROUP=GA', appliesToMe: null } as RentCondition,
+      }),
+      row('na', {
+        houseType: '26D',
+        condition: { key: 'GROUP=NA', appliesToMe: null } as RentCondition,
+      }),
+      row('36', { houseType: '36A' }),
+    ];
+    expect(
+      listHouseTypeGroups(rows, ['26D', '26D (주거약자용)', '36A']).map((group) => [
+        group.label,
+        group.likeHouseType,
+      ]),
+    ).toEqual([
+      ['26D', '26D'],
+      ['26D (주거약자용)', '26D (주거약자용)'],
+      ['36A', '36A'],
+    ]);
+  });
+
+  it('겹치지 않으면 행 이름 그대로다(배정 「17」 ↔ 행 「17A1」)', () => {
+    const rows = [row('a', { houseType: '17A1' })];
+    expect(listHouseTypeGroups(rows, ['17']).map((group) => group.label)).toEqual(['17A1']);
+  });
+});
