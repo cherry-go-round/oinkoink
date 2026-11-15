@@ -560,7 +560,8 @@ def _pick_best_schedules(items: list[ScheduleItem], report: NoticeData) -> list[
     공고 첫머리 일정 그림과 일정 표가 같은 일정을 함께 싣는다. 그림은 파싱 글자가 뒤섞여 날짜를
     다른 일정에 붙이기 쉽다(230 제주 실측: 예비자 순번 발표 12.14를 11.02로 읽음).
     일정 여럿이 한 조항에 몰린 가로 일정표는 칸이 밀리기 쉽다(SH 1쪽 표: 당첨자발표 1.29 → 2.10).
-    몰리지 않은 근거 → 표 행 근거 → 시각 있음 → 먼저 나온 것 순으로 고른다. 어느 쪽도 가릴 수 없으면
+    날짜 있음 → 몰리지 않은 근거 → 표 행 근거 → 시각 있음 → 먼저 나온 것 순으로 고른다(날짜는 812:
+    평택 가로 일정표의 신청 11.16이 날짜 없는 「청약 시간」 줄에 졌다). 어느 쪽도 가릴 수 없으면
     표 날짜를 쓰고 버린 후보를 처리 기록에 남긴다. 날짜가 같은 후보의 시각·단서는 살린다.
     내용이 같으면 그대로 둔다(뒤에서 합친다).
     """
@@ -588,11 +589,12 @@ def _pick_best_schedules(items: list[ScheduleItem], report: NoticeData) -> list[
     ]
 
 
-def _schedule_score(item: ScheduleItem, cited: Counter[str]) -> tuple[bool, bool, bool]:
+def _schedule_score(item: ScheduleItem, cited: Counter[str]) -> tuple[bool, bool, bool, bool]:
+    has_date = item.starts_at is not None or item.ends_at is not None
     crowded = any(cited[cid] >= _CROWDED_SCHEDULES for cid in item.evidence_clause_ids)
     from_row = any(_ROW_ID.search(cid) for cid in item.evidence_clause_ids)
     has_time = any(isinstance(v, datetime) for v in (item.starts_at, item.ends_at))
-    return not crowded, from_row, has_time
+    return has_date, not crowded, from_row, has_time
 
 
 def _fill_same_day(best: ScheduleItem, group: list[ScheduleItem]) -> ScheduleItem:
