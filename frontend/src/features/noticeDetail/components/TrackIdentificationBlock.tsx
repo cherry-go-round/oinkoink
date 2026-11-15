@@ -20,7 +20,8 @@ import type { AssessmentTrack } from '../types';
 interface TrackIdentificationBlockProps {
   track: AssessmentTrack;
   onInputPress: () => void;
-  onEvidencePress: (target: EvidenceTarget) => void;
+  /** 「공고문에서 확인하기 ›」. 공고문 파일이 없는 공고는 넘기지 않아 링크를 그리지 않는다(-813) */
+  onEvidencePress?: (target: EvidenceTarget) => void;
 }
 
 /**
@@ -42,21 +43,23 @@ export function TrackIdentificationBlock({
           <Text style={styles.description}>
             {'공고에서 이 유형의 조건이 분명하지 않아요.\n공고문을 직접 확인해 주세요.'}
           </Text>
-          <Pressable
-            accessibilityRole="link"
-            // 신청 구분 근거는 공고 근거(A8)다.
-            onPress={() =>
-              onEvidencePress({
-                subjectType: 'TRACK',
-                subjectId: track.trackId,
-                title: getTrackName(track),
-                result: 'NEEDS_REVIEW',
-              })
-            }
-            hitSlop={spacing[8]}
-          >
-            <LinkLabel label="공고문에서 보기" style={styles.link} />
-          </Pressable>
+          {onEvidencePress ? (
+            <Pressable
+              accessibilityRole="link"
+              // 신청 구분 근거는 공고 근거(A8)다.
+              onPress={() =>
+                onEvidencePress({
+                  subjectType: 'TRACK',
+                  subjectId: track.trackId,
+                  title: getTrackName(track),
+                  result: 'NEEDS_REVIEW',
+                })
+              }
+              hitSlop={spacing[8]}
+            >
+              <LinkLabel label="공고문에서 확인하기" style={styles.link} />
+            </Pressable>
+          ) : null}
           <Text style={styles.locked}>확인 전에는 순위와 가점을 계산하지 않아요.</Text>
         </View>
       );

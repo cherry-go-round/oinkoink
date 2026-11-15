@@ -1,14 +1,13 @@
 // 근거 위치를 화면에 어떻게 보여 줄지 정하는 순수 함수. Figma `525:752` "근거 위치 단계"를 따른다.
 
-import type { BadgeTone } from '@/components/Badge';
 import type { PdfHighlight } from '@/utils/pdfViewerHtml';
 
-import type { ConditionResult, DocumentKind, EvidenceItem } from './types';
+import type { DocumentKind, EvidenceItem } from './types';
 
 /**
  * 위치 단계. 위치를 정확히 알수록 앞 단계다.
- * highlight: 좌표 → 형광펜 / table: 표·상자 → 상자 + N행 / page: 쪽만 → 쪽 + 원문 카드
- * unknown: 위치 모름 → 원문 + 위치 미확인 / sheetRow: 엑셀 행 → 행 카드 + 내려받기
+ * highlight: 좌표 → 그 부분 밖 가림 / table: 표·상자 → 상자 밖 가림 / page: 쪽만 → 그 쪽 + 원문 카드
+ * unknown: 위치 모름 → 가림 없이 원문(위치를 못 찾았다는 문구는 두지 않는다) / sheetRow: 엑셀 행 → 행 카드 + 다운로드
  */
 export type EvidenceDisplayMode = 'highlight' | 'table' | 'page' | 'unknown' | 'sheetRow';
 
@@ -39,8 +38,8 @@ export function canOpenInViewer(item: EvidenceItem): boolean {
 }
 
 /**
- * 원문 뷰어가 처음 보여 줄 쪽과 형광펜. 위치를 모르면 참조 문장, 그것도 없으면 첫 쪽.
- * 칠할 문구(focusText)가 없으면 조항 상자를 칠한다.
+ * 공고문이 처음 보여 줄 쪽과 해당 부분. 위치를 모르면 참조 문장이 있는 쪽(가리지 않음), 그것도 없으면 첫 쪽.
+ * 문구(focusText)를 찾으면 그 줄만, 못 찾으면 조항 상자 전체가 해당 부분이다.
  */
 export function getViewerTarget(item: EvidenceItem): {
   pageIndex: number;
@@ -54,37 +53,22 @@ export function getViewerTarget(item: EvidenceItem): {
     if (location.precision === 'COORDS' && location.highlights.length > 0) {
       return {
         pageIndex,
-        highlight: { pageIndex, boxes: location.highlights, focusText, label: null },
+        highlight: { pageIndex, boxes: location.highlights, focusText },
       };
     }
     if (location.precision === 'TABLE_ROW' && location.table.box) {
-      const { table } = location;
+      // 행 상자를 못 맞추면 표 전체가 해당 부분이다. 「N행」 이름표는 뜻이 잘 안 읽혀 두지 않는다(-813).
       return {
         pageIndex,
-        highlight: {
-          pageIndex,
-          boxes: [location.table.box],
-          focusText,
-          // 행 상자를 못 맞춰 표 전체를 칠할 때만 몇 번째 행인지 붙인다.
-          label:
-            table.boxSource === 'TABLE' && table.rowIndex !== null ? `${table.rowIndex}행` : null,
-        },
+        highlight: { pageIndex, boxes: [location.table.box], focusText },
       };
     }
     // 표 상자가 없거나 쪽만 아는 근거는 그 쪽만 연다.
     return { pageIndex, highlight: null };
   }
+  // 위치를 못 찾은 근거는 참조 문장이 있는 쪽으로만 옮기고 가리지 않는다(-813).
   if (item.referenceLocation) {
-    const reference = item.referenceLocation;
-    return {
-      pageIndex: reference.pageIndex,
-      highlight: {
-        pageIndex: reference.pageIndex,
-        boxes: [reference.box],
-        focusText: reference.focusText,
-        label: null,
-      },
-    };
+    return { pageIndex: item.referenceLocation.pageIndex, highlight: null };
   }
   return { pageIndex: 0, highlight: null };
 }
@@ -100,9 +84,15 @@ const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
   OTHER: '첨부파일',
 };
 
-/** 원문 인용 카드 머리. '공고문 3쪽 · 입주자격'. */
+/**
+ * 원문 인용 카드 머리. 공고문이면 파일 이름 없이 '3쪽 · 입주자격'(-813, 공고문은 이미 화면에 떠 있다),
+ * 다른 파일이면 '별표 · 소득기준표'처럼 파일 이름을 남긴다.
+ */
 export function getEvidenceSourceLabel(item: EvidenceItem): string {
-  const documentLabel = getEvidenceDocumentLabel(item);
+  const documentLabel =
+    item.document.kind === 'NOTICE' && item.pageLabel
+      ? `${item.pageLabel}쪽`
+      : getEvidenceDocumentLabel(item);
   return item.sectionLabel ? `${documentLabel} · ${item.sectionLabel}` : documentLabel;
 }
 
@@ -217,16 +207,4 @@ export function splitSheetRowText(rowText: string): { header: string; value: str
         value: cell.slice(separatorIndex + 1).trim(),
       };
     });
-}
-
-const RESULT_BADGES: Record<ConditionResult, { label: string; tone: BadgeTone }> = {
-  MET: { label: '충족', tone: 'success' },
-  NOT_MET: { label: '미충족', tone: 'error' },
-  NEEDS_INPUT: { label: '정보 입력 필요', tone: 'info' },
-  NEEDS_REVIEW: { label: '확인 필요', tone: 'info' },
-  NOT_APPLICABLE: { label: '해당 없음', tone: 'neutral' },
-};
-
-export function getResultBadge(result: ConditionResult) {
-  return RESULT_BADGES[result];
 }

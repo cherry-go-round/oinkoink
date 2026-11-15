@@ -2,14 +2,12 @@ import { useMemo } from 'react';
 import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Badge } from '@/components/Badge';
 import { LinkLabel } from '@/components/LinkLabel';
 import { colors, sheetShadow } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { getEvidenceDisplayMode, getResultBadge } from '../location';
-import type { ConditionResult, EvidenceItem } from '../types';
+import type { EvidenceItem } from '../types';
 import { EvidenceQuoteCard } from './EvidenceQuoteCard';
 
 // 손잡이를 이만큼 끌면 접거나 펼친다.
@@ -17,10 +15,8 @@ const DRAG_THRESHOLD = 24;
 
 interface EvidencePanelProps {
   title: string;
-  /** 「근거 1 / 2」의 앞말. 중복신청 안내는 판정 근거가 아니라 공고문 안내라 「공고문 내용」(-795) */
-  itemLabel: string;
-  result: ConditionResult | null;
-  item: EvidenceItem;
+  /** 보여 줄 관련 내용. 관련 내용을 찾지 못해 공고문을 처음부터 연 경우 null(안내 한 줄만 보인다) */
+  item: EvidenceItem | null;
   itemIndex: number;
   itemCount: number;
   isCollapsed: boolean;
@@ -30,13 +26,12 @@ interface EvidencePanelProps {
 }
 
 /**
- * 원문 뷰어 아래의 근거 시트(`525:588`·`700:724`). 아래로 끌면 머리만 남기고 접혀(`700:853`) 원문이 커진다.
+ * 공고문 아래 시트(Figma 05-1 공고문 확정 `2734:19618`, -813). 아래로 끌면 머리만 남기고 접혀 공고문이 커진다.
+ * 머리는 「1 / 2」와 누른 줄 이름이다. 결과 배지는 두지 않는다.
  * 루트 레이아웃에 제스처 래퍼를 새로 감싸지 않으려고 RN PanResponder를 쓴다.
  */
 export function EvidencePanel({
   title,
-  itemLabel,
-  result,
   item,
   itemIndex,
   itemCount,
@@ -46,7 +41,8 @@ export function EvidencePanel({
   onNextPress,
 }: EvidencePanelProps) {
   const insets = useSafeAreaInsets();
-  const isLocationUnknown = getEvidenceDisplayMode(item) === 'unknown';
+  // 위치를 못 찾았다는 말은 따로 하지 않는다(-813). 그 경우 가리지 않을 뿐 머리는 똑같이 「1 / 2」다.
+  const caption = item !== null ? `${itemIndex + 1} / ${itemCount}` : null;
   const hasPrevious = itemIndex > 0;
   const hasNext = itemIndex < itemCount - 1;
 
@@ -70,34 +66,37 @@ export function EvidencePanel({
       <View {...panResponder.panHandlers}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={isCollapsed ? '근거 시트 펼치기' : '근거 시트 접기'}
+          accessibilityLabel={isCollapsed ? '관련 내용 펼치기' : '관련 내용 접기'}
           onPress={() => onCollapsedChange(!isCollapsed)}
           style={styles.handleRow}
         >
           <View style={styles.handle} />
         </Pressable>
         <View style={styles.head}>
-          <Text style={styles.caption}>
-            {isLocationUnknown ? '위치 미확인' : `${itemLabel} ${itemIndex + 1} / ${itemCount}`}
-          </Text>
-          <View style={styles.titleRow}>
-            <Text style={styles.title}>{title}</Text>
-            {result && !isLocationUnknown && <Badge {...getResultBadge(result)} />}
-          </View>
+          {caption !== null && <Text style={styles.caption}>{caption}</Text>}
+          <Text style={styles.title}>{title}</Text>
         </View>
       </View>
 
       {!isCollapsed && (
         <>
           <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
-            <EvidenceQuoteCard item={item} />
+            {item !== null ? (
+              <EvidenceQuoteCard item={item} />
+            ) : (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyText}>
+                  이 기준에 해당하는 내용을 찾지 못했어요. 공고문에서 확인해 주세요.
+                </Text>
+              </View>
+            )}
           </ScrollView>
           {(hasPrevious || hasNext) && (
             <View style={styles.links}>
               {hasPrevious && (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="이전 근거"
+                  accessibilityLabel="이전"
                   onPress={onPreviousPress}
                   hitSlop={spacing[8]}
                   style={styles.previousLink}
@@ -108,7 +107,7 @@ export function EvidencePanel({
               {hasNext && (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="다음 근거"
+                  accessibilityLabel="다음"
                   onPress={onNextPress}
                   hitSlop={spacing[8]}
                 >
@@ -150,14 +149,18 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Medium,
     color: colors.textSecondary,
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[8],
-  },
   title: {
     ...textStyles.body16Bold,
-    flexShrink: 1,
+    color: colors.textPrimary,
+  },
+  // 인용 카드(EvidenceQuoteCard)와 같은 상자에 안내 한 줄
+  emptyCard: {
+    padding: spacing[16],
+    borderRadius: radius[12],
+    backgroundColor: colors.bgSubtle,
+  },
+  emptyText: {
+    ...textStyles.body14Regular,
     color: colors.textPrimary,
   },
   body: {

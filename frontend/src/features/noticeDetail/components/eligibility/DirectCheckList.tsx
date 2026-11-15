@@ -17,7 +17,8 @@ import type { EligibilityCondition } from '../../types';
 interface DirectCheckListProps {
   conditions: EligibilityCondition[];
   onCheckChange: (condition: EligibilityCondition, checked: boolean) => void;
-  onEvidencePress: (target: EvidenceTarget) => void;
+  /** 「공고문에서 확인하기 ›」. 공고문 파일이 없는 공고는 넘기지 않아 링크를 그리지 않는다(-813) */
+  onEvidencePress?: (target: EvidenceTarget) => void;
   /** 근거가 없는 줄의 이름을 누르면 공고 원문을 연다 */
   onNoticeOpen: () => void;
 }
@@ -88,7 +89,7 @@ function DirectCheckRow({
   const isChecked = condition.checked === true;
 
   function handleNamePress() {
-    if (condition.evidenceCount > 0) {
+    if (condition.evidenceCount > 0 && onEvidencePress) {
       // 직접 확인 조건은 판정 대상이 아니라 근거 시트에도 결과 배지를 달지 않는다.
       onEvidencePress({
         subjectType: 'CONDITION',

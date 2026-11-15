@@ -1,5 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router } from 'expo-router';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -21,9 +21,7 @@ import { TopBar } from '@/components/TopBar';
 import { Icon } from '@/components/Icon';
 import { LinkLabel } from '@/components/LinkLabel';
 import { useReviewSubmission } from '@/features/housingApplication/hooks/useApplicationDetail';
-import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
-import { getDocumentRouteParams } from '@/features/evidence/routeParams';
-import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
+import { useEvidenceOpener } from '@/features/evidence/hooks/useEvidenceOpener';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -85,15 +83,8 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   // 개발용: mock 모드에서 저장 실패를 본다.
   const [isMockSaveFailure, setIsMockSaveFailure] = useState(false);
-  const [evidenceSubject, setEvidenceSubject] = useState<EvidenceSubject | null>(null);
-  const [isEvidenceSheetHidden, setIsEvidenceSheetHidden] = useState(false);
-
-  // 원문 뷰어에서 돌아오면 근거 시트를 다시 보인다(공고 상세와 같다).
-  useFocusEffect(
-    useCallback(() => {
-      setIsEvidenceSheetHidden(false);
-    }, []),
-  );
+  // 「공고문에서 확인하기」: 근거 시트 없이 공고문을 바로 연다(-813). 앱에서 못 여는 파일만 시트
+  const evidenceOpener = useEvidenceOpener();
 
   const { documentsQuery, nextStage, previewQuery, progressQuery, detailQuery, nextTasksQuery } =
     useDocumentChecklist(applicationId);
@@ -127,7 +118,7 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
       return null;
     }
     return () =>
-      setEvidenceSubject({
+      void evidenceOpener.openEvidence({
         subjectType: 'DOCUMENT_REQUIREMENT',
         subjectId: document.requirementId,
         title: document.name,
@@ -135,14 +126,6 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
         assessmentId: null,
         noticeId,
       });
-  }
-
-  function handleEvidenceDocumentOpen(subject: EvidenceSubject, item: EvidenceItem) {
-    setIsEvidenceSheetHidden(true);
-    router.push({
-      pathname: '/documents/[documentId]',
-      params: { ...getDocumentRouteParams(subject, item) },
-    });
   }
 
   function openDocumentDetail(document: ApplicationDocument) {
@@ -424,14 +407,7 @@ export function DocumentChecklistScreen({ applicationId }: DocumentChecklistScre
           onClose={() => setSheetRequirementId(null)}
         />
       )}
-      {evidenceSubject && !isEvidenceSheetHidden && (
-        <EvidenceSheet
-          key={evidenceSubject.subjectId}
-          subject={evidenceSubject}
-          onOpenDocument={(item) => handleEvidenceDocumentOpen(evidenceSubject, item)}
-          onClose={() => setEvidenceSubject(null)}
-        />
-      )}
+      {evidenceOpener.sheet}
       {toastMessage && (
         <Toast
           message={toastMessage}
@@ -451,7 +427,7 @@ interface DocumentRowProps {
   isReadOnly: boolean;
   onCheckPress: () => void;
   onStatePress: () => void;
-  /** 「공고문에서 보기 ›」. 근거가 없거나 공고가 없는 기록이면 null이라 링크를 두지 않는다 */
+  /** 「공고문에서 확인하기 ›」. 근거가 없거나 공고가 없는 기록이면 null이라 링크를 두지 않는다 */
   onEvidencePress: (() => void) | null;
   /** 서류 이름을 누르면 서류 상세(10-1)로 간다 */
   onDetailPress: () => void;
@@ -507,7 +483,7 @@ function DocumentRow({
           {subText && <Text style={styles.rowSub}>{subText}</Text>}
           {onEvidencePress && (
             <Pressable accessibilityRole="link" hitSlop={spacing[8]} onPress={onEvidencePress}>
-              <LinkLabel label="공고문에서 보기" style={styles.evidenceLink} />
+              <LinkLabel label="공고문에서 확인하기" style={styles.evidenceLink} />
             </Pressable>
           )}
         </View>

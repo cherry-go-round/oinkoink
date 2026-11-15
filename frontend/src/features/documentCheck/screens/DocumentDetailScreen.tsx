@@ -1,5 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router } from 'expo-router';
 import {
   ActivityIndicator,
   Linking,
@@ -15,9 +14,7 @@ import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
 import { TopBar } from '@/components/TopBar';
 import { LinkLabel } from '@/components/LinkLabel';
-import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
-import { getDocumentRouteParams } from '@/features/evidence/routeParams';
-import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
+import { useEvidenceOpener } from '@/features/evidence/hooks/useEvidenceOpener';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -86,15 +83,8 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
     (isOtherStage ||
       (applicationQuery.data?.submissions ?? []).some((record) => record.stage === detail.stage));
 
-  const [evidenceSubject, setEvidenceSubject] = useState<EvidenceSubject | null>(null);
-  const [isEvidenceSheetHidden, setIsEvidenceSheetHidden] = useState(false);
-
-  // 원문 뷰어에서 돌아오면 근거 시트를 다시 보인다(서류 체크와 같다).
-  useFocusEffect(
-    useCallback(() => {
-      setIsEvidenceSheetHidden(false);
-    }, []),
-  );
+  // 「공고문에서 확인하기」: 근거 시트 없이 공고문을 바로 연다(-813). 앱에서 못 여는 파일만 시트
+  const evidenceOpener = useEvidenceOpener();
 
   // 서류 근거(A8 DOCUMENT_REQUIREMENT, -334). 공고 연결 기록이고 근거 조항이 있는 서류만 연다.
   const noticeId = applicationQuery.data?.noticeId ?? null;
@@ -105,7 +95,7 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
     if (!detail || noticeId === null) {
       return;
     }
-    setEvidenceSubject({
+    void evidenceOpener.openEvidence({
       subjectType: 'DOCUMENT_REQUIREMENT',
       subjectId: detail.requirementId,
       title: detail.name,
@@ -115,13 +105,6 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
     });
   }
 
-  function handleEvidenceDocumentOpen(subject: EvidenceSubject, item: EvidenceItem) {
-    setIsEvidenceSheetHidden(true);
-    router.push({
-      pathname: '/documents/[documentId]',
-      params: { ...getDocumentRouteParams(subject, item) },
-    });
-  }
   const isPrepared = document !== null && summarizeDocument(document).isChecked;
 
   // 여러 사람이 내는 서류는 모든 사람을 한 번에 준비 완료로 저장한다(11/10 결정). 사람별로는 목록의 시트에서 고른다.
@@ -230,7 +213,7 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
         )}
         {canOpenEvidence && (
           <Pressable accessibilityRole="link" hitSlop={spacing[8]} onPress={openEvidence}>
-            <LinkLabel label="공고문에서 보기" style={styles.evidenceLink} />
+            <LinkLabel label="공고문에서 확인하기" style={styles.evidenceLink} />
           </Pressable>
         )}
         {prepareMutation.isError && (
@@ -264,14 +247,7 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
           )}
         </View>
       )}
-      {evidenceSubject && !isEvidenceSheetHidden && (
-        <EvidenceSheet
-          key={evidenceSubject.subjectId}
-          subject={evidenceSubject}
-          onOpenDocument={(item) => handleEvidenceDocumentOpen(evidenceSubject, item)}
-          onClose={() => setEvidenceSubject(null)}
-        />
-      )}
+      {evidenceOpener.sheet}
     </View>
   );
 }
@@ -365,7 +341,7 @@ const styles = StyleSheet.create({
     marginTop: spacing[4],
     color: colors.textAccent,
   },
-  // 서류 체크 목록의 「공고문에서 보기 ›」와 같은 모양
+  // 서류 체크 목록의 「공고문에서 확인하기 ›」와 같은 모양
   evidenceLink: {
     ...textStyles.caption12Bold,
     color: colors.textAccent,
