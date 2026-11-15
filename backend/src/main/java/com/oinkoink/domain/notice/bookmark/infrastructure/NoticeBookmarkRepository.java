@@ -67,14 +67,14 @@ public class NoticeBookmarkRepository {
             .query((rs, _) -> Objects.requireNonNull(rs.getString("service_notice_id"))).list());
     }
 
-    public List<String> findNoticeIds(long memberId, int page, int size) {
+    /** 필터와 페이지는 공고 후보를 모두 대조한 뒤 적용한다. */
+    public List<String> findNoticeIds(long memberId) {
         return jdbcClient.sql("""
             select n.service_notice_id from housing.notice_bookmark b
             join housing.notice n on n.notice_id = b.notice_id
             where b.member_id = :memberId and n.hidden_at is null
             order by b.created_at desc, b.notice_id desc
-            limit :size offset :offset
-            """).param("memberId", memberId).param("size", size).param("offset", (long) page * size)
+            """).param("memberId", memberId)
             .query((rs, _) -> Objects.requireNonNull(rs.getString("service_notice_id"))).list();
     }
 

@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
+import com.oinkoink.domain.notice.bookmark.application.dto.response.NoticeBookmarkPageResponse;
 import com.oinkoink.domain.notice.bookmark.infrastructure.NoticeBookmarkRepository;
 import com.oinkoink.domain.notice.detail.application.exception.InvalidNoticeFilterException;
 import com.oinkoink.domain.notice.schedule.domain.ReceiptStatus;
@@ -81,25 +82,34 @@ public class NoticeListService {
     }
 
     /** 북마크된 공고는 일반 목록의 마감 후 노출 제한을 적용하지 않는다. */
-    public NoticePageResponse findBookmarks(long memberId, int page, int size) {
-        if (page < 0 || size < 1 || size > PAGE_SIZE) {
-            throw new InvalidNoticeFilterException();
-        }
+    public NoticeBookmarkPageResponse findBookmarks(long memberId, NoticeSearchServiceRequest query) {
+        validate(query);
         OffsetDateTime asOf = OffsetDateTime.now(clock);
-        List<String> ids = bookmarkRepository.findNoticeIds(memberId, page, size);
-        Map<String, NoticeCandidate> candidates = noticeListQueryRepository.findNoticesByIds(ids).stream()
+        List<String> ids = bookmarkRepository.findNoticeIds(memberId);
+        Map<String, NoticeCandidate> candidates = noticeListQueryRepository.findNoticesByIds(ids, query).stream()
             .collect(Collectors.toMap(NoticeCandidate::noticeId, candidate -> candidate));
         List<Row> rows = ids.stream().map(candidates::get).filter(Objects::nonNull)
-            .map(candidate -> toRow(candidate, asOf.toLocalDateTime())).toList();
-        Map<String, Judgment> judgments = findJudgments(rows, memberId);
-        NoticeSearchServiceRequest query = NoticeSearchServiceRequest.empty();
-        List<NoticeItem> items = rows.stream()
+            .map(candidate -> toRow(candidate, asOf.toLocalDateTime()))
+            .filter(row -> query.statuses().isEmpty() || query.statuses().contains(row.receipt().status().name()))
+            .toList();
+        List<Row> filtered = filterByRegions(rows, query);
+        List<Row> pageRows = page(filtered, query.page(), query.size());
+        Map<String, Judgment> judgments = findJudgments(pageRows, memberId);
+        List<NoticeItem> items = pageRows.stream()
             .map(row -> toNoticeItem(row, query, asOf.toLocalDate(), judgments)).toList();
-        long total = bookmarkRepository.count(memberId);
-        NoticeListResponse response = new NoticeListResponse(items, page, size, total,
-            ((long) page + 1) * size < total, 0, "NOT_EVALUATED", false, null,
-            new FilterContext(List.of(), List.of()));
-        return NoticePageAssembler.toResponse(response, asOf, Set.copyOf(ids));
+        NoticeListResponse response = new NoticeListResponse(
+            items,
+            query.page(),
+            query.size(),
+            filtered.size(),
+            ((long) query.page() + 1) * query.size() < filtered.size(),
+            0,
+            "NOT_EVALUATED",
+            false,
+            null,
+            new FilterContext(query.regions(), query.applicantTypes()));
+        return NoticeBookmarkPageResponse.from(NoticePageAssembler.toResponse(response, asOf, Set.copyOf(ids)),
+            bookmarkRepository.count(memberId));
     }
 
     public NoticeCountResponse countNotices(NoticeSearchServiceRequest query, long memberId) {
@@ -140,7 +150,7 @@ public class NoticeListService {
         long unknownRegionCount = query.regions().isEmpty() || query.regions().equals(List.of("ALL"))
             ? 0 : countUnknownRegions(candidates);
 
-        List<Row> regionMatched = filterByRegions(candidates, query);
+        List<Row> regionMatched = filterByRegions(candidates, query).stream().sorted(rowOrder()).toList();
         ListJudgments judgments = findListJudgments(regionMatched, query, userId);
         List<Row> filtered = filterByJudgmentResults(regionMatched, query.results(), judgments);
 
@@ -198,7 +208,6 @@ public class NoticeListService {
         return rows.stream()
             .filter(row -> query.regionUnknown() ? isUnknownRegion(row.notice())
                 : matchesRegion(row.notice(), query.regions()))
-            .sorted(rowOrder())
             .toList();
     }
 
