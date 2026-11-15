@@ -44,9 +44,9 @@ interface MyApplicationCardProps {
 }
 
 /**
- * 내 공고 카드(Figma 홈 확정 `1987:1974`). 공고명·정정 표시, 진행 단계, 중복신청 안내.
+ * 내 공고 카드(Figma 홈 확정 `1987:1974`). 공고명·정정 표시, 진행 단계(막대 위 「진행 단계 · 수정 ⌄」, -795), 중복신청 안내.
  * 단계를 올리면 남은 막대가 왼쪽부터 칸마다 채워지고, 계약 완료면 다 찬 뒤 `onContractComplete`를 부른다.
- * 홈 카드에는 다음 일정을 넣지 않는다(명세 B1). 신청 상태 구성(statusFlow)이 없으면 진행 막대 대신 현재 상태 한 줄.
+ * 홈 카드에는 다음 일정을 넣지 않는다(명세 B1). 신청 상태 구성(statusFlow)이 없으면 진행 막대 없이 머리에 현재 상태를 쓴다.
  */
 export function MyApplicationCard({
   application,
@@ -120,7 +120,33 @@ export function MyApplicationCard({
 
       <Text style={styles.summary}>{application.summary}</Text>
 
-      {statusFlow ? (
+      {/* 막대 위 머리: 왼쪽 「진행 단계」, 오른쪽 「수정 ⌄」(신청 관리 진행 중 카드와 같다, -795).
+          계약 완료면 확인 팝업 뒤 카드가 빠지므로 수정 버튼을 두지 않는다. */}
+      <View style={styles.stepHeader}>
+        <Text style={styles.stepHeaderLabel}>
+          {statusFlow ? '진행 단계' : `현재 상태 · ${STATUS_LABELS[application.status]}`}
+        </Text>
+        {!isContractCompleted && (
+          // TODO(S15P31A303-208): 신청 상태 변경 API가 생기면 고른 단계를 서버에 저장한다.
+          <Pressable
+            ref={stepEditButtonRef}
+            accessibilityRole="button"
+            accessibilityLabel="진행 단계 수정"
+            accessibilityState={{ expanded: menuAnchor !== null }}
+            hitSlop={spacing[8]}
+            onPress={handleStepEditPress}
+            style={styles.stepEditButton}
+          >
+            <Text style={styles.stepEditLabel}>수정</Text>
+            <Image
+              source={require('@/assets/icons/step-edit-expand.svg')}
+              style={styles.stepEditIcon}
+            />
+          </Pressable>
+        )}
+      </View>
+
+      {statusFlow && (
         <View style={styles.steps}>
           {statusFlow.steps.map((step, index) => {
             const isCurrent = index === currentStepIndex;
@@ -138,30 +164,6 @@ export function MyApplicationCard({
               </View>
             );
           })}
-        </View>
-      ) : (
-        <Text
-          style={styles.currentStatus}
-        >{`현재 상태 · ${STATUS_LABELS[application.status]}`}</Text>
-      )}
-
-      {/* 계약 완료면 확인 팝업 뒤 카드가 빠지므로 진행 단계 수정을 두지 않는다. */}
-      {!isContractCompleted && (
-        <View style={styles.stepEditRow}>
-          {/* TODO(S15P31A303-208): 신청 상태 변경 API가 생기면 고른 단계를 서버에 저장한다. */}
-          <Pressable
-            ref={stepEditButtonRef}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: menuAnchor !== null }}
-            onPress={handleStepEditPress}
-            style={styles.stepEditButton}
-          >
-            <Text style={styles.stepEditLabel}>진행 단계 수정</Text>
-            <Image
-              source={require('@/assets/icons/step-edit-expand.svg')}
-              style={styles.stepEditIcon}
-            />
-          </Pressable>
         </View>
       )}
 
@@ -255,20 +257,20 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.textAccent,
   },
-  currentStatus: {
-    ...textStyles.caption12Medium,
-    color: colors.textSecondary,
-  },
-  // 다음 일정 줄을 뺀 뒤에도 버튼 위치는 그대로 오른쪽 끝.
-  stepEditRow: {
+  stepHeader: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: spacing[8],
+  },
+  stepHeaderLabel: {
+    ...textStyles.caption12Medium,
+    flex: 1,
+    color: colors.textSecondary,
   },
   stepEditButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing[4],
-    paddingVertical: spacing[8],
+    gap: fineSpacing[2],
   },
   stepEditLabel: {
     ...textStyles.caption12Bold,
