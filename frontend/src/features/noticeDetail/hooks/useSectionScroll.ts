@@ -116,10 +116,11 @@ export function useSectionScroll(hasStickyBar: boolean) {
   }
 
   // 탭 = 영역 바로가기. 영역 시작이 위에 붙은 탭 바로 아래에 오도록 스크롤한다.
-  function handleTabPress(tab: DetailTabKey) {
+  // 영역을 아직 재지 못해 옮기지 못하면 false(처음 열 탭을 다시 시도하는 데 쓴다, -795).
+  function handleTabPress(tab: DetailTabKey): boolean {
     const top = sectionTops[tab];
-    if (top === undefined) {
-      return;
+    if (top === undefined || tabBodyTop === 0) {
+      return false;
     }
     // 영역 제목이 탭에 붙지 않도록 탭 아래로 조금(16px) 띄운다.
     // 내 분석 아래 영역에 도착하면 고정 유형 바도 떠 있으므로 그 높이만큼 더 띄운다.
@@ -133,6 +134,7 @@ export function useSectionScroll(hasStickyBar: boolean) {
     requestAnimationFrame(() => {
       scrollRef.current?.scrollTo({ y: targetY, animated: true });
     });
+    return true;
   }
 
   // 손으로 다시 끌기 시작하면 스크롤 위치로 탭을 고른다.

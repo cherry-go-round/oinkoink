@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,7 +15,7 @@ import { getFileAccess } from '../api';
 import { AssessmentHeroCard } from '../components/AssessmentHeroCard';
 import { NoticeSummarySection } from '../components/NoticeSummarySection';
 import { DetailBottomBar } from '../components/DetailBottomBar';
-import { DetailTabs } from '../components/DetailTabs';
+import { DetailTabs, type DetailTabKey } from '../components/DetailTabs';
 import { DetailTopBar } from '../components/DetailTopBar';
 import { MyAssessmentSection } from '../components/MyAssessmentSection';
 import { NoMatchConfirmDialog } from '../components/NoMatchConfirmDialog';
@@ -61,6 +61,8 @@ interface NoticeDetailScreenProps {
   noticeId: string;
   /** 공고 목록에서 고른 신청대상·지역. 신청대상은 처음 보는 유형, 지역은 주택 탭 순서에 쓴다 */
   filterContext?: FilterContext;
+  /** 처음 열 탭. 신청 관리 「공고 일정 보기」·「신청할 주택 변경」이 쓴다(-795). 없으면 내 분석 */
+  initialTab?: DetailTabKey;
 }
 
 const EMPTY_FILTER_CONTEXT: FilterContext = { applicantTypes: [], regions: [] };
@@ -74,6 +76,7 @@ const EMPTY_FILTER_CONTEXT: FilterContext = { applicantTypes: [], regions: [] };
 export function NoticeDetailScreen({
   noticeId,
   filterContext = EMPTY_FILTER_CONTEXT,
+  initialTab,
 }: NoticeDetailScreenProps) {
   const insets = useSafeAreaInsets();
   const [scenario, setScenario] = useState<MockAssessmentScenarioKey>('ready');
@@ -139,6 +142,13 @@ export function NoticeDetailScreen({
     handleStickyBarLayout,
   } = useSectionScroll(hasStickyBar);
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
+  // 처음 열 탭: 그 영역을 잰 뒤 한 번만 옮긴다. 영역 높이를 재면 다시 그려져 그때 다시 시도한다.
+  const isInitialTabAppliedRef = useRef(initialTab === undefined || initialTab === 'analysis');
+  useEffect(() => {
+    if (!isInitialTabAppliedRef.current && initialTab && handleTabPress(initialTab)) {
+      isInitialTabAppliedRef.current = true;
+    }
+  });
 
   function handleBackPress() {
     // 주소로 바로 들어온 경우(웹 새로고침 등)에는 돌아갈 화면이 없어 공고 목록으로 보낸다.
