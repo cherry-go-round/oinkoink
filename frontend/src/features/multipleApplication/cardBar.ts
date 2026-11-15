@@ -1,7 +1,8 @@
 // 신청 관리 진행 중 카드의 중복신청 안내 한 줄과 안내 시트 문장(Figma 08 세 탭 확정 `2478:2638`, -795).
-// 모양은 제한 종류가 아니라 꼬리표(label) 셋으로 나눈다.
-// - 앞으로 영향·지금 제한: 연한 붉은 바 → 누르면 안내 시트(어떤 유형을 언제까지 신청할 수 없는지)
-// - 상태 확인: 연한 남색 줄 → 누르면 진행 단계 바꾸기
+// 앞으로 영향·지금 제한만 연한 붉은 바로 보이고, 누르면 안내 시트(어떤 유형을 언제까지 신청할 수 없는지)를 연다.
+// 서류 제출 전(확정)은 「서류를 내면 다른 공고에 신청할 수 없어요」 한 줄이다(11/15).
+// 상태 확인(label STATUS_CHECK)은 카드에 두지 않는다. 같은 카드의 「진행 단계 알려 주기」·07-5 상태 확인 팝업이 이미 묻는데
+// 또 단계를 바꾸라고 하면 지금 단계를 잘 적어 둔 사용자에게 잔소리로 읽혀서다(11/15 결정).
 // 문장을 만들지 못하는 안내는 기존 카드 문장(wording.ts)을 한 줄로 쓰고, 그것도 없으면 줄을 숨긴다.
 
 import type { DateKey } from '@/utils/date';
@@ -9,16 +10,10 @@ import type { DateKey } from '@/utils/date';
 import type { MultipleApplicationNotice } from './types';
 import { getNoticeLine } from './wording';
 
-/** warning 붉은 바, check 남색 줄 */
-export type NoticeBarTone = 'warning' | 'check';
-
 export interface NoticeBar {
   applicationId: string;
-  tone: NoticeBarTone;
-  /** 두 줄로 끊어 보이는 문장. 끊을 자리가 없으면 한 줄 */
+  /** 줄마다 끊어 보이는 문장. 한 줄에 들어가면 하나 */
   lines: string[];
-  /** 굵게 보일 첫 줄 수. 상태 확인은 첫 줄을 굵게 한다 */
-  boldLineCount: number;
   /** 안내 시트에 그대로 넘기는 원본 */
   notice: MultipleApplicationNotice;
 }
@@ -35,52 +30,37 @@ function formatMonthDay(date: DateKey | null): string | null {
   return `${month}월 ${day}일`;
 }
 
-/** 이름이 하나면 「다른 청년 매입임대에」, 여럿이거나 없으면 「같은 유형의 다른 공고에」 */
-function getOtherTypeText(sameTypeNames: readonly string[]): string {
-  return sameTypeNames.length === 1 ? `다른 ${sameTypeNames[0]}에` : '같은 유형의 다른 공고에';
-}
-
 function getWarningLines(notice: MultipleApplicationNotice): string[] | null {
   if (!RECORD_RESTRICTION_CODES.includes(notice.restrictionCode)) {
     return null;
   }
-  const other = getOtherTypeText(notice.sameTypeNames);
+  // 카드 한 줄에 들어가도록 유형 이름은 빼고 「다른 공고」로 쓴다. 어떤 유형인지는 안내 시트에서 보인다(11/15).
   switch (notice.wording) {
     case 'WILL_RESTRICT':
-      return ['서류를 내면', `${other} 신청할 수 없어요`];
+      return ['서류를 내면 다른 공고에 신청할 수 없어요'];
     case 'MAY_RESTRICT':
-      return [`서류를 내면 ${other}`, '신청하지 못할 수 있어요'];
+      return ['서류를 내면 다른 공고에', '신청하지 못할 수 있어요'];
     case 'RESTRICTED':
-      return ['현재 같은 유형의 다른 공고에', '신청할 수 없어요'];
+      return ['지금은 다른 공고에 신청하면 안 돼요'];
     case 'MAY_BE_RESTRICTED':
-      return ['현재 같은 유형의 다른 공고에', '신청하지 못할 수 있어요'];
+      return ['지금은 다른 공고 신청이 막힐 수 있어요'];
     default:
       return null;
   }
 }
 
-/** 안내 한 건 → 카드 한 줄. 그리지 못하면 null. */
+/** 안내 한 건 → 카드 한 줄. 상태 확인이거나 그리지 못하면 null. */
 export function getNoticeBar(notice: MultipleApplicationNotice): NoticeBar | null {
-  const base = { applicationId: notice.applicationId, notice };
   if (notice.label === 'STATUS_CHECK') {
-    // 상태를 알아야 판단할 수 있는 안내는 문장 하나로 눈길을 끌고 상태 등록으로 보낸다(11/15 결정).
-    return getNoticeLine(notice, 'card') === null
-      ? null
-      : {
-          ...base,
-          tone: 'check',
-          lines: ['중복 신청이면 당첨돼도 취소될 수 있어요', '상태를 등록하고 확인해 보세요'],
-          boldLineCount: 1,
-        };
+    return null;
   }
-  const lines = getWarningLines(notice);
-  if (lines) {
-    return { ...base, tone: 'warning', lines, boldLineCount: 0 };
-  }
-  const fallback = getNoticeLine(notice, 'card');
-  return fallback
-    ? { ...base, tone: 'warning', lines: [fallback.message], boldLineCount: 0 }
-    : null;
+  const lines = getWarningLines(notice) ?? getFallbackLines(notice);
+  return lines ? { applicationId: notice.applicationId, lines, notice } : null;
+}
+
+function getFallbackLines(notice: MultipleApplicationNotice): string[] | null {
+  const line = getNoticeLine(notice, 'card');
+  return line ? [line.message] : null;
 }
 
 /** 카드마다 그릴 수 있는 첫 안내(B15 순서). 기록 id → 줄. */

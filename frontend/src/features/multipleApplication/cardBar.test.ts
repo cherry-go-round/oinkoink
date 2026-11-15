@@ -21,30 +21,25 @@ function createNotice(
 }
 
 describe('신청 관리 카드의 중복신청 안내 한 줄(-795)', () => {
-  test('앞으로 영향(확정)은 붉은 바, 유형 이름이 하나면 그 이름을 넣는다', () => {
+  test('앞으로 영향(확정)은 한 줄이고 유형 이름은 넣지 않는다', () => {
     const bar = getNoticeBar(createNotice());
-    expect(bar?.tone).toBe('warning');
-    expect(bar?.lines).toEqual(['서류를 내면', '다른 매입임대에 신청할 수 없어요']);
+    expect(bar?.lines).toEqual(['서류를 내면 다른 공고에 신청할 수 없어요']);
   });
 
-  test('앞으로 영향(가능성)은 「못할 수 있어요」, 유형이 여럿이면 「같은 유형의 다른 공고」', () => {
-    const bar = getNoticeBar(
-      createNotice({ wording: 'MAY_RESTRICT', sameTypeNames: ['청년 매입임대', '든든전세주택'] }),
-    );
-    expect(bar?.lines).toEqual(['서류를 내면 같은 유형의 다른 공고에', '신청하지 못할 수 있어요']);
+  test('앞으로 영향(가능성)은 「못할 수 있어요」 두 줄', () => {
+    const bar = getNoticeBar(createNotice({ wording: 'MAY_RESTRICT' }));
+    expect(bar?.lines).toEqual(['서류를 내면 다른 공고에', '신청하지 못할 수 있어요']);
   });
 
-  test('지금 제한도 붉은 바다', () => {
+  test('지금 제한은 한 줄이다', () => {
     const bar = getNoticeBar(createNotice({ label: 'CURRENT_RESTRICTION', wording: 'RESTRICTED' }));
-    expect(bar?.tone).toBe('warning');
-    expect(bar?.lines).toEqual(['현재 같은 유형의 다른 공고에', '신청할 수 없어요']);
+    expect(bar?.lines).toEqual(['지금은 다른 공고에 신청하면 안 돼요']);
   });
 
-  test('상태 확인은 남색 줄이고 첫 줄을 굵게 한다', () => {
-    const bar = getNoticeBar(createNotice({ label: 'STATUS_CHECK', wording: 'STATUS_UNKNOWN' }));
-    expect(bar?.tone).toBe('check');
-    expect(bar?.boldLineCount).toBe(1);
-    expect(bar?.lines[0]).toBe('중복 신청이면 당첨돼도 취소될 수 있어요');
+  test('상태 확인은 카드에 두지 않는다', () => {
+    expect(
+      getNoticeBar(createNotice({ label: 'STATUS_CHECK', wording: 'STATUS_UNKNOWN' })),
+    ).toBeNull();
   });
 
   test('모르는 제한 코드는 줄을 숨긴다', () => {

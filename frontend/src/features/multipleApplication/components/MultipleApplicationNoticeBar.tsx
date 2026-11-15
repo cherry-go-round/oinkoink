@@ -14,34 +14,28 @@ interface MultipleApplicationNoticeBarProps {
 }
 
 /**
- * 신청 관리 진행 중 카드의 중복신청 안내 한 줄(Figma 08 세 탭 확정 `2579:3871`·`2663:4706`, -795).
- * 앞으로 영향·지금 제한은 연한 붉은 바 + 빨간 삼각형, 상태 확인은 연한 남색 줄 + 남색 느낌표(첫 줄 굵게).
- * 줄 전체가 버튼이다.
+ * 신청 관리 진행 중 카드의 중복신청 안내 한 줄(Figma 08 세 탭 확정 `2579:3871`, -795).
+ * 연한 붉은 바 + 빨간 삼각형. 줄 전체가 버튼이고 누르면 안내 시트를 연다.
  */
 export function MultipleApplicationNoticeBar({ bar, onPress }: MultipleApplicationNoticeBarProps) {
-  const isWarning = bar.tone === 'warning';
   const message = bar.lines.join(' ');
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={message}
-      accessibilityHint={isWarning ? '자세한 안내 열기' : '진행 단계 바꾸기'}
+      accessibilityHint="자세한 안내 열기"
       onPress={() => onPress(bar)}
-      style={[styles.container, isWarning ? styles.warning : styles.check]}
+      style={styles.container}
     >
-      {isWarning ? (
-        <Image
-          source={require('@/assets/icons/alert-triangle-filled.svg')}
-          style={styles.alertIcon}
-          accessible={false}
-        />
-      ) : (
-        <Icon name="circle-alert" size={18} color={colors.textAccent} />
-      )}
+      <Image
+        source={require('@/assets/icons/alert-triangle-filled.svg')}
+        style={styles.alertIcon}
+        accessible={false}
+      />
       <View style={styles.texts}>
-        {bar.lines.map((line, index) => (
-          <Text key={line} style={index < bar.boldLineCount ? styles.boldLine : styles.line}>
+        {bar.lines.map((line) => (
+          <Text key={line} style={styles.line}>
             {line}
           </Text>
         ))}
@@ -58,12 +52,7 @@ const styles = StyleSheet.create({
     gap: fineSpacing[6],
     padding: spacing[12],
     borderRadius: radius[12],
-  },
-  warning: {
     backgroundColor: colors.statusErrorBg,
-  },
-  check: {
-    backgroundColor: colors.bgInfo,
   },
   alertIcon: {
     width: sizes.alertIcon,
@@ -74,10 +63,6 @@ const styles = StyleSheet.create({
   },
   line: {
     ...textStyles.body14Medium,
-    color: colors.textPrimary,
-  },
-  boldLine: {
-    ...textStyles.body14Bold,
     color: colors.textPrimary,
   },
 });
