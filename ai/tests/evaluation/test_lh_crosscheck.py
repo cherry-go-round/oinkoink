@@ -1,5 +1,7 @@
 """LH API 대조(786). 예는 11/15 서버 LH 공고에서 본 모양이다."""
 
+from dataclasses import replace
+from datetime import date
 from typing import Any
 
 from oinkoink_ai.evaluation.lh_crosscheck import (
@@ -8,6 +10,7 @@ from oinkoink_ai.evaluation.lh_crosscheck import (
     HouseTypeLink,
     LhNotice,
     MismatchKind,
+    build_links,
     build_report,
     list_lh_mismatches,
 )
@@ -311,3 +314,40 @@ def test_report_counts_notices_and_rows() -> None:
     assert report.summary["NO_ALLOCATION"] == {"notices": 1, "rows": 1}
     assert report.summary["SCHEDULE"] == {"notices": 0, "rows": 0}
     assert [len(n["mismatches"]) for n in report.notices] == [0, 1]
+
+
+def test_report_rates_have_checked_and_mismatched_per_unit() -> None:
+    # -817: 일치율 = 1 - 어긋남 / 본 수. 최근 수집 공고는 따로 묶는다
+    recent = replace(_notice(), first_extracted_on=date(2026, 11, 14))
+    old = replace(
+        _notice(allocations=[], allocation_links=[]), first_extracted_on=date(2026, 11, 3)
+    )
+    report = build_report([recent, old], recent_since=date(2026, 11, 13))
+
+    assert report.recent == 1
+    assert report.rates["all"]["allocation"] == {"checked": 2, "mismatched": 1, "match_rate": 0.5}
+    assert report.rates["recent"]["allocation"]["match_rate"] == 1.0
+    # API 일정 6칸이 공고마다 있다
+    assert report.rates["all"]["schedule"]["checked"] == 12
+    assert report.rates["recent"]["supply_count"] == {
+        "checked": 2,
+        "mismatched": 0,
+        "match_rate": 1.0,
+    }
+
+
+def test_build_links_uses_784_rules_without_stored_links() -> None:
+    # 차수 0에는 저장된 연결이 없어 784 규칙으로 그 자리에서 잇는다
+    notice = _notice()
+    unit_links, allocation_links, rent_links = build_links(
+        notice.units, notice.allocations, [], notice.complexes
+    )
+
+    assert unit_links == {UNIT: [1]}
+    assert sorted((link.row_id, link.key) for link in allocation_links) == [
+        ("SA-16-1", "16"),
+        ("SA-16-2", "16"),
+        ("SA-26-1", "26"),
+        ("SA-26-2", "26"),
+    ]
+    assert rent_links == []
