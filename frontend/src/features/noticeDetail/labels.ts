@@ -1400,6 +1400,8 @@ const RENT_TARGET_LABELS: Record<string, string> = {
   YOUTH_INCOME: '청년(소득 있음)',
   STUDENT_YOUTH_NOINCOME: '대학생/청년(소득 없음)',
   INDUSTRIAL_WORKER_NEWLYWED: '산업단지 근로자/신혼부부·한부모',
+  // 과천 S12 36A 「고령자(주거약자용外)」: 주거약자용이 아닌 주택의 고령자 행(같은 주택형에 신혼부부 행과 금액이 다르다)
+  ELDERLY_OTHER: '고령자(주거약자용 외)',
   // 한글 원값도 줄임말은 같은 이름으로 맞춘다(동탄 958)
   산단근로자: '산업단지 근로자',
 };
