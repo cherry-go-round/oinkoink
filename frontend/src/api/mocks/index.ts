@@ -61,11 +61,9 @@ import {
   hideMockStatusConfirmation,
 } from '@/features/statusConfirmation/mocks';
 import {
-  DEFAULT_MOCK_SCENARIO,
   findMockHomeSchedules,
   findMockPreparationSchedules,
   mockNoticeCounts,
-  mockScenarios as mockHomeScenarios,
 } from '@/features/home/mocks';
 import {
   countMockNotices,
@@ -355,11 +353,6 @@ const MOCK_ROUTES: MockRoute[] = [
     pattern: '/me/preparation/schedules',
     data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
       findMockPreparationSchedules(query),
-  },
-  {
-    method: 'GET',
-    pattern: '/me/home/applications',
-    data: mockHomeScenarios[DEFAULT_MOCK_SCENARIO].response,
   },
   // 공고 목록 A11·A13은 목록 목 데이터(features/notice/mocks.ts)를 쿼리대로 거른다.
   {

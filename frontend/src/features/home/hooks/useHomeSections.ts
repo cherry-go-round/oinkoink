@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import type { DateKey } from '@/utils/date';
 
-import { getHomeNoticeCounts, listHomeApplications, listHomeSchedules } from '../api';
+import { getHomeNoticeCounts, listHomeSchedules } from '../api';
 import { homeKeys } from '../queryKeys';
 
 /** 내게 맞는 공고(A20). */
@@ -28,14 +28,5 @@ export function useHomeSchedules(
     queryFn: () => listHomeSchedules(from, to, regionCodes),
     enabled: isEnabled,
     placeholderData: keepPreviousData,
-  });
-}
-
-/** 내 공고(B1). */
-export function useHomeApplications(isEnabled: boolean) {
-  return useQuery({
-    queryKey: homeKeys.applications(),
-    queryFn: listHomeApplications,
-    enabled: isEnabled,
   });
 }

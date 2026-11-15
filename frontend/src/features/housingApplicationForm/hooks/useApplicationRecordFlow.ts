@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { homeKeys } from '@/features/home/queryKeys';
+import { applicationKeys } from '@/features/housingApplication/queryKeys';
 import { multipleApplicationKeys } from '@/features/multipleApplication/queryKeys';
 
 import {
@@ -72,11 +72,11 @@ export function useApplicationRecordFlow(
   const duplicateRecords =
     noticeId && answers ? findDuplicateRecords(activeRecords, noticeId, answers) : [];
 
-  // 새 기록은 홈 신청 카드(B1)에도 보이므로 홈도 다시 받는다. 새 기록과 짝지어진 중복신청 안내(B15)도
+  // 새 기록은 홈 내 공고·신청 관리 진행 중(B2)에 보이므로 다시 받는다. 새 기록과 짝지어진 중복신청 안내(B15)도
   // 07에 돌아갈 때의 focus 재조회에만 기대지 않도록 함께 다시 받는다.
   function handleRegistered() {
     queryClient.invalidateQueries({ queryKey: applicationRecordKeys.all });
-    queryClient.invalidateQueries({ queryKey: homeKeys.applications() });
+    queryClient.invalidateQueries({ queryKey: applicationKeys.all });
     queryClient.invalidateQueries({ queryKey: multipleApplicationKeys.applications() });
     onRegistered();
   }
