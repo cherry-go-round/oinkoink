@@ -11,12 +11,10 @@ import pytest
 
 from oinkoink_ai.collect.models import ComplexInfo
 from oinkoink_ai.core.errors import ExternalServiceError
-from oinkoink_ai.floor_plan.models import FloorPlanTarget, RecruitComplex
 from oinkoink_ai.geo.client import NearbyCategory, NearbyPlace
 from oinkoink_ai.geo.houses import HouseAddress
 from oinkoink_ai.geo.locate import NEARBY_CATEGORIES, ComplexLocation, LocateStatus
-from oinkoink_ai.schema.codes import Agency
-from oinkoink_ai.store.complex_store import LocatedComplex
+from oinkoink_ai.store.complex_store import LocatedComplex, RecruitUnitPlace
 from oinkoink_ai.worker import complexes
 
 GURI = ComplexInfo("구리갈매 S1", "경기도 구리시 갈매동", "갈매중앙로25", "481", "")
@@ -210,6 +208,9 @@ def test_house_complexes_without_houses_do_nothing(monkeypatch: pytest.MonkeyPat
     assert complexes.update_house_complexes(_fake_connect, FakeGeo(), "NV-LH-1-1") == Counter()
 
 
+SEOUL = "서울특별시"
+
+
 class FakeSHFinder:
     def __init__(self, rows: dict[str, Any]):
         self.rows = rows
@@ -223,10 +224,10 @@ class FakeSHFinder:
 
 def test_sh_complexes_use_houseinfo_address(monkeypatch: pytest.MonkeyPatch) -> None:
     units = [
-        RecruitComplex("강동리엔파크 11단지", "강동구"),
-        RecruitComplex("강동리엔파크 11단지 (2)", "강동구"),
-        RecruitComplex("고덕온빛채", "강동구"),
-        RecruitComplex("서초선포레", "서초구"),
+        RecruitUnitPlace("강동리엔파크 11단지", SEOUL, "강동구"),
+        RecruitUnitPlace("강동리엔파크 11단지 (2)", SEOUL, "강동구"),
+        RecruitUnitPlace("고덕온빛채", SEOUL, "강동구"),
+        RecruitUnitPlace("서초선포레", SEOUL, "서초구"),
     ]
     rows = {
         "강동리엔파크 11단지": {
@@ -240,11 +241,7 @@ def test_sh_complexes_use_houseinfo_address(monkeypatch: pytest.MonkeyPatch) -> 
         "서초선포레": ExternalServiceError("sh", "SH 오류", status_code=500, retryable=True),
     }
     monkeypatch.setattr(complexes, "has_notice_complexes", lambda conn, version: False)
-    monkeypatch.setattr(
-        complexes,
-        "find_floor_plan_target",
-        lambda conn, version: FloorPlanTarget(version, Agency.SH, None, recruit_complexes=units),
-    )
+    monkeypatch.setattr(complexes, "list_recruit_unit_places", lambda conn, version: units)
     calls = []
 
     def update(connect, geo, version, found):
@@ -273,7 +270,7 @@ def test_sh_complexes_skip_existing_and_empty(monkeypatch: pytest.MonkeyPatch) -
     ) == Counter({"existing": 1})
 
     monkeypatch.setattr(complexes, "has_notice_complexes", lambda conn, version: False)
-    monkeypatch.setattr(complexes, "find_floor_plan_target", lambda conn, version: None)
+    monkeypatch.setattr(complexes, "list_recruit_unit_places", lambda conn, version: [])
     monkeypatch.setattr(
         complexes, "update_notice_complexes", lambda *a: pytest.fail("부르면 안 됨")
     )
@@ -281,4 +278,47 @@ def test_sh_complexes_skip_existing_and_empty(monkeypatch: pytest.MonkeyPatch) -
     assert (
         complexes.update_sh_complexes(_fake_connect, FakeGeo(), FakeSHFinder({}), "NV-SH-1-1")
         == Counter()
+    )
+
+
+def test_sh_complexes_fall_back_to_road_address_in_unit_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """SH주택정보에 없는 주택 묶음 모집단위는 이름 속 도로명주소로 단지가 된다(814)."""
+    units = [
+        RecruitUnitPlace("구로구 도전숙 (경인로 70)", SEOUL, "구로구"),
+        RecruitUnitPlace("삼양로 123길 40-8 해피하우스 402호", SEOUL, "강북구"),
+        RecruitUnitPlace("삼양로 123길 40-8 해피하우스 403호", SEOUL, "강북구"),
+        RecruitUnitPlace("인수봉로 72길 15-18 해피하우스", None, "강북구"),
+        RecruitUnitPlace("정릉 희망하우징", SEOUL, "성북구"),
+    ]
+    monkeypatch.setattr(complexes, "has_notice_complexes", lambda conn, version: False)
+    monkeypatch.setattr(complexes, "list_recruit_unit_places", lambda conn, version: units)
+    calls = []
+
+    def update(connect, geo, version, found):
+        calls.append(found)
+        return Counter({"located": len(found)})
+
+    monkeypatch.setattr(complexes, "update_notice_complexes", update)
+
+    counts = complexes.update_sh_complexes(
+        _fake_connect, FakeGeo(), FakeSHFinder({}), "NV-SH-311962-1"
+    )
+
+    assert calls == [
+        [
+            ComplexInfo("구로구 도전숙 (경인로 70)", "서울특별시 구로구 경인로 70", "", "", ""),
+            ComplexInfo(
+                "삼양로 123길 40-8 해피하우스 402호",
+                "서울특별시 강북구 삼양로 123길 40-8",
+                "",
+                "",
+                "",
+            ),
+            ComplexInfo("인수봉로 72길 15-18 해피하우스", "강북구 인수봉로 72길 15-18", "", "", ""),
+        ]
+    ]
+    assert counts == Counter(
+        {"units": 5, "from_name": 4, "unmatched": 1, "located": 3, "buildings": 3}
     )

@@ -3,7 +3,12 @@
 import pytest
 
 from oinkoink_ai.collect.models import ComplexInfo
-from oinkoink_ai.geo.houses import HouseAddress, build_house_complexes, split_building_address
+from oinkoink_ai.geo.houses import (
+    HouseAddress,
+    build_house_complexes,
+    find_road_address_in_name,
+    split_building_address,
+)
 
 
 @pytest.mark.parametrize(
@@ -57,3 +62,22 @@ def test_build_house_complexes_groups_by_building() -> None:
         ComplexInfo("S-하우스", "서울특별시 성동구 고산자로17길 9", "", "", ""),
         ComplexInfo("", "서울특별시 성동구 고산자로17길 9-1", "", "", ""),
     ]
+
+
+@pytest.mark.parametrize(
+    ("name", "road"),
+    [  # SH 수요자맞춤형 모집단위 이름(814)
+        ("구로구 도전숙 (경인로 70)", "경인로 70"),
+        ("인수봉로 72길 15-18 해피하우스", "인수봉로 72길 15-18"),
+        ("삼양로 123길 40-8 해피하우스 402호", "삼양로 123길 40-8"),
+        ("삼양로 123길 40-12 해피하우스 302호", "삼양로 123길 40-12"),
+        ("고산자로17길 9 S-하우스", "고산자로17길 9"),
+        ("정릉 희망하우징", None),
+        ("강동리엔파크 11단지", None),
+        ("가양동 1457-1 모듈러 행복주택", None),  # 지번은 쓰지 않는다
+        ("두산위브더 프레스티지 (개봉동 199-4)", None),
+        ("", None),
+    ],
+)
+def test_find_road_address_in_name(name: str, road: str | None) -> None:
+    assert find_road_address_in_name(name) == road

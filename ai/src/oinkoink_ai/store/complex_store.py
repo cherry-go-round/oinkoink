@@ -304,6 +304,45 @@ def list_house_addresses(conn: psycopg.Connection, notice_version_id: str) -> li
         ]
 
 
+@dataclass(frozen=True)
+class RecruitUnitPlace:
+    """모집단위 이름과 시도·시군구(814). 시도·시군구는 추출 칸 그대로라 없을 수 있다."""
+
+    name: str
+    sido: str | None
+    sigungu: str | None
+
+
+def list_recruit_unit_places(
+    conn: psycopg.Connection, notice_version_id: str
+) -> list[RecruitUnitPlace]:
+    """공고 버전의 모집단위를 종류와 상관없이 읽는다(814, SH 단지 찾기).
+
+    차수는 `find_floor_plan_target`처럼 그 버전에 저장한 가장 큰 차수다. 이름이 같은 모집단위는 한
+    번만, 이름 순서로 돌려준다.
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            SELECT DISTINCT u.name, u.payload_json->>'sido' AS sido,
+                coalesce(u.payload_json->>'sigungu', u.payload_json->>'gu') AS sigungu
+            FROM notice_version v
+            JOIN recruitment_unit u ON u.notice_version_id = v.notice_version_id
+            WHERE v.source_notice_version_id = %s
+              AND u.rule_revision = (
+                  SELECT max(latest.rule_revision) FROM recruitment_unit latest
+                  WHERE latest.notice_version_id = v.notice_version_id)
+            ORDER BY u.name
+            """,
+            (notice_version_id,),
+        )
+        return [
+            RecruitUnitPlace(row["name"], row["sido"], row["sigungu"])
+            for row in cur.fetchall()
+            if row["name"]
+        ]
+
+
 def list_current_notice_versions(conn: psycopg.Connection, agency: Agency) -> dict[str, str]:
     """기관 게시글 id → 현재 공고 버전 계약 id. 이미 저장한 공고의 단지를 채울 때 쓴다."""
     with conn.cursor(row_factory=tuple_row) as cur:

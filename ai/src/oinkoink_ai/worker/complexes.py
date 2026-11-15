@@ -12,7 +12,8 @@
 건물을 단지로 넣는다(506).
 
 `update_sh_complexes`(`fill-complexes --agency SH`)는 SH 공고의 모집단위마다 SH주택정보 단지를
-찾아 그 주소를 단지로 넣는다(507). SH는 기관 단지 목록이 없다.
+찾아 그 주소를 단지로 넣는다(507). SH는 기관 단지 목록이 없다. 못 찾은 모집단위는 이름 속
+도로명주소로 넣는다(814, 수요자맞춤형 「구로구 도전숙 (경인로 70)」).
 """
 
 from __future__ import annotations
@@ -27,19 +28,20 @@ import psycopg
 
 from oinkoink_ai.collect.models import ComplexInfo
 from oinkoink_ai.core.errors import ExternalServiceError
+from oinkoink_ai.floor_plan.models import RecruitComplex
 from oinkoink_ai.floor_plan.sh_houseinfo import SHHouseInfoFinder
 from oinkoink_ai.geo.client import GeoClient
-from oinkoink_ai.geo.houses import build_house_complexes
+from oinkoink_ai.geo.houses import build_house_complexes, find_road_address_in_name
 from oinkoink_ai.geo.locate import ComplexLocation, is_nearby_current, list_nearby, locate_complex
 from oinkoink_ai.store.complex_store import (
     find_complex_location,
     has_notice_complexes,
     list_house_addresses,
     list_located_complexes,
+    list_recruit_unit_places,
     save_notice_complexes,
     update_complex_nearby,
 )
-from oinkoink_ai.store.floor_plan_store import find_floor_plan_target
 
 logger = logging.getLogger(__name__)
 
@@ -99,31 +101,40 @@ def update_sh_complexes(
 ) -> Counter[str]:
     """SH 공고 버전의 모집단위마다 SH주택정보 단지를 찾아 그 주소를 단지로 저장한다(507).
 
+    모집단위는 종류와 상관없이 본다(주택 묶음 포함, 814). SH주택정보에서 못 찾으면 이름 속
+    도로명주소에 시도·시군구를 붙여 단지로 쓴다(`from_name`). 그것도 없으면 `unmatched`다.
+
     단지 행이 이미 있으면 `existing`만 센다. 단지를 하나도 못 찾으면 저장하지 않는다. 그 밖은
     `update_notice_complexes`의 건수에 `buildings`(단지 수)·`units`(찾아 본 모집단위)·
-    `unmatched`·`errors`(SH주택정보 요청 실패)를 더한다.
+    `from_name`·`unmatched`·`errors`(SH주택정보 요청 실패)를 더한다.
     """
     counts: Counter[str] = Counter()
     with connect() as conn:
         if has_notice_complexes(conn, notice_version_id):
             counts["existing"] += 1
             return counts
-        target = find_floor_plan_target(conn, notice_version_id)
+        units = list_recruit_unit_places(conn, notice_version_id)
     found: dict[str, ComplexInfo] = {}
-    for unit in target.recruit_complexes if target is not None else []:
+    for unit in units:
         counts["units"] += 1
         try:
-            row = finder.find_complex(unit)
+            row = finder.find_complex(RecruitComplex(unit.name, unit.sigungu))
         except ExternalServiceError as error:
             counts["errors"] += 1
             logger.warning("%s SH주택정보 단지 찾기 실패: %s", notice_version_id, error)
             continue
         address = " ".join(str(row.get("addr") or "").split()) if row else ""
-        if not row or not address:
+        if row and address:
+            name = " ".join(str(row.get("nm") or "").split())
+            found.setdefault(address, ComplexInfo(name, address, "", "", ""))
+            continue
+        road = find_road_address_in_name(unit.name)
+        if road is None:
             counts["unmatched"] += 1
             continue
-        name = " ".join(str(row.get("nm") or "").split())
-        found.setdefault(address, ComplexInfo(name, address, "", "", ""))
+        counts["from_name"] += 1
+        address = " ".join(part for part in (unit.sido, unit.sigungu, road) if part)
+        found.setdefault(address, ComplexInfo(unit.name, address, "", "", ""))
     if found:
         complexes = list(found.values())
         counts.update(update_notice_complexes(connect, geo, notice_version_id, complexes))
