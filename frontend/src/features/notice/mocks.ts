@@ -379,9 +379,11 @@ function filterMockNotices(query: ApiQuery): NoticeListItem[] {
     .sort(compareNotices);
 }
 
-/** A11 mock 응답. */
-export function findMockNoticeList(query: ApiQuery): NoticeListResponse {
-  const notices = filterMockNotices(query);
+/** 거른 공고를 A11 모양의 한 쪽으로 싼다. 목록과 스크랩 목록이 같이 쓴다 */
+function toMockNoticeListResponse(
+  notices: readonly NoticeListItem[],
+  query: ApiQuery,
+): NoticeListResponse {
   const page = Number(query.page ?? 0);
   const size = Math.min(Number(query.size ?? MAX_PAGE_SIZE), MAX_PAGE_SIZE);
   return {
@@ -395,6 +397,27 @@ export function findMockNoticeList(query: ApiQuery): NoticeListResponse {
     items: notices
       .slice(page * size, (page + 1) * size)
       .map((item) => ({ ...item, bookmarked: isMockNoticeBookmarked(item.noticeId) })),
+  };
+}
+
+/** A11 mock 응답. */
+export function findMockNoticeList(query: ApiQuery): NoticeListResponse {
+  return toMockNoticeListResponse(filterMockNotices(query), query);
+}
+
+/**
+ * 스크랩한 공고만 mock 응답(-797). 탭·필터는 A11과 같은 조건으로 거르고, 최근 담은 순으로 둔다.
+ * 저장 시각이 없어 스크랩 기억에 들어온 차례의 역순을 저장 시각 내림차순으로 본다.
+ */
+export function findMockBookmarkedNoticeList(query: ApiQuery): NoticeListResponse {
+  const savedOrder = [...mockBookmarkedNoticeIds].reverse();
+  const notices = filterMockNotices(query)
+    .filter((item) => isMockNoticeBookmarked(item.noticeId))
+    .sort((a, b) => savedOrder.indexOf(a.noticeId) - savedOrder.indexOf(b.noticeId));
+  return {
+    ...toMockNoticeListResponse(notices, query),
+    // 조건을 걸지 않은 전체 스크랩 수. 빈 화면 문구를 가르는 데 쓴다
+    bookmarkTotalCount: mockBookmarkedNoticeIds.size,
   };
 }
 

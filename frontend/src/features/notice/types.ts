@@ -104,6 +104,12 @@ export interface NoticeListResponse {
     unavailableReason: 'NOT_EVALUATED' | 'LOAD_FAILED' | null;
   };
   items: NoticeListItem[];
+  /**
+   * 조건을 걸지 않은 내 전체 스크랩 수. 스크랩 목록(`/me/notice-bookmarks`)만 내린다(-797).
+   * 0이면 스크랩이 하나도 없는 것이고, 0이 아닌데 `totalCount`가 0이면 이 조건에만 없는 것이다.
+   * A11에는 없고, BE가 아직 안 내리면 `undefined`다
+   */
+  bookmarkTotalCount?: number;
 }
 
 /** A13 건수. */

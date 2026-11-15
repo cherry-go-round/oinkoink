@@ -8,12 +8,18 @@ export const STATUS_TAB_LABELS: Record<NoticeStatusTab, string> = {
   closed: '접수 마감',
 };
 
-/** 탭별 고정 정렬. -170 정렬 규칙과 같다. */
-export const SORT_LABELS: Record<NoticeStatusTab, string> = {
-  beforeReceipt: '접수 시작 임박순',
-  receiving: '마감 임박순',
-  closed: '최근 마감순',
-};
+/** 공고 목록 개수 줄 오른쪽 스위치(-797). 정렬 안내 글자가 있던 자리다 */
+export const SCRAP_ONLY_LABEL = '스크랩만 보기';
+
+/** 스크랩만 보기를 켰을 때 개수 줄. 상태 탭 이름은 이미 위에 있어 붙이지 않는다 */
+export const SCRAP_ONLY_COUNT_PREFIX = '스크랩한 공고 ';
+
+/** 스크랩만 보기 빈 화면(설계 5-4) */
+export const SCRAP_ONLY_EMPTY = {
+  message: '아직 스크랩한 공고가 없어요',
+  description: '관심 있는 공고의 북마크를 눌러\n모아 보세요.',
+  filtered: '조건에 맞는 스크랩 공고가 없어요.',
+} as const;
 
 export const APPLICANT_TYPE_LABELS: Record<ApplicantTypeCode, string> = {
   YOUTH: '청년',
@@ -67,3 +73,39 @@ export const NOTICE_EMPTY_MESSAGES: Record<NoticeStatusTab, { default: string; f
       filtered: '조건에 맞는 마감 공고가 없어요.',
     },
   };
+
+export interface NoticeEmptyCopy {
+  message: string;
+  /** 제목 아래 안내. 없으면 한 줄만 가운데 둔다 */
+  description?: string;
+}
+
+interface NoticeEmptyCopyInput {
+  statusTab: NoticeStatusTab;
+  isScrapOnly: boolean;
+  /** 상세 필터(지역 밖 조건)가 하나라도 걸려 있는지 */
+  isFiltered: boolean;
+  /** 조건을 걸지 않은 내 전체 스크랩 수. 아직 받지 못했으면 null */
+  bookmarkTotalCount: number | null;
+}
+
+/**
+ * 목록이 비었을 때 보일 문구(-797). 스크랩만 보기에서는 「스크랩이 아예 없다」와 「이 조건에만 없다」를
+ * 갈라야 하는데, 지금 쪽의 `totalCount`만으로는 알 수 없어 전체 스크랩 수(`bookmarkTotalCount`)로 가른다.
+ * 그 값을 아직 받지 못했으면 상세 필터 유무로 어림잡는다.
+ */
+export function getNoticeEmptyCopy({
+  statusTab,
+  isScrapOnly,
+  isFiltered,
+  bookmarkTotalCount,
+}: NoticeEmptyCopyInput): NoticeEmptyCopy {
+  if (!isScrapOnly) {
+    const messages = NOTICE_EMPTY_MESSAGES[statusTab];
+    return { message: isFiltered ? messages.filtered : messages.default };
+  }
+  const hasNoScrapAtAll = bookmarkTotalCount === null ? !isFiltered : bookmarkTotalCount === 0;
+  return hasNoScrapAtAll
+    ? { message: SCRAP_ONLY_EMPTY.message, description: SCRAP_ONLY_EMPTY.description }
+    : { message: SCRAP_ONLY_EMPTY.filtered };
+}

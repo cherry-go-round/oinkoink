@@ -9,6 +9,11 @@ export const noticeKeys = {
   /** A11 공고 목록(쪽 넘김) */
   list: (statusTab: NoticeStatusTab, filters: NoticeFilters) =>
     ['notices', 'list', statusTab, filters] as const,
+  /** 스크랩한 공고만 전체(스크랩을 바꾸면 모든 조건의 목록을 다시 받는다) */
+  bookmarkLists: ['notices', 'bookmarkList'] as const,
+  /** 스크랩한 공고만(쪽 넘김). 조건은 A11과 같다 */
+  bookmarkList: (statusTab: NoticeStatusTab, filters: NoticeFilters) =>
+    ['notices', 'bookmarkList', statusTab, filters] as const,
   /** A13 필터 시트에서 고르는 중인 조건의 공고 수 */
   count: (statusTab: NoticeStatusTab, filters: NoticeFilters) =>
     ['notices', 'count', statusTab, filters] as const,

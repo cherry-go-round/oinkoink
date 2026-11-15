@@ -23,7 +23,7 @@ import { useCrossfadeText } from '@/hooks/useCrossfadeText';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
+import { radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import { regionOptions } from '@/utils/region/regionData';
 import type { InterestRegion } from '@/utils/region/types';
@@ -33,11 +33,12 @@ import { FilterChips, type FilterChipKind } from '../components/FilterChips';
 import { FilterGroupSheet } from '../components/FilterGroupSheet';
 import { FilterSheet } from '../components/FilterSheet';
 import { NoticeCardSkeletons } from '../components/NoticeCardSkeleton';
+import { ScrapOnlyToggle } from '../components/ScrapOnlyToggle';
 import { StatusTabs } from '../components/StatusTabs';
 import { hasDetailFilters, type FilterGroupKey } from '../filters';
 import { useNoticeBookmark } from '../hooks/useNoticeBookmark';
 import { useNoticeList } from '../hooks/useNoticeList';
-import { NOTICE_EMPTY_MESSAGES, SORT_LABELS, STATUS_TAB_LABELS } from '../labels';
+import { getNoticeEmptyCopy, SCRAP_ONLY_COUNT_PREFIX, STATUS_TAB_LABELS } from '../labels';
 import { initialFilters } from '../mocks';
 import { getCardEntrance } from '../motion';
 import { getAsOfDate } from '@/utils/date';
@@ -70,19 +71,29 @@ export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScr
   // 칩 하나로 연 항목 시트(-708). 열려 있지 않으면 null
   const [openGroup, setOpenGroup] = useState<FilterGroupKey | null>(null);
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
+  // 「스크랩만 보기」(-797). 화면에만 들고 있어 앱을 다시 켜면 꺼진 채로 시작한다
+  const [isScrapOnly, setIsScrapOnly] = useState(false);
   // 스크랩 저장·해제 실패 안내(-778)
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const hideToast = useCallback(() => setToastMessage(null), []);
   const bookmark = useNoticeBookmark(setToastMessage);
 
   // 저장된 관심 지역을 읽기 전·읽지 못했을 때는 부르지 않는다.
-  const noticeList = useNoticeList(statusTab, interestRegions.regions === null ? null : filters);
+  const noticeList = useNoticeList(
+    statusTab,
+    interestRegions.regions === null ? null : filters,
+    isScrapOnly ? 'bookmarked' : 'all',
+  );
   const { response, refresh } = noticeList;
   const isReduceMotion = useReduceMotion();
   const countText = useCrossfadeText(
     response ? response.totalCount.toLocaleString() : '',
     isReduceMotion,
   );
+  // 스크랩만 보기를 켜면 상태 탭 이름을 떼고 「스크랩한 공고 n건」으로 센다
+  const countPrefix = isScrapOnly
+    ? SCRAP_ONLY_COUNT_PREFIX
+    : `${STATUS_TAB_LABELS[statusTab]} 공고 `;
 
   // 공고 탭에서 하단 「공고」를 다시 누르면 맨 위로 올리고(useScrollToTop) 첫 쪽부터 새로 받는다.
   // 다른 탭에서 돌아올 때는 보던 목록을 그대로 둔다.
@@ -170,8 +181,12 @@ export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScr
     />
   );
 
-  const emptyMessages = NOTICE_EMPTY_MESSAGES[statusTab];
-  const emptyMessage = hasDetailFilters(filters) ? emptyMessages.filtered : emptyMessages.default;
+  const emptyCopy = getNoticeEmptyCopy({
+    statusTab,
+    isScrapOnly,
+    isFiltered: hasDetailFilters(filters),
+    bookmarkTotalCount: response?.bookmarkTotalCount ?? null,
+  });
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -226,18 +241,17 @@ export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScr
               {/* 숫자만 크로스페이드(Figma 주석 ③). 낭독은 한 줄로 읽는다 */}
               <View
                 accessible
-                accessibilityLabel={`${STATUS_TAB_LABELS[statusTab]} 공고 ${response.totalCount}건`}
+                accessibilityLabel={`${countPrefix}${response.totalCount}건`}
                 style={styles.countTitle}
               >
-                <Text style={styles.count}>{`${STATUS_TAB_LABELS[statusTab]} 공고 `}</Text>
+                <Text style={styles.count}>{countPrefix}</Text>
                 <Animated.Text style={[styles.count, { opacity: countText.opacity }]}>
                   {countText.text}
                 </Animated.Text>
                 <Text style={styles.count}>건</Text>
               </View>
-              {response.totalCount > 0 && (
-                <Text style={styles.sortLabel}>{SORT_LABELS[statusTab]}</Text>
-              )}
+              {/* 정렬 안내 글자가 있던 자리다. 탭별 정렬은 그대로지만 글자로는 알리지 않는다(-797) */}
+              <ScrapOnlyToggle isOn={isScrapOnly} onChange={setIsScrapOnly} />
             </View>
           )
         }
@@ -257,8 +271,12 @@ export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScr
             </FadeInView>
           ) : (
             // 문구가 바뀌면(탭·필터) 다시 페이드인한다.
-            <FadeInView key={emptyMessage} style={styles.emptyFill}>
-              <EmptyState message={emptyMessage} size="center" />
+            <FadeInView key={emptyCopy.message} style={styles.emptyFill}>
+              <EmptyState
+                message={emptyCopy.message}
+                description={emptyCopy.description}
+                size={emptyCopy.description ? 'screen' : 'center'}
+              />
             </FadeInView>
           )
         }
@@ -276,6 +294,7 @@ export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScr
       {isFilterSheetOpen ? (
         <FilterSheet
           statusTab={statusTab}
+          isScrapOnly={isScrapOnly}
           initialFilters={filters}
           onApply={handleFilterApply}
           onRegionChangePress={handleRegionSheetOpen}
@@ -290,6 +309,7 @@ export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScr
         <FilterGroupSheet
           group={openGroup}
           statusTab={statusTab}
+          isScrapOnly={isScrapOnly}
           initialFilters={filters}
           onApply={handleFilterApply}
           onClose={() => setOpenGroup(null)}
@@ -364,10 +384,5 @@ const styles = StyleSheet.create({
   },
   loading: {
     paddingVertical: spacing[24],
-  },
-  sortLabel: {
-    ...textStyles.caption12Medium,
-    paddingVertical: fineSpacing[6],
-    color: colors.textSecondary,
   },
 });

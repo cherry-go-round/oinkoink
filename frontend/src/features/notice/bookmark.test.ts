@@ -3,8 +3,8 @@ import { QueryClient, type InfiniteData } from '@tanstack/react-query';
 import { noticeDetailKeys } from '@/features/noticeDetail/queryKeys';
 import type { NoticeSummaryResponse } from '@/features/noticeDetail/types';
 
-import { setBookmarkInPages, setNoticeBookmarkInCache } from './bookmark';
-import { findMockNoticeList } from './mocks';
+import { removeNoticeFromPages, setBookmarkInPages, setNoticeBookmarkInCache } from './bookmark';
+import { findMockNoticeList, initialFilters } from './mocks';
 import { noticeKeys } from './queryKeys';
 import type { NoticeListResponse } from './types';
 
@@ -53,5 +53,36 @@ describe('setNoticeBookmarkInCache', () => {
       queryClient.getQueryData<NoticeSummaryResponse>(noticeDetailKeys.summary(noticeId))
         ?.bookmarked,
     ).toBe(true);
+  });
+
+  it('스크랩을 풀면 스크랩 목록 쪽에서는 카드를 뺀다', () => {
+    const queryClient = new QueryClient();
+    const bookmarkKey = noticeKeys.bookmarkList('receiving', initialFilters);
+    queryClient.setQueryData(bookmarkKey, createPages());
+    const noticeId = createPages().pages[0].items[0].noticeId;
+
+    setNoticeBookmarkInCache(queryClient, noticeId, false);
+
+    const next = queryClient.getQueryData<InfiniteData<NoticeListResponse>>(bookmarkKey);
+    expect(next?.pages[0].items.some((item) => item.noticeId === noticeId)).toBe(false);
+  });
+});
+
+describe('removeNoticeFromPages', () => {
+  it('그 카드를 빼고 개수도 줄인다', () => {
+    const data = createPages();
+    const target = data.pages[0].items[1];
+    const before = data.pages[0].totalCount;
+
+    const next = removeNoticeFromPages(data, target.noticeId);
+
+    expect(next?.pages[0].items.some((item) => item.noticeId === target.noticeId)).toBe(false);
+    expect(next?.pages[0].totalCount).toBe(before - 1);
+  });
+
+  it('받아 둔 쪽에 없으면 개수도 그대로 둔다', () => {
+    const data = createPages();
+    expect(removeNoticeFromPages(data, 'not-here')).toBe(data);
+    expect(removeNoticeFromPages(undefined, 'n')).toBeUndefined();
   });
 });
