@@ -13,7 +13,6 @@ const FILTERS = { regions: [], applicantTypes: [], supplyTypes: [], agencies: []
 
 const ASSESSMENT_KEYS: QueryKey[] = [
   homeKeys.noticeCounts([]),
-  homeKeys.applications(),
   noticeKeys.list('receiving', FILTERS),
   noticeDetailKeys.analysis('notice-1', 'ready'),
   noticeDetailKeys.conditions('assessment-1', 'ready'),

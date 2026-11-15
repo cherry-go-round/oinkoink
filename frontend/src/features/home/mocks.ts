@@ -1,4 +1,4 @@
-// 홈 화면 목 데이터. Figma '06 최종 Wireframes' 홈 섹션의 상태를 A20·A21·B1 응답 모양으로 옮겼다.
+// 홈 화면 목 데이터. Figma '06 최종 Wireframes' 홈 섹션의 상태를 A20·A21 응답 모양으로 옮겼다.
 // mock 모드에서 api/mocks가 이 값으로 답하고, 실 API 모드에서는 쓰지 않는다.
 
 import type { PreparationScheduleResponse } from '@/features/schedule/types';
@@ -6,7 +6,7 @@ import { getMonthEnd, type DateKey } from '@/utils/date';
 
 import type { ApiQuery } from '@/api/client';
 
-import type { NoticeSummary, HomeApplicationsResponse, HomeScheduleResponse } from './types';
+import type { NoticeSummary, HomeScheduleResponse } from './types';
 
 /** Figma와 같은 주(2026.10.25–10.31)가 보이도록 오늘을 고정한다. */
 export const MOCK_TODAY: DateKey = '2026-10-28';
@@ -232,107 +232,3 @@ export function findMockPreparationSchedules(query: ApiQuery): PreparationSchedu
       })),
   };
 }
-
-type MockApplication = HomeApplicationsResponse['items'][number];
-
-const complexApplication: MockApplication = {
-  applicationId: 'application-lh-jeju',
-  noticeId: 'lh-jeju-youth-purchase',
-  agency: 'LH',
-  noticeTitle: '제주 청년 매입임대',
-  corrected: true,
-  statusFlow: 'STANDARD',
-  status: 'DOCUMENT_TARGET',
-  applicantType: 'YOUTH',
-  supplyClass: 'GENERAL',
-  assessment: {
-    assessmentState: 'JUDGED',
-    failureReason: null,
-    rank: { state: 'RANKED', value: 2 },
-  },
-  // 가짜 값: 서류제출 대상이고 아직 서류를 내지 않은 기록의 안내(B1 모양).
-  multipleApplicationNotice: {
-    applicationId: 'application-lh-jeju',
-    restrictionId: 'DX-application-lh-jeju',
-    restrictionCode: 'DOC_SUBMITTED',
-    label: 'FUTURE_IMPACT',
-    wording: 'WILL_RESTRICT',
-    sourceNoticeId: 'lh-jeju-youth-purchase',
-    sourceNoticeName: '제주 청년매입',
-    releaseEvent: 'ANNOUNCEMENT',
-    releaseDate: '2026-12-14',
-    regionCheckRequired: false,
-    sameTypeNames: ['청년 매입임대', '든든전세주택'],
-  },
-};
-
-const searchApplication: MockApplication = {
-  applicationId: 'application-lh-jeonse',
-  noticeId: 'lh-youth-jeonse',
-  agency: 'LH',
-  noticeTitle: '청년 전세임대',
-  corrected: false,
-  statusFlow: 'HOUSING_SEARCH',
-  status: 'HOUSING_SELECTED',
-  applicantType: 'YOUTH',
-  supplyClass: 'GENERAL',
-  assessment: null,
-  multipleApplicationNotice: null,
-};
-
-/** 공고를 연결하지 않고 직접 입력한 기록. statusFlow·assessment가 없고 기관은 입력한 글자다. */
-const manualApplication: MockApplication = {
-  applicationId: 'application-manual-sh',
-  noticeId: null,
-  agency: 'SH공사',
-  noticeTitle: '서울 행복주택 직접 입력',
-  corrected: false,
-  statusFlow: null,
-  status: 'DOCUMENT_TARGET',
-  applicantType: null,
-  supplyClass: null,
-  assessment: null,
-  multipleApplicationNotice: null,
-};
-
-const contractCompletedApplication: MockApplication = {
-  ...complexApplication,
-  status: 'CONTRACTED',
-  multipleApplicationNotice: null,
-};
-
-export type MockScenarioKey =
-  | 'inProgressComplex'
-  | 'inProgressSearch'
-  | 'inProgressManual'
-  | 'contractCompleted'
-  | 'noApplication';
-
-/** 내 공고(B1) 시나리오. 기본 시나리오는 api/mocks 경로가 답하고, 나머지는 화면이 바로 쓴다. */
-export const mockScenarios: Record<
-  MockScenarioKey,
-  { label: string; response: HomeApplicationsResponse }
-> = {
-  inProgressComplex: {
-    label: '진행 중 · 단지형',
-    response: { asOf: MOCK_AS_OF, items: [complexApplication] },
-  },
-  inProgressSearch: {
-    label: '진행 중 · 물색형',
-    response: { asOf: MOCK_AS_OF, items: [searchApplication] },
-  },
-  inProgressManual: {
-    label: '진행 중 · 직접 입력',
-    response: { asOf: MOCK_AS_OF, items: [manualApplication] },
-  },
-  contractCompleted: {
-    label: '계약 완료',
-    response: { asOf: MOCK_AS_OF, items: [contractCompletedApplication] },
-  },
-  noApplication: {
-    label: '신청 없음',
-    response: { asOf: MOCK_AS_OF, items: [] },
-  },
-};
-
-export const DEFAULT_MOCK_SCENARIO: MockScenarioKey = 'inProgressComplex';

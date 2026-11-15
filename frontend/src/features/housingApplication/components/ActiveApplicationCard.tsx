@@ -36,6 +36,10 @@ interface ActiveApplicationCardProps {
   onTerminate: (applicationId: string, reason: TerminationReason) => void;
   /** 중복신청 안내 바를 누르면 안내 시트를 연다 */
   onNoticeWarningPress: (bar: NoticeBar) => void;
+  /** 단계를 올리면 진행 막대를 왼쪽부터 칸마다 채운다. 홈 내 공고 카드만 켠다(-820) */
+  isStepFillAnimated?: boolean;
+  /** 움직여 채운 진행 막대가 다 찼을 때(`isStepFillAnimated`일 때만) */
+  onStepFillEnd?: () => void;
 }
 
 /** D-day 칩 글자. 오늘이면 'D-day'. */
@@ -54,7 +58,7 @@ function getDocumentParts(documentProgress: DocumentProgressSummary): {
 }
 
 /**
- * 신청 관리 진행 중 카드(Figma 08 세 탭 확정 `2555:3612`, -795).
+ * 신청 관리 진행 중 카드(Figma 08 세 탭 확정 `2555:3612`, -795). 홈 「내 공고」도 같은 카드를 쓴다(-820).
  * 공고명·상태 배지 / 주택·유형 줄 / 진행 단계 + 「수정 ⌄」 / 다음 할 일 상자 / 중복신청 안내 한 줄.
  * 카드 빈 곳은 그 공고 상세로 간다. 공고를 연결하지 않은 직접 입력 기록은 공고가 없어 신청 상세로 가고,
  * 진행 막대 대신 현재 상태 한 줄을 보인다.
@@ -65,6 +69,8 @@ export function ActiveApplicationCard({
   onStatusChange,
   onTerminate,
   onNoticeWarningPress,
+  isStepFillAnimated = false,
+  onStepFillEnd,
 }: ActiveApplicationCardProps) {
   const editButtonRef = useRef<View>(null);
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
@@ -156,7 +162,12 @@ export function ActiveApplicationCard({
         </Pressable>
       </View>
 
-      <StatusSteps statusFlow={shownFlow} status={application.status} />
+      <StatusSteps
+        statusFlow={shownFlow}
+        status={application.status}
+        isAnimated={isStepFillAnimated}
+        onFillEnd={onStepFillEnd}
+      />
 
       {nextTask && (
         <Pressable

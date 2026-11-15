@@ -21,13 +21,28 @@ import { ErrorState } from '@/components/ErrorState';
 import { InterestRegionSheet } from '@/components/InterestRegionSheet';
 import { LinkLabel } from '@/components/LinkLabel';
 import { MockScenarioSwitcher } from '@/components/MockScenarioSwitcher';
+import { ActiveApplicationCard } from '@/features/housingApplication/components/ActiveApplicationCard';
 import {
-  openApplicationDetail,
-  useMultipleApplicationEvidenceSheet,
-} from '@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSheet';
+  useApplicationStatusEditor,
+  useHousingApplications,
+} from '@/features/housingApplication/hooks/useHousingApplications';
+import {
+  getMockApplicationScenario,
+  mockApplicationScenarios,
+  setMockApplicationScenario,
+  type MockApplicationScenarioKey,
+} from '@/features/housingApplication/mocks';
+import { applicationKeys } from '@/features/housingApplication/queryKeys';
+import type { ApplicationListItem } from '@/features/housingApplication/types';
+import type { HousingApplicationStatus } from '@/utils/statusFlow';
+import type { NoticeBar } from '@/features/multipleApplication/cardBar';
+import { MultipleApplicationNoticeSheet } from '@/features/multipleApplication/components/MultipleApplicationNoticeSheet';
+import { useMultipleApplicationEvidenceSheet } from '@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSheet';
+import { useApplicationNoticeBars } from '@/features/multipleApplication/hooks/useMultipleApplicationNotices';
 import { StatusConfirmationPrompt } from '@/features/statusConfirmation/components/StatusConfirmationPrompt';
 import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
 import { useInterestRegions } from '@/hooks/useInterestRegions';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors, homeGradient } from '@/theme/colors';
 import { radius, sizes, spacing } from '@/theme/spacing';
@@ -37,25 +52,22 @@ import { toRegionCodes } from '@/utils/region/regionCode';
 import { regionOptions } from '@/utils/region/regionData';
 import type { InterestRegion } from '@/utils/region/types';
 
-import { toHomeApplications } from '../api';
 import { NoticeSummaryStats } from '../components/NoticeSummaryStats';
 import { ContractCompletePopup } from '../components/ContractCompletePopup';
 import { HomeHero } from '../components/HomeHero';
 import { HomeTopBar } from '../components/HomeTopBar';
-import { MyApplicationCard } from '../components/MyApplicationCard';
 import { ScheduleCalendar } from '../components/ScheduleCalendar';
-import {
-  useHomeApplications,
-  useHomeNoticeCounts,
-  useHomeSchedules,
-} from '../hooks/useHomeSections';
-import { DEFAULT_MOCK_SCENARIO, MOCK_TODAY, mockScenarios, type MockScenarioKey } from '../mocks';
+import { useHomeNoticeCounts, useHomeSchedules } from '../hooks/useHomeSections';
+import { MOCK_TODAY } from '../mocks';
+import { pickHomeApplication } from '../pickHomeApplication';
 import { homeKeys } from '../queryKeys';
-import type { HousingApplicationStatus } from '../types';
 
 /** ① 상단 그라데이션·로고·히어로 페이드인(Figma 「메모 · 홈 모션」). 앱을 처음 열 때만. */
 const ENTRY_FADE_DURATION = 200;
 let hasPlayedEntry = false;
+
+/** 계약 완료 칸이 다 찬 뒤 확인 팝업까지 기다리는 시간(Figma 홈 모션 ⑧). */
+const CONTRACT_POPUP_DELAY = 300;
 
 /** 한 번에 부르는 달력 기간. 이번 주 일요일부터 4주(명세 A21, 최대 31일). */
 const SCHEDULE_WINDOW_DAYS = 28;
@@ -72,7 +84,7 @@ function isNotReady(error: Error | null): boolean {
 
 /**
  * 앱 첫 화면. Figma 「NTC-03 홈 · 확정 (11/11 새 버전)」(`1987:1839`).
- * 관심 지역 접수 현황(A20)·「공고 일정」(A21)·「내 공고」(B1)를 따로 부르고, 실패한 영역만 다시 시도를 띄운다.
+ * 관심 지역 접수 현황(A20)·「공고 일정」(A21)·「내 공고」(B2 진행 중)를 따로 부르고, 실패한 영역만 다시 시도를 띄운다.
  */
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -95,9 +107,10 @@ export function HomeScreen() {
     animation.start();
     return () => animation.stop();
   }, [entryOpacity, isEntering]);
-  // 내 공고 카드의 중복신청 안내 「공고문 안내 보기 ›」(A8 DUPLICATE_RESTRICTION).
+  // 내 공고 카드의 중복신청 안내 바(B15) → 안내 시트 → 공고문(A8 DUPLICATE_RESTRICTION).
   const noticeEvidence = useMultipleApplicationEvidenceSheet();
-  const [scenario, setScenario] = useState<MockScenarioKey>(DEFAULT_MOCK_SCENARIO);
+  const [sheetBar, setSheetBar] = useState<NoticeBar | null>(null);
+  const [scenario, setScenario] = useState<MockApplicationScenarioKey>(getMockApplicationScenario);
   const [isRegionSheetOpen, setIsRegionSheetOpen] = useState(false);
   const {
     regions: interestRegions,
@@ -110,6 +123,7 @@ export function HomeScreen() {
 
   // 세 영역 모두 홈 진입·탭 복귀 때 다시 부른다(명세 「홈 호출 구성」). 관심 지역을 읽기 전에는 A20·A21을 부르지 않는다.
   useRefetchOnFocus(homeKeys.all);
+  useRefetchOnFocus(applicationKeys.all);
 
   // 위에서 아래로 당기면 새로고침(-669 범위 추가). 탭 복귀와 같이 켜져 있는 홈 요청만 다시 부른다.
   const queryClient = useQueryClient();
@@ -117,7 +131,10 @@ export function HomeScreen() {
   async function handleRefresh() {
     setIsRefreshing(true);
     try {
-      await queryClient.refetchQueries({ queryKey: homeKeys.all, type: 'active' });
+      await Promise.all([
+        queryClient.refetchQueries({ queryKey: homeKeys.all, type: 'active' }),
+        queryClient.refetchQueries({ queryKey: applicationKeys.all, type: 'active' }),
+      ]);
     } finally {
       setIsRefreshing(false);
     }
@@ -151,45 +168,65 @@ export function HomeScreen() {
     }
   }
 
-  // 내 공고(B1). 기본 시나리오 밖의 개발용 시나리오는 mock 응답을 바로 쓴다.
-  const isLocalScenario = isMockApi && scenario !== DEFAULT_MOCK_SCENARIO;
-  const applicationsQuery = useHomeApplications(!isLocalScenario);
+  // 내 공고: 신청 관리 진행 중 탭과 같은 B2 목록·B15 안내 바를 쓰고(캐시를 같이 쓴다), 한 장만 보인다(-820).
+  const applicationsQuery = useHousingApplications('ACTIVE');
   const applicationsError = getShownError(applicationsQuery);
-  const applications = isLocalScenario
-    ? toHomeApplications(mockScenarios[scenario].response)
-    : applicationsQuery.data;
-  // 진행 단계 수정·홈에서 빼기는 화면에서만 반영한다. TODO(S15P31A303-186): 신청 상태 변경 API.
-  const [statusOverrides, setStatusOverrides] = useState<Record<string, HousingApplicationStatus>>(
-    {},
-  );
-  const [removedIds, setRemovedIds] = useState<string[]>([]);
-  // 계약 완료 막대가 다 찬 카드. 목록에서 먼저 온 카드부터 확인 팝업을 하나씩 띄운다.
-  const [contractReadyIds, setContractReadyIds] = useState<string[]>([]);
-  const myApplications = (applications?.items ?? [])
-    .filter((application) => !removedIds.includes(application.id))
-    .map((application) => ({
-      ...application,
-      status: statusOverrides[application.id] ?? application.status,
-    }));
+  const applications = applicationsQuery.data;
+  const noticeBars = useApplicationNoticeBars();
+  // 진행 단계 수정은 신청 관리와 같이 B4로 저장한다.
+  // 계약 완료를 고르면 저장하면서 마지막 칸을 채우고, 저장되고 막대가 다 찬 뒤 잠시 기다렸다가 확인 팝업을 띄운다.
+  // 저장된 기록은 종료로 넘어가 목록에서 빠지므로, 팝업을 닫을 때까지 고른 순간의 카드를 그대로 둔다.
+  const isReduceMotion = useReduceMotion();
+  const [contractCard, setContractCard] = useState<ApplicationListItem | null>(null);
+  const [isContractSaved, setIsContractSaved] = useState(false);
+  const [isContractFilled, setIsContractFilled] = useState(false);
+  const [isContractPopupOpen, setIsContractPopupOpen] = useState(false);
+  const { changeStatus, terminate, hasSaveError } = useApplicationStatusEditor({
+    onContractCompleted: () => setIsContractSaved(true),
+  });
+  const shownContractCard = contractCard !== null && !hasSaveError ? contractCard : null;
+  const homeApplication =
+    shownContractCard ?? (applications ? pickHomeApplication(applications) : null);
+  const handleContractFillEnd = useCallback(() => setIsContractFilled(true), []);
+
+  const isContractReady =
+    shownContractCard !== null && isContractSaved && (isContractFilled || isReduceMotion);
+  useEffect(() => {
+    if (!isContractReady) {
+      return;
+    }
+    const timer = setTimeout(() => setIsContractPopupOpen(true), CONTRACT_POPUP_DELAY);
+    return () => clearTimeout(timer);
+  }, [isContractReady]);
+
+  function handleStatusChange(applicationId: string, status: HousingApplicationStatus) {
+    if (status === 'CONTRACTED' && homeApplication?.id === applicationId) {
+      setContractCard({ ...homeApplication, status, nextTask: null });
+      setIsContractSaved(false);
+      setIsContractFilled(false);
+    }
+    changeStatus(applicationId, status);
+  }
+
+  function handleContractConfirm() {
+    setIsContractPopupOpen(false);
+    setContractCard(null);
+  }
 
   // 공고 일정의 내 신청 줄을 신청 상세로 보낼 때 쓴다(A21에는 신청 기록 id가 없다, -669).
   // 같은 공고에 신청 기록이 둘이면 먼저 온(최근 등록) 기록으로 간다.
   const applicationIdByNoticeId = new Map<string, string>();
-  const celebratingApplication = myApplications.find(
-    (application) =>
-      application.status === 'CONTRACTED' && contractReadyIds.includes(application.id),
-  );
-  for (const application of applications?.items ?? []) {
+  for (const application of applications ?? []) {
     if (application.noticeId && !applicationIdByNoticeId.has(application.noticeId)) {
       applicationIdByNoticeId.set(application.noticeId, application.id);
     }
   }
 
-  function handleScenarioChange(nextScenario: MockScenarioKey) {
+  // 개발용 목 시나리오는 신청 관리와 같은 B2 mock을 바꾼다.
+  function handleScenarioChange(nextScenario: MockApplicationScenarioKey) {
+    setMockApplicationScenario(nextScenario);
     setScenario(nextScenario);
-    setStatusOverrides({});
-    setRemovedIds([]);
-    setContractReadyIds([]);
+    queryClient.resetQueries({ queryKey: applicationKeys.all });
   }
 
   // 관심 지역이 바뀌면 건수·일정 요청 키가 바뀌어 다시 부른다.
@@ -197,28 +234,6 @@ export function HomeScreen() {
     if (await saveRegions(regions)) {
       setIsRegionSheetOpen(false);
     }
-  }
-
-  function handleStatusChange(applicationId: string, status: HousingApplicationStatus) {
-    setStatusOverrides((previous) => ({ ...previous, [applicationId]: status }));
-  }
-
-  // 미선정·취소·포기: 신청 상태가 종료(CLOSED)가 되어 홈에서 빠진다.
-  function handleTerminate(applicationId: string) {
-    setRemovedIds((previous) => [...previous, applicationId]);
-  }
-
-  // 카드가 막대를 다 채운 뒤 부른다. 카드의 대기 시간이 다시 시작되지 않게 같은 함수를 넘긴다.
-  const handleContractComplete = useCallback((applicationId: string) => {
-    setContractReadyIds((previous) =>
-      previous.includes(applicationId) ? previous : [...previous, applicationId],
-    );
-  }, []);
-
-  // 계약 완료 확인: 홈의 내 공고 목록에서만 뺀다(종료 목록 보관). 신청 기록 자체를 지우지는 않는다.
-  // TODO(S15P31A303-186): 신청 상태 변경 API가 생기면 서버에 저장한다.
-  function handleContractConfirm(applicationId: string) {
-    setRemovedIds((previous) => [...previous, applicationId]);
   }
 
   function openRegionSheet() {
@@ -277,7 +292,7 @@ export function HomeScreen() {
   let applicationContent;
   if (applications) {
     applicationContent =
-      myApplications.length === 0 ? (
+      homeApplication === null ? (
         <EmptyState
           message="진행 중인 신청이 없어요."
           description="신청한 공고를 등록하면 다음 할 일을 알려 드려요."
@@ -285,17 +300,25 @@ export function HomeScreen() {
           size="card"
         />
       ) : (
-        myApplications.map((application) => (
-          <MyApplicationCard
-            key={application.id}
-            application={application}
+        <>
+          {hasSaveError && (
+            <Text accessibilityRole="alert" style={styles.saveError}>
+              저장하지 못했어요. 잠시 후 다시 시도해 주세요.
+            </Text>
+          )}
+          <ActiveApplicationCard
+            key={homeApplication.id}
+            application={homeApplication}
+            noticeBar={
+              shownContractCard === null ? (noticeBars.get(homeApplication.id) ?? null) : null
+            }
             onStatusChange={handleStatusChange}
-            onTerminate={handleTerminate}
-            onContractComplete={handleContractComplete}
-            onNoticeEvidencePress={noticeEvidence.openEvidence}
-            onNoticeActionPress={openApplicationDetail}
+            onTerminate={terminate}
+            onNoticeWarningPress={setSheetBar}
+            isStepFillAnimated
+            onStepFillEnd={shownContractCard === null ? undefined : handleContractFillEnd}
           />
-        ))
+        </>
       );
   } else if (isNotReady(applicationsError)) {
     applicationContent = (
@@ -396,7 +419,7 @@ export function HomeScreen() {
 
           <MockScenarioSwitcher
             title="개발용 · 목 시나리오"
-            scenarios={mockScenarios}
+            scenarios={mockApplicationScenarios}
             activeScenario={scenario}
             onScenarioChange={handleScenarioChange}
           />
@@ -404,6 +427,17 @@ export function HomeScreen() {
       </ScrollView>
 
       {noticeEvidence.sheet}
+      {sheetBar !== null && (
+        <MultipleApplicationNoticeSheet
+          bar={sheetBar}
+          status={applications?.find((item) => item.id === sheetBar.applicationId)?.status}
+          onSourcePress={(bar) => {
+            setSheetBar(null);
+            void noticeEvidence.openDocumentFor(bar.notice);
+          }}
+          onClose={() => setSheetBar(null)}
+        />
+      )}
       {isRegionSheetOpen && (
         <InterestRegionSheet
           regionOptions={regionOptions}
@@ -413,9 +447,7 @@ export function HomeScreen() {
           error={regionSaveError}
         />
       )}
-      {celebratingApplication && (
-        <ContractCompletePopup onConfirm={() => handleContractConfirm(celebratingApplication.id)} />
-      )}
+      {isContractPopupOpen && <ContractCompletePopup onConfirm={handleContractConfirm} />}
       {/* 07-5 지난 일정 결과 확인. 앱 실행마다 홈에 처음 들어올 때 한 번 묻는다(-589, -801 가운데 팝업). */}
       <StatusConfirmationPrompt isHomeReady={isHomeReady} />
     </View>
@@ -477,6 +509,10 @@ const styles = StyleSheet.create({
   },
   loading: {
     paddingVertical: spacing[24],
+  },
+  saveError: {
+    ...textStyles.caption12Regular,
+    color: colors.statusError,
   },
   regionError: {
     ...textStyles.body14Regular,
