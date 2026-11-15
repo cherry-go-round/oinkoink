@@ -1203,12 +1203,16 @@ def test_house_buildings_need_geo_client(fake_store, monkeypatch) -> None:
 @pytest.mark.parametrize(
     ("sh_found", "expected_calls"),
     [
-        (Counter({"buildings": 3, "located": 3}), ["sh"]),
+        (Counter({"buildings": 3, "located": 3}), ["sh", "links"]),  # SH 단지를 넣으면 잇는다(814)
         (Counter({"units": 2, "unmatched": 2}), ["sh", "houses"]),  # SH 단지가 없으면 주택목록
     ],
 )
 def test_sh_notice_locates_houseinfo_complexes(monkeypatch, sh_found, expected_calls) -> None:
     calls = []
+
+    def save_links(conn, version_id):
+        calls.append("links")
+        return None
 
     def update_sh(connect, geo, finder, version_id):
         calls.append("sh")
@@ -1220,6 +1224,7 @@ def test_sh_notice_locates_houseinfo_complexes(monkeypatch, sh_found, expected_c
 
     monkeypatch.setattr(batch, "update_sh_complexes", update_sh)
     monkeypatch.setattr(batch, "update_house_complexes", update_houses)
+    monkeypatch.setattr(batch, "save_complex_links", save_links)
     counts: Counter[str] = Counter()
     notice = SimpleNamespace(agency=Agency.SH, complexes=[], source_responses={})
 
@@ -1227,6 +1232,7 @@ def test_sh_notice_locates_houseinfo_complexes(monkeypatch, sh_found, expected_c
 
     assert calls == expected_calls
     assert counts["complexes"] == sh_found["buildings"]
+    assert "complex_link_failed" not in counts
 
 
 def test_complex_failure_does_not_change_notice_result(fake_store, monkeypatch) -> None:

@@ -53,7 +53,8 @@
   그대로 둔다(652). 처리 기록이 없어도 된다. `--apply`가 없으면 서류 묶음·어림 크레딧만 낸다.
 - `link-complexes [--ids NV…] [--apply]`: LH 공고 공개 차수의 모집단위·배정·임대조건을
   공고 단지·공급 주택형에 잇는다(784). 기본은 맞춘 수만 세고, `--apply`면 연결 행을 저장한다.
-  `--ids`가 없으면 LH 현재 공고 버전 전부다. 공급 주택형은 `fill-complexes`가 채운다.
+  `--ids`가 없으면 LH 현재 공고 버전 전부다. 공급 주택형은 `fill-complexes`가 채운다. SH·GH 공고도
+  `--ids`로 주면 모집단위만 단지에 잇는다(814).
 """
 
 from __future__ import annotations
@@ -408,7 +409,9 @@ def run_fill_complexes(settings: Settings, start: date, end: date, connect: Conn
 def run_link_complexes(
     settings: Settings, connect: Connect, ids: Sequence[str], *, apply: bool
 ) -> int:
-    """LH 공고 공개 차수를 단지·공급 주택형에 잇는다(784). `apply`가 아니면 세기만 한다."""
+    """공고 공개 차수를 단지·공급 주택형에 잇는다(784, SH·GH는 모집단위만 814). `apply`가 아니면
+    세기만 한다. `ids`가 없으면 LH 현재 공고 버전 전부다.
+    """
     with connect(settings) as conn:
         targets = list(ids) or list(list_current_notice_versions(conn, Agency.LH).values())
     units: Counter[str] = Counter()
@@ -830,7 +833,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "link-complexes", help="모집단위·주택형을 공고 단지에 잇기(784). 기본은 수만 센다"
     )
     links.add_argument(
-        "--ids", default="", help="이 공고 버전 id(쉼표)만. 없으면 LH 현재 버전 전부"
+        "--ids", default="", help="이 공고 버전 id(쉼표)만(SH·GH 포함). 없으면 LH 현재 버전 전부"
     )
     links.add_argument("--apply", action="store_true", help="연결 행을 저장한다")
     backfill = commands.add_parser("reextract-backfill", help="로컬 처리 기록을 공개 차수에 채우기")
