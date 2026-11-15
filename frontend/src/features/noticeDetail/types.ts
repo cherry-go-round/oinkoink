@@ -390,6 +390,8 @@ export interface FloorPlanItem {
   complexName: string | null;
   /** `complexName`이 글자까지 같은 기관 단지의 A28 순번(-785). 같은 이름 단지가 없으면 null */
   complexIndex?: number | null;
+  /** AI가 LH 공급 주택형에 맞춰 저장한 주택형 키(-799). 비교는 `isSameHouseTypeKey`. 없으면 null */
+  houseTypeKey?: string | null;
   /** 원문 파일명이나 탭 이름 */
   fileName: string;
   /** 화면에 「출처」로 적는 이름. 예: 'LH청약플러스', '마이홈포털' */
@@ -505,6 +507,11 @@ export interface RecruitUnit {
   houseCount: number | null;
   /** 공급 배정이 있는 주택형(배정 순서). 찜(F2)이 받는 주택형과 같다(-560). 없으면 빈 배열 */
   houseTypes: string[];
+  /**
+   * `houseTypes`의 주택형 → 저장된 주택형 키(-799). AI가 LH 공급 주택형에 맞춘 것만 있다. 키가 없는 공고(SH·GH·매입)와
+   * 옛 응답은 비었거나 없다
+   */
+  houseTypeKeys?: Record<string, string>;
   /** 단지형·호별형만. 없으면 null */
   areaRange: NumberRange | null;
   depositRange: NumberRange | null;
@@ -589,6 +596,8 @@ export interface RentConditionRow {
   attachKind: 'HOUSE_TYPE' | 'HOUSE' | 'RECRUIT_UNIT' | 'NOTICE';
   /** 단지형 주택형 원문. 예: '26A' */
   houseType: string | null;
+  /** 저장된 주택형 키(-799). 표기가 달라도(「16AS (주거약자)」 ↔ 「16AS」) 키가 같으면 같은 주택형이다. 없으면 null */
+  houseTypeKey?: string | null;
   /** 호별형 주택 */
   house: {
     houseId: string;

@@ -14,9 +14,10 @@ export function listUnitFloorPlans(
   floorPlans: readonly FloorPlanItem[],
   unitName: string | null,
   houseTypes: readonly (string | null)[] = [],
+  houseTypeKeys: readonly (string | null | undefined)[] = [],
 ): FloorPlanItem[] {
   if (floorPlans.every((plan) => !plan.complexName)) {
-    return listPlansByHouseType(floorPlans, houseTypes);
+    return listPlansByHouseType(floorPlans, houseTypes, houseTypeKeys);
   }
   const unitCore = getNameCore(unitName ?? '');
   if (unitCore.length < 2) {
@@ -30,26 +31,62 @@ export function listUnitFloorPlans(
       hasSameNameNumbers(plan.complexName ?? '', unitName ?? '')
     );
   });
-  return listPlansByHouseType(complexPlans, houseTypes);
+  return listPlansByHouseType(complexPlans, houseTypes, houseTypeKeys);
 }
 
 /**
  * 주택형으로 거른 평면도. 묶음 주택형 키(`getHouseTypeGroupKey`)가 같으면 맞다고 본다.
- * 맞는 평면도가 없으면 주택형이 없는 평면도(한 장에 모든 형인 「단지 평면도」)만, 그것도 없으면 빈 목록이다.
- * 거를 주택형이 하나도 없으면(모집단위·임대 조건 둘 다 비었으면) 받은 평면도 그대로다.
+ * 맞는 평면도가 없으면 저장된 주택형 키(`houseTypeKeys`, -799)가 같은 평면도다(「16A」 ↔ 「16(수급자,고령자)」).
+ * 그것도 없으면 주택형이 없는 평면도(한 장에 모든 형인 「단지 평면도」)만, 그것도 없으면 빈 목록이다.
+ * 거를 주택형·키가 하나도 없으면(모집단위·임대 조건 둘 다 비었으면) 받은 평면도 그대로다.
  */
 export function listPlansByHouseType(
   floorPlans: readonly FloorPlanItem[],
   houseTypes: readonly (string | null)[],
+  houseTypeKeys: readonly (string | null | undefined)[] = [],
 ): FloorPlanItem[] {
   const typeKeys = new Set(houseTypes.map(getHouseTypeGroupKey).filter((key) => key !== ''));
-  if (typeKeys.size === 0) {
+  const savedKeys = houseTypeKeys.filter((key): key is string => !!key);
+  if (typeKeys.size === 0 && savedKeys.length === 0) {
     return [...floorPlans];
   }
   const matched = floorPlans.filter(
     (plan) => plan.houseType && typeKeys.has(getHouseTypeGroupKey(plan.houseType)),
   );
-  return matched.length > 0 ? matched : floorPlans.filter((plan) => !plan.houseType);
+  if (matched.length > 0) {
+    return matched;
+  }
+  const keyMatched = floorPlans.filter((plan) =>
+    savedKeys.some((key) => isSameHouseTypeKey(key, plan.houseTypeKey)),
+  );
+  return keyMatched.length > 0 ? keyMatched : floorPlans.filter((plan) => !plan.houseType);
+}
+
+/**
+ * 저장된 주택형 키(-799)끼리 같은 주택형인지. 키를 `/`·`,`로 나눈 조각이 한쪽에 모두 들어 있으면 같다
+ * (「25A」 ↔ 「25A,25B」). 범위 「44A-S~44R-S」는 한 조각이라 「44A」와 다르다. 어느 쪽이든 키가 없으면 false.
+ * BE `HouseTypeKeyRule`과 같은 규칙이다.
+ */
+export function isSameHouseTypeKey(a: string | null | undefined, b: string | null | undefined) {
+  if (!a || !b) {
+    return false;
+  }
+  const piecesA = listKeyPieces(a);
+  const piecesB = listKeyPieces(b);
+  if (piecesA.length === 0 || piecesB.length === 0) {
+    return false;
+  }
+  return (
+    piecesA.every((piece) => piecesB.includes(piece)) ||
+    piecesB.every((piece) => piecesA.includes(piece))
+  );
+}
+
+function listKeyPieces(key: string): string[] {
+  return key
+    .split(/[/,]/)
+    .map((piece) => piece.trim())
+    .filter((piece) => piece !== '');
 }
 
 /**
@@ -108,7 +145,14 @@ export function sortFloorPlansByRows(
   const rowKeys = rows.map((row) => getHouseTypeKey(row.houseType)).filter((key) => key !== '');
   const order = (plan: FloorPlanItem) => {
     const index = rowKeys.indexOf(getHouseTypeKey(plan.houseType));
-    return index === -1 ? rowKeys.length : index;
+    if (index !== -1) {
+      return index;
+    }
+    // 이름이 달라도 저장된 주택형 키가 같은 행 자리(-799)
+    const keyIndex = rows.findIndex((row) =>
+      isSameHouseTypeKey(row.houseTypeKey, plan.houseTypeKey),
+    );
+    return keyIndex === -1 ? rows.length : keyIndex;
   };
   return floorPlans
     .map((plan, index) => ({ plan, index }))

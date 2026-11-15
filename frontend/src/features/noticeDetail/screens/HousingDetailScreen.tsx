@@ -86,24 +86,34 @@ export function HousingDetailScreen({
   const floorPlansRequest = useFloorPlans(noticeId);
   const rentRows = detail?.rentConditions.rows;
   const unitHouseTypes = detail?.unit?.houseTypes;
+  const unitHouseTypeKeys = detail?.unit?.houseTypeKeys;
   const unitFloorPlans = useMemo(
     () =>
       floorPlansRequest.data
         ? sortFloorPlansByRows(
-            listUnitPlansWithComplex(floorPlansRequest.data.floorPlans, unitName, unitComplex, [
-              ...(unitHouseTypes ?? []),
-              ...(rentRows ?? []).map((row) => row.houseType),
-            ]),
+            listUnitPlansWithComplex(
+              floorPlansRequest.data.floorPlans,
+              unitName,
+              unitComplex,
+              [...(unitHouseTypes ?? []), ...(rentRows ?? []).map((row) => row.houseType)],
+              [
+                ...Object.values(unitHouseTypeKeys ?? {}),
+                ...(rentRows ?? []).map((row) => row.houseTypeKey),
+              ],
+            ),
             rentRows ?? [],
           )
         : null,
-    [floorPlansRequest.data, unitName, unitComplex, unitHouseTypes, rentRows],
+    [floorPlansRequest.data, unitName, unitComplex, unitHouseTypes, unitHouseTypeKeys, rentRows],
   );
   // 보증금 전환(A18). 전환 가능한 행이 있을 때만, 임대 조건 표와 따로 부른다(실패해도 표는 보인다).
   const conversionsRequest = useDepositConversions(noticeId, recruitUnitId, trackId, detail);
   const houseTypeGroups = useMemo(
-    () => (detail ? listHouseTypeGroups(detail.rentConditions.rows, unitHouseTypes ?? []) : []),
-    [detail, unitHouseTypes],
+    () =>
+      detail
+        ? listHouseTypeGroups(detail.rentConditions.rows, unitHouseTypes ?? [], unitHouseTypeKeys)
+        : [],
+    [detail, unitHouseTypes, unitHouseTypeKeys],
   );
   const [selectedGroupKey, setSelectedGroupKey] = useState<string | null>(null);
   // 고른 조건 칩. 탭 키와 같이 둬서, 다른 탭으로 가면 그 탭의 대표 행으로 돌아간다(-793)
@@ -303,6 +313,7 @@ export function HousingDetailScreen({
             applicantType={applicantType}
             recruitUnitId={recruitUnitId}
             houseTypes={detail?.unit?.houseTypes ?? []}
+            houseTypeKeys={detail?.unit?.houseTypeKeys}
             unitName={unitDisplayName ?? unitName}
             onMessage={setToastMessage}
           />

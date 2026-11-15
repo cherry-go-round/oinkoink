@@ -216,6 +216,21 @@ describe('listHouseTypeOptions', () => {
     ]);
   });
 
+  it('키가 같으면 글자가 달라도 그 행 금액이고, 앞 숫자만 같은 다른 주택형 금액은 쓰지 않는다(-799)', () => {
+    const rows = [
+      createRow({ houseType: '41C', houseTypeKey: '41C', exclusiveAreaM2: 41 }),
+      createRow({ houseType: '26A-1(주거약자)', houseTypeKey: '26A-1', deposit: 9_000_000 }),
+    ];
+    const options = listHouseTypeOptions(['41C(복층)', '26A'], rows, {
+      '41C(복층)': '41C',
+      '26A': '26A',
+    });
+    expect(options.map((option) => option.rentText)).toEqual([
+      '보증금 3,120만 원 · 월 12만 원',
+      null,
+    ]);
+  });
+
   it('그 주택형 행이 모두 내게 해당하지 않으면 찜할 수 없는 주택형이다', () => {
     const notForMe = { key: 'RANK=1', appliesToMe: 'FALSE' as const, missingFields: [] };
     expect(

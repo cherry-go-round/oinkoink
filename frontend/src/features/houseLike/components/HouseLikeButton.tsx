@@ -25,6 +25,8 @@ interface HouseLikeButtonProps {
   recruitUnitId: string;
   /** 그 단지의 배정 주택형(A15 `houseTypes`). 찜(F2) 주소에 넣는 값이다 */
   houseTypes: readonly string[];
+  /** 배정 주택형 → 저장된 주택형 키(A15 `houseTypeKeys`, -799). 시트 금액 행을 고를 때 쓴다. 없으면 빈 객체 */
+  houseTypeKeys?: Readonly<Record<string, string>>;
   /** 읽어 줄 단지 이름 */
   unitName: string;
   /** 안내·실패 문구. 화면이 토스트로 띄운다 */
@@ -48,6 +50,7 @@ export function HouseLikeButton({
   applicantType,
   recruitUnitId,
   houseTypes,
+  houseTypeKeys,
   unitName,
   onMessage,
 }: HouseLikeButtonProps) {
@@ -73,7 +76,7 @@ export function HouseLikeButton({
     let options: HouseTypeOption[];
     setIsBusy(true);
     try {
-      options = await listHouseTypes(recruitUnitId, houseTypes);
+      options = await listHouseTypes(recruitUnitId, houseTypes, houseTypeKeys);
     } catch {
       onMessage('주택형을 불러오지 못했어요. 다시 시도해 주세요.');
       return;

@@ -36,6 +36,7 @@ export function useHouseLikes(noticeId: string, trackId: string | null) {
   async function listHouseTypes(
     recruitUnitId: string,
     houseTypes: readonly string[],
+    houseTypeKeys: Readonly<Record<string, string>> = {},
   ): Promise<HouseTypeOption[]> {
     if (houseTypes.length === 0) {
       return [];
@@ -47,7 +48,7 @@ export function useHouseLikes(noticeId: string, trackId: string | null) {
       })
       .then((response) => response.rows)
       .catch(() => []);
-    return listHouseTypeOptions(houseTypes, rows);
+    return listHouseTypeOptions(houseTypes, rows, houseTypeKeys);
   }
 
   /** F2 찜하기. 찜한 뒤 이 공고의 찜 개수를 돌려준다. */

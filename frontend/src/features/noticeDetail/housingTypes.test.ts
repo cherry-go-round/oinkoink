@@ -278,3 +278,56 @@ describe('findLikeHouseType', () => {
     expect(findLikeHouseType('title:공통', ['59A', '74B'], 1)).toBeNull();
   });
 });
+
+describe('저장된 주택형 키로 맞추기(-799)', () => {
+  it('글자가 달라도 키가 같은 행을 탭에 묶는다(동탄 「16AS (주거약자)」 ↔ 「16AS」)', () => {
+    const rows = [
+      row('a', { houseType: '16AS', houseTypeKey: '16AS' }),
+      row('b', { houseType: '26A', houseTypeKey: '26A' }),
+    ];
+    const groups = listHouseTypeGroups(rows, ['16AS (주거약자)', '26A'], {
+      '16AS (주거약자)': '16AS',
+      '26A': '26A',
+    });
+    expect(
+      groups.map((group) => [group.key, group.row.rentConditionId, group.houseTypeKey]),
+    ).toEqual([
+      ['16AS (주거약자)', 'a', '16AS'],
+      ['26A', 'b', '26A'],
+    ]);
+  });
+
+  it('키가 있으면 앞 숫자만 같은 다른 주택형 행을 붙이지 않는다(동탄 A4-1 「26A」 ↔ 「26A-1(주거약자)」)', () => {
+    const rows = [row('a1', { houseType: '26A-1(주거약자)', houseTypeKey: '26A-1' })];
+    expect(listRowsForHouseType('26A', rows, '26A')).toEqual([]);
+    expect(listRowsForHouseType('26A', rows)).toHaveLength(1); // 키가 없으면 지금 규칙(앞 숫자)
+  });
+
+  it('키 조각이 한쪽에 모두 들면 같은 주택형이다(「25A」 배정 ↔ 「25A 25B」 행)', () => {
+    const rows = [row('ab', { houseType: '25A 25B', houseTypeKey: '25A,25B' })];
+    expect(listRowsForHouseType('25A', rows, '25A').map((found) => found.rentConditionId)).toEqual([
+      'ab',
+    ]);
+  });
+
+  it('행 기준 탭은 키가 같은 A15 주택형으로 찜한다', () => {
+    expect(findLikeHouseType('41C', ['41C(복층)'], 1, '41C', { '41C(복층)': '41C' })).toBe(
+      '41C(복층)',
+    );
+    expect(
+      findLikeHouseType('41C', ['41A/41B (복층)'], 1, '41C', { '41A/41B (복층)': '41A/41B' }),
+    ).toBe(null);
+  });
+
+  it('탭 평면도는 이름이 달라도 키가 같으면 보인다(「16A」 ↔ 「16(수급자,고령자)」)', () => {
+    const groups = listHouseTypeGroups(
+      [row('a', { houseType: '16A', houseTypeKey: '16' })],
+      ['16A'],
+      {
+        '16A': '16',
+      },
+    );
+    const plans = [{ ...plan('p16', '16(수급자,고령자)'), houseTypeKey: '16' }, plan('all', null)];
+    expect(listGroupFloorPlans(groups[0], plans).map((found) => found.fileId)).toEqual(['p16']);
+  });
+});
