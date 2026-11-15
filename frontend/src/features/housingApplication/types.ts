@@ -44,7 +44,7 @@ export interface ApplicationListItem {
   status: HousingApplicationStatus;
   isCompleted: boolean;
   closedReason: ClosedReason | null;
-  /** '청년 · 일반공급 · 예상 2순위', 직접 입력이면 '직접 입력' */
+  /** '청년 · 일반공급 · 예상 2순위'. 유형을 모르면 빈 글자(줄을 그리지 않는다) */
   summary: string;
   /** 진행 중 기록만. 계약 완료·종료 기록은 null */
   nextTask: ApplicationCardNextTask | null;

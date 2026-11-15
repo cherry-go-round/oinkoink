@@ -60,7 +60,7 @@ export function ClosedApplicationCard({ application }: ClosedApplicationCardProp
             {getHouseText(application.house.houseType)}
           </Text>
         )}
-        <Text style={styles.summary}>{application.summary}</Text>
+        {application.summary !== '' && <Text style={styles.summary}>{application.summary}</Text>}
       </View>
     </Pressable>
   );
