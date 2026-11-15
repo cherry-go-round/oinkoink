@@ -43,6 +43,21 @@ export function listNotices(
   });
 }
 
+/**
+ * 스크랩한 공고만 한 쪽. A11과 같은 카드·페이지 응답이고 정렬만 저장 시각 내림차순이다.
+ * 탭·필터는 A11과 같은 이름으로 보낸다(BE -738 확장, 11/15). 서버가 조건을 아직 안 받으면
+ * 거르지 않은 스크랩 목록이 올 뿐 화면은 그대로 그린다.
+ */
+export function listBookmarkedNotices(
+  statusTab: NoticeStatusTab,
+  filters: NoticeFilters,
+  page: number,
+): Promise<NoticeListResponse> {
+  return requestApi<NoticeListResponse>('GET', '/me/notice-bookmarks', {
+    query: { ...buildNoticeQuery(statusTab, filters), page, size: NOTICE_PAGE_SIZE },
+  });
+}
+
 /** 검색은 필터·관심 지역 없이 접수 상태와 검색어만으로 찾는다(-327 검색 화면). */
 function buildSearchQuery(statusTab: NoticeStatusTab, keyword: string): ApiQuery {
   return { receiptStatus: [RECEIPT_STATUS_BY_TAB[statusTab]], q: keyword.trim() };

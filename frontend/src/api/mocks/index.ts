@@ -69,6 +69,7 @@ import {
 } from '@/features/home/mocks';
 import {
   countMockNotices,
+  findMockBookmarkedNoticeList,
   findMockNoticeList,
   isMockNoticeBookmarked,
   setMockNoticeBookmark,
@@ -382,6 +383,13 @@ const MOCK_ROUTES: MockRoute[] = [
       ...findMockLinkedNotice(noticeId),
       bookmarked: isMockNoticeBookmarked(noticeId),
     }),
+  },
+  // 스크랩한 공고만 보기(-797). 쿼리는 A11과 같고 정렬만 최근 담은 순이다.
+  {
+    method: 'GET',
+    pattern: '/me/notice-bookmarks',
+    data: (_params: Record<string, string>, _body: unknown, query: ApiQuery) =>
+      findMockBookmarkedNoticeList(query),
   },
   // 공고 스크랩(-778, BE -738). 목록·상세의 bookmarked가 같은 기억을 쓴다.
   {
