@@ -414,7 +414,11 @@ export function findMockBookmarkedNoticeList(query: ApiQuery): NoticeListRespons
   const notices = filterMockNotices(query)
     .filter((item) => isMockNoticeBookmarked(item.noticeId))
     .sort((a, b) => savedOrder.indexOf(a.noticeId) - savedOrder.indexOf(b.noticeId));
-  return toMockNoticeListResponse(notices, query);
+  return {
+    ...toMockNoticeListResponse(notices, query),
+    // 조건을 걸지 않은 전체 스크랩 수. 빈 화면 문구를 가르는 데 쓴다
+    bookmarkTotalCount: mockBookmarkedNoticeIds.size,
+  };
 }
 
 // 스크랩한 공고(-778). 앱이 켜져 있는 동안 저장·해제(PUT·DELETE /me/notices/{noticeId}/bookmark)를 기억한다.

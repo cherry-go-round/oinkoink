@@ -57,4 +57,12 @@ describe('findMockBookmarkedNoticeList', () => {
     expect(closedOnly.totalCount).toBeLessThanOrEqual(all.totalCount);
     expect(closedOnly.items.every((item) => item.receipt.status === 'CLOSED')).toBe(true);
   });
+
+  it('조건을 걸어도 전체 스크랩 수는 그대로 알려 준다', () => {
+    const all = findMockBookmarkedNoticeList({});
+    const narrowed = findMockBookmarkedNoticeList({ agency: ['GH'] });
+
+    expect(all.bookmarkTotalCount).toBe(all.totalCount);
+    expect(narrowed.bookmarkTotalCount).toBe(all.bookmarkTotalCount);
+  });
 });

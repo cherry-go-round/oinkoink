@@ -25,6 +25,8 @@ interface FilterGroupSheetProps {
   group: FilterGroupKey;
   /** 건수를 셀 목록 탭 */
   statusTab: NoticeStatusTab;
+  /** 「스크랩만 보기」가 켜져 있으면 건수를 세지 않는다(A13은 전체 공고를 센다, -797) */
+  isScrapOnly: boolean;
   initialFilters: NoticeFilters;
   onApply: (filters: NoticeFilters) => void;
   onClose: () => void;
@@ -38,13 +40,14 @@ interface FilterGroupSheetProps {
 export function FilterGroupSheet({
   group,
   statusTab,
+  isScrapOnly,
   initialFilters,
   onApply,
   onClose,
 }: FilterGroupSheetProps) {
   const insets = useSafeAreaInsets();
   const [draftFilters, setDraftFilters] = useState(initialFilters);
-  const { data: count } = useNoticeCount(statusTab, draftFilters);
+  const { data: count } = useNoticeCount(statusTab, draftFilters, !isScrapOnly);
 
   function renderChoices() {
     switch (group) {

@@ -24,6 +24,8 @@ import { FilterChoiceChips } from './FilterChoiceChips';
 interface FilterSheetProps {
   /** 건수를 셀 목록 탭 */
   statusTab: NoticeStatusTab;
+  /** 「스크랩만 보기」가 켜져 있으면 건수를 세지 않는다(A13은 전체 공고를 센다, -797) */
+  isScrapOnly: boolean;
   initialFilters: NoticeFilters;
   onApply: (filters: NoticeFilters) => void;
   onRegionChangePress: () => void;
@@ -40,6 +42,7 @@ interface FilterSheetProps {
  */
 export function FilterSheet({
   statusTab,
+  isScrapOnly,
   initialFilters,
   onApply,
   onRegionChangePress,
@@ -50,7 +53,7 @@ export function FilterSheet({
   const [draftFilters, setDraftFilters] = useState(initialFilters);
   // 시트를 연 뒤 관심 지역을 바꿔도 요약·건수·적용 값이 바뀐 지역을 쓰게 한다(-647).
   const currentFilters: NoticeFilters = { ...draftFilters, regions: initialFilters.regions };
-  const { data: count } = useNoticeCount(statusTab, currentFilters);
+  const { data: count } = useNoticeCount(statusTab, currentFilters, !isScrapOnly);
 
   const regionSummary = currentFilters.regions.map(getRegionLabel).join(' · ');
 

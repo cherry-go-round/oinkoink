@@ -38,12 +38,7 @@ import { StatusTabs } from '../components/StatusTabs';
 import { hasDetailFilters, type FilterGroupKey } from '../filters';
 import { useNoticeBookmark } from '../hooks/useNoticeBookmark';
 import { useNoticeList } from '../hooks/useNoticeList';
-import {
-  NOTICE_EMPTY_MESSAGES,
-  SCRAP_ONLY_COUNT_PREFIX,
-  SCRAP_ONLY_EMPTY,
-  STATUS_TAB_LABELS,
-} from '../labels';
+import { getNoticeEmptyCopy, SCRAP_ONLY_COUNT_PREFIX, STATUS_TAB_LABELS } from '../labels';
 import { initialFilters } from '../mocks';
 import { getCardEntrance } from '../motion';
 import { getAsOfDate } from '@/utils/date';
@@ -186,17 +181,12 @@ export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScr
     />
   );
 
-  const emptyMessages = NOTICE_EMPTY_MESSAGES[statusTab];
-  const isFiltered = hasDetailFilters(filters);
-  const emptyMessage = isScrapOnly
-    ? isFiltered
-      ? SCRAP_ONLY_EMPTY.filtered
-      : SCRAP_ONLY_EMPTY.message
-    : isFiltered
-      ? emptyMessages.filtered
-      : emptyMessages.default;
-  // 스크랩이 하나도 없을 때만 무엇을 하면 되는지 두 줄로 덧붙인다(설계 5-4)
-  const emptyDescription = isScrapOnly && !isFiltered ? SCRAP_ONLY_EMPTY.description : undefined;
+  const emptyCopy = getNoticeEmptyCopy({
+    statusTab,
+    isScrapOnly,
+    isFiltered: hasDetailFilters(filters),
+    bookmarkTotalCount: response?.bookmarkTotalCount ?? null,
+  });
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -281,11 +271,11 @@ export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScr
             </FadeInView>
           ) : (
             // 문구가 바뀌면(탭·필터) 다시 페이드인한다.
-            <FadeInView key={emptyMessage} style={styles.emptyFill}>
+            <FadeInView key={emptyCopy.message} style={styles.emptyFill}>
               <EmptyState
-                message={emptyMessage}
-                description={emptyDescription}
-                size={emptyDescription ? 'screen' : 'center'}
+                message={emptyCopy.message}
+                description={emptyCopy.description}
+                size={emptyCopy.description ? 'screen' : 'center'}
               />
             </FadeInView>
           )
@@ -304,6 +294,7 @@ export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScr
       {isFilterSheetOpen ? (
         <FilterSheet
           statusTab={statusTab}
+          isScrapOnly={isScrapOnly}
           initialFilters={filters}
           onApply={handleFilterApply}
           onRegionChangePress={handleRegionSheetOpen}
@@ -318,6 +309,7 @@ export function NoticeListScreen({ statusTab, onStatusTabChange }: NoticeListScr
         <FilterGroupSheet
           group={openGroup}
           statusTab={statusTab}
+          isScrapOnly={isScrapOnly}
           initialFilters={filters}
           onApply={handleFilterApply}
           onClose={() => setOpenGroup(null)}
