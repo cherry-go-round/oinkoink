@@ -1109,6 +1109,35 @@ def test_lease_term_line_without_date_stays_skipped(make_clause, make_document) 
     assert (bundle.clause_kind, bundle.skip_reason) == (ClauseKind.GUIDE, "안내 묶음")
 
 
+def test_bare_schedule_line_with_date_promotes_guide(make_clause, make_document) -> None:
+    """익산(812): 절차 안내 절의 「• 일정 : ‘26.10.19.(월) ~ 11.12.(목)」이 신청 기간이다."""
+    path = ["4. 신청·계약 절차 및 입주안내"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "4. 신청·계약 절차 및 입주안내", path),
+        make_clause("C-aaaaaaaa-0002", "□ 입주신청 " + _FILLER, path),
+        make_clause("C-aaaaaaaa-0003", "• 일정 : ‘26.10.19.(월) ~ 11.12.(목)", path),
+    ]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert (bundle.clause_kind, bundle.kind_basis, bundle.skip_reason) == (
+        ClauseKind.DATA,
+        "SCHEDULE_LINE",
+        None,
+    )
+
+
+def test_bare_schedule_line_without_date_stays_skipped(make_clause, make_document) -> None:
+    """「일정 : 추후 안내」처럼 날짜가 바로 뒤에 오지 않으면 일정 줄이 아니다(812)."""
+    path = ["4. 신청·계약 절차 및 입주안내"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "4. 신청·계약 절차 및 입주안내", path),
+        make_clause("C-aaaaaaaa-0002", "• 일정 : 추후 개별 안내 " + _FILLER, path),
+    ]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert (bundle.clause_kind, bundle.skip_reason) == (ClauseKind.GUIDE, "안내 묶음")
+
+
 def test_receipt_title_without_dates_stays_skipped(make_clause, make_document) -> None:
     """날짜가 2개 미만이면 접수기간 제목이어도 올리지 않는다(지금 일정 묶음 규칙과 같음)."""
     clauses = [

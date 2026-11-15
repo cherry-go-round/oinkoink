@@ -9,6 +9,7 @@ from oinkoink_ai.extract.rules import DataExtraction
 from oinkoink_ai.schema.codes import (
     ApplicantType,
     ApplyUnit,
+    DateStatus,
     NoticeDateCertainty,
     RecruitUnitKind,
     SupplyClass,
@@ -770,6 +771,29 @@ def test_single_row_wins_over_crowded_horizontal_table() -> None:
         2027, 2, 10
     )
     assert any("SI-a-B01-03 대신 SI-a-SCH-01를 씀" in m for m in data.marks)
+
+
+def test_dated_candidate_wins_over_dateless_one_from_crowded_table() -> None:
+    """평택(812): 가로 일정표의 신청 11.16이 날짜 없는 「청약 시간」 줄(TBD)에 졌다."""
+    table = [
+        _crowded_table("APPLY", date(2026, 11, 16), 1),
+        _crowded_table("DOC_TARGET_ANNOUNCE", date(2026, 11, 23), 2),
+        _crowded_table("DOC_SUBMIT", date(2026, 11, 24), 3),
+    ]
+    hours = _schedule("SI-a-B26-01").model_copy(
+        update={
+            "date_status": DateStatus.TBD,
+            "starts_at": None,
+            "evidence_clause_ids": ["C-aaaaaaaa-0199"],
+        }
+    )
+    extraction = DataExtraction(bundle_id="B01", schedule_items=[*table, hours])
+    data = finish_notice_data([extraction], [], _prep(YOUTH))
+
+    apply = next(s for s in data.schedule_items if s.event == "APPLY")
+    assert apply.schedule_item_id == "SI-a-B01-01"
+    assert apply.starts_at == date(2026, 11, 16)
+    assert any("SI-a-B26-01 대신 SI-a-B01-01를 씀" in m for m in data.marks)
 
 
 def test_undecidable_dates_keep_table_row_and_leave_mark() -> None:
