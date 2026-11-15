@@ -6,6 +6,8 @@
 //   spotlight : 해당 부분 밖 가림을 켜고 끈다(-813). 끄면 아무 표시 없는 원본이다.
 // 해당 부분이 있으면 그 너비가 화면을 거의 채우도록 쪽을 넓혀(최대 2.5배) 가운데로 보이고, 밖을 어둡게 가린다.
 // 두 번 탭(웹은 더블클릭)하면 누른 자리를 2배로 확대하고, 다시 두 번 탭하면 처음 배율로 돌아간다.
+// 모션(Figma 05-1 공고문 확정 `2734:19618` 주석): 가림 나타남 240ms·켜고 끄기 180ms·이전/다음 300ms·두 번 탭 200ms.
+// 기기의 「동작 줄이기」가 켜져 있으면 전환 없이 바로 바꾼다.
 // 뷰어 → 앱 메시지(PdfViewerEvent)
 //   ready  : HTML이 준비돼 open을 받을 수 있다.
 //   loaded : PDF를 열었다. 전체 쪽 수.
@@ -86,12 +88,22 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
   #doc { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 8px 0 24px; }
   .page { position: relative; width: 100%; background: #fff; overflow: hidden; }
   .page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  /* 해당 부분만 비우고 나머지(쪽 바깥·쪽 사이·다른 쪽)를 위·아래·왼쪽·오른쪽 네 판으로 덮는다 */
-  .dim { position: absolute; display: none; z-index: 2; pointer-events: none; background: ${theme.dimColor}; }
+  /* 해당 부분만 비우고 나머지(쪽 바깥·쪽 사이·다른 쪽)를 위·아래·왼쪽·오른쪽 네 판과 둥근 모서리 네 조각으로 덮는다 */
+  #dims { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; opacity: 0;
+    transition: opacity 240ms ease-out; }
+  .dim { position: absolute; background: ${theme.dimColor};
+    transition: left 300ms ease-in-out, top 300ms ease-in-out, width 300ms ease-in-out, height 300ms ease-in-out; }
+  .corner { width: 4px; height: 4px; background: transparent; }
+  .corner.tl { background: radial-gradient(circle 4px at 100% 100%, transparent 98%, ${theme.dimColor} 100%); }
+  .corner.tr { background: radial-gradient(circle 4px at 0% 100%, transparent 98%, ${theme.dimColor} 100%); }
+  .corner.bl { background: radial-gradient(circle 4px at 100% 0%, transparent 98%, ${theme.dimColor} 100%); }
+  .corner.br { background: radial-gradient(circle 4px at 0% 0%, transparent 98%, ${theme.dimColor} 100%); }
+  #dims.is-instant .dim { transition: none; }
+  @media (prefers-reduced-motion: reduce) { #dims, .dim { transition: none; } }
 </style>
 </head>
 <body>
-<div id="doc"><div class="dim"></div><div class="dim"></div><div class="dim"></div><div class="dim"></div></div>
+<div id="doc"><div id="dims"><div class="dim"></div><div class="dim"></div><div class="dim"></div><div class="dim"></div><div class="dim corner tl"></div><div class="dim corner tr"></div><div class="dim corner bl"></div><div class="dim corner br"></div></div></div>
 <script>
 (function () {
   var CHANNEL = '${PDF_VIEWER_CHANNEL}';
@@ -103,7 +115,14 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
   var MAX_TAP_ZOOM = 4;
   var SPOT_PADDING = 4;
   var docEl = document.getElementById('doc');
+  var dimsEl = document.getElementById('dims');
   var dimEls = Array.prototype.slice.call(document.querySelectorAll('.dim'));
+  var SPOT_RADIUS = 4;
+  var reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function isMotionReduced() { return !!(reducedMotion && reducedMotion.matches); }
+  var DIM_APPEAR_MS = 240;
+  var DIM_TOGGLE_MS = 180;
+  var TAP_ZOOM_MS = 200;
   var viewportMeta = document.getElementById('viewport');
   var state = { lib: null, pdf: null, pages: [], visible: new Set(), zoom: 1, layoutZoom: 1, baseZoom: 1, highlight: null, spot: null, isSpotlightOn: true, currentPage: -1 };
 
@@ -123,7 +142,7 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
     }
     if (!message || message.channel !== CHANNEL) return;
     if (message.type === 'open') openDocument(message);
-    else if (message.type === 'focus') focusHighlight(message.pageIndex, message.highlight);
+    else if (message.type === 'focus') focusHighlight(message.pageIndex, message.highlight, true);
     else if (message.type === 'spotlight') setSpotlight(message.isOn);
   }
   window.addEventListener('message', receive);
@@ -150,13 +169,17 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
 
   function setSpotlight(isOn) {
     state.isSpotlightOn = isOn;
-    placeSpot();
+    placeSpot(DIM_TOGGLE_MS);
   }
 
   // 해당 부분 상자를 #doc 기준 픽셀로 옮긴다. 쪽 너비가 바뀔 때마다(확대·화면 회전) 다시 부른다.
-  function placeSpot() {
+  // 가림을 해당 부분 둘레에 놓는다. fadeMs는 켜고 끌 때의 길이(처음 나타날 때 240ms, 버튼 180ms).
+  // isInstant면 밝은 부분을 미끄러지지 않고 바로 옮긴다(확대·화면 크기 변경). 이전·다음만 300ms로 움직인다.
+  function placeSpot(fadeMs, isInstant) {
+    dimsEl.style.transitionDuration = (isMotionReduced() ? 0 : fadeMs === undefined ? DIM_APPEAR_MS : fadeMs) + 'ms';
+    dimsEl.classList.toggle('is-instant', !!isInstant);
     if (!state.spot || !state.isSpotlightOn) {
-      dimEls.forEach(function (dim) { dim.style.display = 'none'; });
+      dimsEl.style.opacity = '0';
       return;
     }
     var el = state.spot.page.el;
@@ -167,23 +190,35 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
     var top = Math.max(0, el.offsetTop + box[1] * el.offsetHeight - SPOT_PADDING);
     var right = Math.min(width, el.offsetLeft + box[2] * el.offsetWidth + SPOT_PADDING);
     var bottom = Math.min(height, el.offsetTop + box[3] * el.offsetHeight + SPOT_PADDING);
-    // 위 · 아래 · 왼쪽 · 오른쪽 [x, y, 너비, 높이]
+    var r = SPOT_RADIUS;
+    // 위 · 아래 · 왼쪽 · 오른쪽 판, 그리고 둥근 모서리 네 조각 [x, y, 너비, 높이]
     var rects = [
       [0, 0, width, top],
       [0, bottom, width, height - bottom],
       [0, top, left, bottom - top],
       [right, top, width - right, bottom - top],
+      [left, top, r, r],
+      [right - r, top, r, r],
+      [left, bottom - r, r, r],
+      [right - r, bottom - r, r, r],
     ];
+    dimsEl.style.width = width + 'px';
+    dimsEl.style.height = height + 'px';
     dimEls.forEach(function (dim, index) {
       var rect = rects[index];
       dim.style.left = rect[0] + 'px';
       dim.style.top = rect[1] + 'px';
       dim.style.width = Math.max(0, rect[2]) + 'px';
       dim.style.height = Math.max(0, rect[3]) + 'px';
-      dim.style.display = 'block';
+    });
+    // 처음 놓을 때 자리부터 잡고 다음 프레임에 나타나야 나타나는 동안 판이 미끄러지지 않는다.
+    requestAnimationFrame(function () {
+      dimsEl.style.opacity = '1';
+      dimsEl.classList.remove('is-instant');
     });
   }
-  window.addEventListener('resize', placeSpot);
+  function onResize() { placeSpot(0, true); }
+  window.addEventListener('resize', onResize);
 
   function openDocument(message) {
     state.isSpotlightOn = message.isSpotlightOn;
@@ -306,16 +341,17 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
     });
   }
 
-  function focusHighlight(pageIndex, highlight) {
+  // isMoving: 이전·다음으로 넘길 때. 화면을 300ms로 부드럽게 옮기고 밝은 부분도 따라 움직인다.
+  function focusHighlight(pageIndex, highlight, isMoving) {
     state.highlight = highlight;
-    state.spot = null;
-    placeSpot();
     var page = state.pages[pageIndex];
     if (!page) return Promise.resolve();
     if (!highlight || highlight.boxes.length === 0) {
+      state.spot = null;
+      placeSpot(DIM_TOGGLE_MS);
       state.baseZoom = 1;
       setLayoutZoom(1);
-      scrollToBox(page, null);
+      scrollToBox(page, null, isMoving);
       return Promise.resolve();
     }
     var findText = highlight.focusText ? findTextBoxes(page, highlight.focusText, unionBox(highlight.boxes)) : Promise.resolve([]);
@@ -323,10 +359,12 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
       if (state.highlight !== highlight) return; // 그새 다른 근거로 바뀜
       var union = unionBox(textBoxes.length > 0 ? textBoxes : highlight.boxes);
       state.baseZoom = Math.min(MAX_FOCUS_ZOOM, Math.max(1, FOCUS_FILL / Math.max(union[2] - union[0], 0.01)));
+      var isZoomChanging = Math.abs(state.layoutZoom - state.baseZoom) >= 0.01;
       state.spot = { page: page, box: union };
       setLayoutZoom(state.baseZoom);
-      placeSpot();
-      scrollToBox(page, union);
+      // 이전·다음에서 배율이 같으면 밝은 부분이 300ms로 따라 움직이고, 배율이 바뀌면 바로 옮긴다.
+      placeSpot(DIM_APPEAR_MS, !isMoving || isZoomChanging);
+      scrollToBox(page, union, isMoving);
     });
   }
 
@@ -345,7 +383,7 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
       viewportMeta.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=' + (1 / zoom).toFixed(3) + ', maximum-scale=4, user-scalable=yes');
     }
     state.visible.forEach(renderPage); // 넓어진 너비에 맞춰 선명하게 다시 그린다
-    placeSpot();
+    placeSpot(0, true);
   }
 
   // 두 번 탭: 처음 배율이면 누른 자리를 가운데로 2배, 이미 키웠으면 처음 배율로 돌아간다(-813).
@@ -356,13 +394,31 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
     if (now - lastToggleAt < 500) return; // 터치 뒤 따라오는 dblclick을 한 번 더 받지 않는다
     lastToggleAt = now;
     var isZoomed = state.layoutZoom > state.baseZoom + 0.01;
-    var fx = (window.scrollX + clientX) / docEl.offsetWidth;
-    var fy = (window.scrollY + clientY) / docEl.offsetHeight;
-    setLayoutZoom(isZoomed ? state.baseZoom : Math.min(MAX_TAP_ZOOM, state.baseZoom * 2));
-    var x = fx * docEl.offsetWidth - (isZoomed ? clientX : window.innerWidth / 2);
-    var y = fy * docEl.offsetHeight - (isZoomed ? clientY : window.innerHeight / 2);
-    window.scrollTo(Math.max(0, x), Math.max(0, y));
-    schedulePageCheck();
+    var target = isZoomed ? state.baseZoom : Math.min(MAX_TAP_ZOOM, state.baseZoom * 2);
+    // 누른 자리(#doc 기준)를 손가락 아래에 둔 채 키우고 줄인다.
+    var pointX = window.scrollX + clientX - docEl.offsetLeft;
+    var pointY = window.scrollY + clientY - docEl.offsetTop;
+    var fx = pointX / docEl.offsetWidth;
+    var fy = pointY / docEl.offsetHeight;
+    function commit() {
+      docEl.style.transition = '';
+      docEl.style.transform = '';
+      setLayoutZoom(target);
+      window.scrollTo(
+        Math.max(0, fx * docEl.offsetWidth + docEl.offsetLeft - clientX),
+        Math.max(0, fy * docEl.offsetHeight + docEl.offsetTop - clientY),
+      );
+      schedulePageCheck();
+    }
+    if (isMotionReduced()) {
+      commit();
+      return;
+    }
+    // 200ms 동안은 그림을 키우기만 하고(transform), 끝나면 실제 너비로 바꿔 다시 선명하게 그린다.
+    docEl.style.transformOrigin = pointX + 'px ' + pointY + 'px';
+    docEl.style.transition = 'transform ' + TAP_ZOOM_MS + 'ms ease-out';
+    docEl.style.transform = 'scale(' + target / state.layoutZoom + ')';
+    setTimeout(commit, TAP_ZOOM_MS);
   }
   document.addEventListener('touchend', function (event) {
     if (event.touches.length > 0 || event.changedTouches.length !== 1) return;
@@ -381,10 +437,14 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
   });
 
   // 형광펜이 시트에 가리지 않게 화면 위쪽 1/3쯤, 가로로는 가운데 오도록 스크롤한다.
-  function scrollToBox(page, box) {
+  function scrollToBox(page, box, isSmooth) {
     var top = page.el.offsetTop + (box ? box[1] * page.el.offsetHeight : 0);
     var left = box ? page.el.offsetLeft + ((box[0] + box[2]) / 2) * page.el.offsetWidth - window.innerWidth / 2 : 0;
-    window.scrollTo(Math.max(0, left), Math.max(0, top - (box ? window.innerHeight / 3 : 8)));
+    window.scrollTo({
+      left: Math.max(0, left),
+      top: Math.max(0, top - (box ? window.innerHeight / 3 : 8)),
+      behavior: isSmooth && !isMotionReduced() ? 'smooth' : 'auto',
+    });
     schedulePageCheck();
   }
 
