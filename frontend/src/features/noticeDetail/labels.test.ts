@@ -610,6 +610,43 @@ describe('예·아니요 비교 문구', () => {
     ).toMatchObject({ noticeText: '세대주여야 해요', userText: '세대원' });
   });
 
+  // 11/15 서버 규칙의 코드 값(-808). 화면에 영문 코드를 보이지 않는다
+  it('코드 값은 그 칸의 프로필 선택지 이름으로 쓴다', () => {
+    const school = createComparison({
+      field: 'university_school_type',
+      threshold: { op: 'in', value: ['UNIVERSITY', 'JUNIOR_COLLEGE'], unit: null, ref: null },
+      userValue: 'POLYTECHNIC',
+    });
+    expect(getComparisonText(school, '대학 재학')).toMatchObject({
+      noticeText: '대학(산업대학·교육대학·기술대학 포함) 또는 전문대학',
+      userText: '기능대학',
+    });
+    const merit = createComparison({
+      field: 'national_merit_category',
+      threshold: { op: '==', value: 'MAY_18_MERIT', unit: null, ref: null },
+      userValue: null,
+    });
+    expect(getComparisonText(merit, '보훈').noticeText).toBe('5·18민주유공자');
+  });
+
+  it('선택지가 없는 칸은 화면 표로, 표에도 없는 코드는 「기타」로 쓴다', () => {
+    const nationality = createComparison({
+      field: 'nationality_status',
+      threshold: { op: '!=', value: 'FOREIGNER', unit: null, ref: null },
+      userValue: 'OVERSEAS_KOREAN',
+    });
+    expect(getComparisonText(nationality, '국적')).toMatchObject({
+      noticeText: '외국인 아님',
+      userText: '재외국민',
+    });
+    const unknown = createComparison({
+      field: 'some_new_field',
+      threshold: { op: 'in', value: ['NEW_CODE', '경기도'], unit: null, ref: null },
+      userValue: null,
+    });
+    expect(getComparisonText(unknown, '새 조건').noticeText).toBe('기타 또는 경기도');
+  });
+
   it('!= 비교는 뒤집어서 쓴다', () => {
     expect(
       getComparisonText(createBooleanComparison('owns_house', false, '!=', true), '무주택'),
