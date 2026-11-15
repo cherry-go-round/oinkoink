@@ -831,3 +831,80 @@ def test_same_day_candidate_gives_time_to_table_row() -> None:
     assert item.starts_at == datetime(2027, 1, 29, 16, 0)
     assert item.time_qualifier == "AFTER"
     assert item.evidence_clause_ids == ["C-aaaaaaaa-0044-r005", "C-aaaaaaaa-0300"]
+
+
+def _dongho(item_id: str, label: str, event: str = "OTHER", **changes) -> ScheduleItem:
+    values = {
+        "source_label": label,
+        "starts_at": datetime(2026, 10, 15, 10, 0),
+        "ends_at": datetime(2026, 10, 15, 11, 30),
+        "evidence_clause_ids": ["C-aaaaaaaa-0173"],
+    }
+    return _schedule(item_id, event).model_copy(update=values | changes)
+
+
+def test_only_apply_like_other_schedule_becomes_apply() -> None:
+    """익산(812): 동호지정 방식이라 신청 기간이 따로 없고 「동호지정 신청일」이 OTHER로 나왔다."""
+    items = [
+        _dongho("SI-a-B23-01", "동호지정 신청일"),
+        _dongho("SI-a-B23-02", "계약일", "CONTRACT"),
+    ]
+    data = finish_notice_data([DataExtraction("B23", schedule_items=items)], [], _prep(YOUTH))
+
+    apply = next(s for s in data.schedule_items if s.schedule_item_id == "SI-a-B23-01")
+    assert apply.event == "APPLY"
+    assert apply.natural_key == "APPLY|ALL"
+    assert any("SI-a-B23-01: APPLY 일정이 없어" in m for m in data.marks)
+
+
+def test_apply_like_other_schedule_stays_when_apply_exists_or_is_ambiguous() -> None:
+    """APPLY가 이미 있거나, 「신청」 이름이 둘이거나, 「신청서류 준비」면 그대로 둔다."""
+    cases = [
+        [_dongho("SI-a-B23-01", "편의시설 설치 신청기간"), _schedule("SI-a-B01-01")],
+        [_dongho("SI-a-B23-01", "동호지정 신청일"), _dongho("SI-a-B23-02", "소명 신청기간")],
+        [_dongho("SI-a-B23-01", "신청서류 준비")],
+    ]
+    for items in cases:
+        data = finish_notice_data([DataExtraction("B23", schedule_items=items)], [], _prep(YOUTH))
+        others = [s for s in data.schedule_items if s.schedule_item_id.startswith("SI-a-B23")]
+        assert all(s.event == "OTHER" for s in others), items
+
+
+def test_same_bundle_schedules_with_different_conditions_are_both_kept() -> None:
+    """익산(812): 10.15 계약일과 잔여세대 선착순 계약(10.19~11.12)이 같은 키라 하나가 버려졌다."""
+    contract = _dongho("SI-a-B23-02", "계약일", "CONTRACT")
+    leftover = _dongho(
+        "SI-a-B23-03",
+        "잔여세대 선착순 동호지정 및 계약체결",
+        "CONTRACT",
+        starts_at=date(2026, 10, 19),
+        ends_at=date(2026, 11, 12),
+        condition="10.15. 계약체결 후 잔여세대에 한함",
+        evidence_clause_ids=["C-aaaaaaaa-0174"],
+    )
+    data = finish_notice_data(
+        [DataExtraction("B23", schedule_items=[contract, leftover])], [], _prep(YOUTH)
+    )
+
+    assert [i.natural_key for i in data.schedule_items] == [
+        "CONTRACT|ALL",
+        "CONTRACT|ALL|잔여세대선착순동호지정및계약체결",
+    ]
+
+
+def test_same_bundle_schedules_with_same_condition_still_pick_one() -> None:
+    """조건이 같으면 지금처럼 하나만 고른다(근거가 다른 같은 일정)."""
+    first = _dongho("SI-a-B23-02", "계약일", "CONTRACT")
+    second = _dongho(
+        "SI-a-B23-03",
+        "계약",
+        "CONTRACT",
+        starts_at=date(2026, 10, 19),
+        ends_at=None,
+        evidence_clause_ids=["C-aaaaaaaa-0174"],
+    )
+    data = finish_notice_data(
+        [DataExtraction("B23", schedule_items=[first, second])], [], _prep(YOUTH)
+    )
+
+    assert [i.schedule_item_id for i in data.schedule_items] == ["SI-a-B23-02"]
