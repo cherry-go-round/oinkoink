@@ -134,7 +134,21 @@ function listAllocatedGroups(
       houseTypeKey: houseTypeKey ?? row.houseTypeKey ?? null,
     });
   }
-  return groups;
+  return renameDuplicateLabels(groups);
+}
+
+/**
+ * 배정 기준 탭끼리 이름(행 이름)이 겹치면 그 탭들만 배정 주택형 이름으로 바꾼다(-810). 오산세교2는 배정이 「26D」·
+ * 「26D (주거약자용)」인데 임대조건은 공통 행 하나라 두 탭이 모두 「26D」로 보였다. 찜은 배정 주택형 단위라 탭은 합치지 않는다.
+ */
+function renameDuplicateLabels(groups: HouseTypeGroup[]): HouseTypeGroup[] {
+  const counts = new Map<string, number>();
+  for (const group of groups) {
+    counts.set(group.label, (counts.get(group.label) ?? 0) + 1);
+  }
+  return groups.map((group) =>
+    (counts.get(group.label) ?? 0) > 1 ? { ...group, label: group.key } : group,
+  );
 }
 
 /**
