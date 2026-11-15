@@ -59,6 +59,7 @@ public class JdbcNoticeEvidenceQueryRepository implements NoticeEvidenceQueryRep
                        d.payload_json->>'source_label' file_name,
                        d.payload_json->>'house_type' house_type,
                        d.payload_json->>'complex_name' complex_name,
+                       d.payload_json->>'house_type_key' house_type_key,
                        (select min(c.complex_order) from housing.notice_complex c
                          where c.notice_version_id = d.notice_version_id
                            and c.name = d.payload_json->>'complex_name'
@@ -76,7 +77,8 @@ public class JdbcNoticeEvidenceQueryRepository implements NoticeEvidenceQueryRep
                 rs.getString("source_url"),
                 rs.getString("house_type"),
                 rs.getString("complex_name"),
-                rs.getObject("complex_order", Integer.class)))
+                rs.getObject("complex_order", Integer.class),
+                rs.getString("house_type_key")))
             .list();
     }
 

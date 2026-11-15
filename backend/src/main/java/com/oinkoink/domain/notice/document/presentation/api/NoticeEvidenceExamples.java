@@ -19,7 +19,7 @@ final class NoticeEvidenceExamples {
     static final String FLOOR_PLANS = """
         {"success":true,"data":{"noticeId":"N-LH-2015122300020995","floorPlans":[
         {"fileId":"DOC-b6fa6e2ef4c60045","houseType":"31A(청년)","complexName":"정선사북 행복주택",
-        "fileName":"31A_평면도정선사북1029.jpg","sourceName":"LH청약플러스",
+        "complexIndex":0,"houseTypeKey":"31A","fileName":"31A_평면도정선사북1029.jpg","sourceName":"LH청약플러스",
         "sourceUrl":"https://apply.lh.or.kr/upload/Files/upload_dec/2025/LSE/10/30/2025103064124842.jpg",
         "imageUrl":"https://oinkoink-dev-notice-files.s3.ap-northeast-2.amazonaws.com/raw/...?X-Amz-Expires=300&...",
         "expiresAt":"2026-11-10T10:05:00+09:00"}]}}

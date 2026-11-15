@@ -40,16 +40,16 @@ class NoticeFileFloorPlanTest {
         when(noticeQuery.findCurrentVersion("N-1")).thenReturn(Optional.of(version));
         when(evidenceQuery.findFloorPlans(7L)).thenReturn(List.of(
             new NoticeFloorPlan("DOC-a", "31A.jpg", "raw/a.jpg",
-                "https://apply.lh.or.kr/upload/Files/upload_dec/a.jpg", "31A(청년)", "정선사북 행복주택", 0),
+                "https://apply.lh.or.kr/upload/Files/upload_dec/a.jpg", "31A(청년)", "정선사북 행복주택", 0, "31A"),
             new NoticeFloorPlan("DOC-URL-b", "평면도[16A 대학/청년]", null,
-                "https://apply-cdn.gh.or.kr/sb/sr/sr7150/selectAtchImage.do?atchFileSn=8935", "16A", null, null)));
+                "https://apply-cdn.gh.or.kr/sb/sr/sr7150/selectAtchImage.do?atchFileSn=8935", "16A", null, null, null)));
 
         NoticeFloorPlansResponse response = service.getFloorPlans("N-1");
 
         assertThat(response.floorPlans()).containsExactly(
-            new FloorPlanItem("DOC-a", "31A(청년)", "정선사북 행복주택", 0, "31A.jpg", "LH청약플러스",
+            new FloorPlanItem("DOC-a", "31A(청년)", "정선사북 행복주택", 0, "31A", "31A.jpg", "LH청약플러스",
                 "https://apply.lh.or.kr/upload/Files/upload_dec/a.jpg", "https://s3/raw/a.jpg", EXPIRES_AT),
-            new FloorPlanItem("DOC-URL-b", "16A", null, null, "평면도[16A 대학/청년]", "GH주택청약센터",
+            new FloorPlanItem("DOC-URL-b", "16A", null, null, null, "평면도[16A 대학/청년]", "GH주택청약센터",
                 "https://apply-cdn.gh.or.kr/sb/sr/sr7150/selectAtchImage.do?atchFileSn=8935", null, null));
     }
 

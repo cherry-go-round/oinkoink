@@ -33,6 +33,7 @@ public record RentConditionsResponse(
      * 임대조건 한 행. 금액은 원 단위 정수이고 공고에 없으면 null이다(0으로 채우지 않음).
      *
      * @param attachKind 붙는 곳 HOUSE_TYPE·HOUSE·RECRUIT_UNIT·NOTICE
+     * @param houseTypeKey 저장된 주택형 키(-799). 공고 단위 행은 요청 모집단위가 이어진 단지의 키다. 키가 없으면 null
      * @param house 호별형 주택. 그 밖은 null
      * @param trackId 신청 구분별 금액일 때만
      * @param condition 적용 대상 조건. 전원 대상이면 null
@@ -46,6 +47,7 @@ public record RentConditionsResponse(
         String rentConditionId,
         String attachKind,
         @Nullable String houseType,
+        @Nullable String houseTypeKey,
         @Nullable House house,
         @Nullable String trackId,
         @Nullable Condition condition,
