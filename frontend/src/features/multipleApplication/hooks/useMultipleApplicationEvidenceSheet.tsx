@@ -7,10 +7,15 @@ import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
 import { getDocumentRouteParams } from '@/features/evidence/routeParams';
 import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
 
-import type { MultipleApplicationNoticeLine } from '../types';
+import type { MultipleApplicationNotice, MultipleApplicationNoticeLine } from '../types';
 
-/** 안내 한 줄의 근거 대상(A8 DUPLICATE_RESTRICTION, subjectId = restrictionId). */
-export function getEvidenceSubject(line: MultipleApplicationNoticeLine): EvidenceSubject {
+/** 안내 한 건의 근거 대상(A8 DUPLICATE_RESTRICTION, subjectId = restrictionId). 줄과 원본 안내 모두 받는다. */
+export function getEvidenceSubject(
+  line: Pick<
+    MultipleApplicationNoticeLine | MultipleApplicationNotice,
+    'restrictionId' | 'sourceNoticeId'
+  >,
+): EvidenceSubject {
   return {
     subjectType: 'DUPLICATE_RESTRICTION',
     subjectId: line.restrictionId,
@@ -27,6 +32,8 @@ export function getEvidenceSubject(line: MultipleApplicationNoticeLine): Evidenc
  */
 export function useMultipleApplicationEvidenceSheet(): {
   openEvidence: (line: MultipleApplicationNoticeLine) => void;
+  /** 신청 관리 안내 시트의 「확인한 공고문 ›」(-795). 원본 안내로 연다 */
+  openEvidenceFor: (notice: MultipleApplicationNotice) => void;
   sheet: ReactNode;
 } {
   const [subject, setSubject] = useState<EvidenceSubject | null>(null);
@@ -40,6 +47,9 @@ export function useMultipleApplicationEvidenceSheet(): {
 
   const openEvidence = useCallback((line: MultipleApplicationNoticeLine) => {
     setSubject(getEvidenceSubject(line));
+  }, []);
+  const openEvidenceFor = useCallback((notice: MultipleApplicationNotice) => {
+    setSubject(getEvidenceSubject(notice));
   }, []);
 
   function handleDocumentOpen(target: EvidenceSubject, item: EvidenceItem) {
@@ -60,7 +70,7 @@ export function useMultipleApplicationEvidenceSheet(): {
       />
     ) : null;
 
-  return { openEvidence, sheet };
+  return { openEvidence, openEvidenceFor, sheet };
 }
 
 /** 상태 등록·결과 등록: 그 기록의 07-6으로 간다(07-6의 상태 수정 카드에서 바꾼다). */
