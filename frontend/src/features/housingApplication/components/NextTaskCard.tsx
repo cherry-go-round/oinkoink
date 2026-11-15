@@ -43,7 +43,7 @@ function getTaskDueText(task: NextTask): string | null {
     return null;
   }
   if (task.due.dateStatus === 'TBD') {
-    return '추후 공지';
+    return '일정 미정';
   }
   if (task.due.dateStatus === 'INDIVIDUAL_NOTICE' || task.due.date === null) {
     return '개별 안내';
@@ -93,13 +93,14 @@ export function NextTaskCard({
   if (guide === 'REGISTER_STATUS') {
     return (
       <View style={styles.registerGroup}>
+        <Text style={styles.sectionLabel}>다음 할 일</Text>
         {copy && (
           <View style={styles.registerNotice}>
             <Text style={styles.registerHeading}>{copy.heading}</Text>
             {copy.description && <Text style={styles.description}>{copy.description}</Text>}
           </View>
         )}
-        <Button label="상태 등록하기" isDisabled={isSaving} onPress={onRegisterStatus} />
+        <Button label="진행 단계 등록하기" isDisabled={isSaving} onPress={onRegisterStatus} />
       </View>
     );
   }
@@ -110,6 +111,8 @@ export function NextTaskCard({
 
   return (
     <View style={styles.container}>
+      {/* 제목은 지금 할 일만 쓰고(11/15 문구 통일) 「다음 할 일」은 위 작은 글자로 둔다. 목록 카드 상자와 같다. */}
+      <Text style={styles.sectionLabel}>다음 할 일</Text>
       {copy && (
         <View style={styles.headingRow}>
           <Text style={styles.heading}>{copy.heading}</Text>
@@ -121,7 +124,7 @@ export function NextTaskCard({
               hitSlop={spacing[8]}
               onPress={onCancelSubmission}
             >
-              <Text style={styles.cancelLabel}>제출 취소</Text>
+              <Text style={styles.cancelLabel}>제출 기록 취소</Text>
             </Pressable>
           )}
         </View>
@@ -153,15 +156,15 @@ export function NextTaskCard({
       {documentProgress && (
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={`${documentEntryLabel}, 서류 체크 열기`}
+          accessibilityLabel={`${documentEntryLabel}, 서류 확인 열기`}
           onPress={onOpenDocuments}
           style={styles.documentRow}
         >
           <Text style={isSubmittedStep ? styles.description : styles.documentTitle}>
             {documentEntryLabel}
           </Text>
-          {isSubmittedStep && <Text style={styles.readOnlyLabel}>읽기 전용</Text>}
-          <LinkLabel label="서류 체크" style={styles.documentLink} />
+          {isSubmittedStep && <Text style={styles.readOnlyLabel}>확인만 가능</Text>}
+          <LinkLabel label="서류 확인" style={styles.documentLink} />
         </Pressable>
       )}
 
@@ -169,14 +172,14 @@ export function NextTaskCard({
         <>
           <Button label="제출했어요" isDisabled={isSaving} onPress={onSubmit} />
           <Text style={styles.note}>
-            누르면 &apos;서류 제출 완료 · 결과 발표 대기&apos;로 바뀌어요. 준비 체크만으로는 제출로
+            누르면 다음 할 일이 &apos;결과 발표 기다리기&apos;로 바뀌어요. 준비 체크만으로는 제출로
             보지 않아요.
           </Text>
         </>
       )}
       {isSubmittedStep && (
         <Text style={styles.note}>
-          제출 취소는 앱 기록만 바뀌고 기관에 낸 서류는 취소되지 않아요.
+          제출 기록 취소는 앱 기록만 바뀌고 기관에 낸 서류는 취소되지 않아요.
         </Text>
       )}
 
@@ -224,6 +227,10 @@ export function NextTaskCard({
 }
 
 const styles = StyleSheet.create({
+  sectionLabel: {
+    ...textStyles.caption11Bold,
+    color: colors.textSecondary,
+  },
   container: {
     gap: spacing[12],
     padding: spacing[16],
