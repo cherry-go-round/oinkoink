@@ -323,6 +323,8 @@ class Document(SchemaModel):
     house_type: str | None = None
     # 평면도가 속한 단지 이름 원값(628). 여러 단지 공고에서 단지별로 나눈다. 모르면 비어 있다
     complex_name: str | None = None
+    # 평면도를 공급 주택형에 잇는 주택형 키(799). 적재 단계가 채운다. 다른 문서는 비어 있다
+    house_type_key: str | None = None
     collected_at: datetime
     added_by_retry: bool | None = None
 
