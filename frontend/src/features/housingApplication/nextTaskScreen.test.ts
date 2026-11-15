@@ -134,9 +134,9 @@ describe('상자 안 할 일 줄', () => {
     expect(getTaskStepText(task)).toBe('12.20 (일) 마감 · LH청약플러스에서 선택');
   });
 
-  test('검증하지 못한 행동은 공고 원문에서 확인이다', () => {
+  test('검증하지 못한 행동은 공고문에서 확인이다', () => {
     expect(getTaskStepText(createTask({ verified: false, methodText: '방문' }))).toBe(
-      '공고 원문에서 확인',
+      '공고문에서 확인',
     );
   });
 

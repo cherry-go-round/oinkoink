@@ -12,8 +12,8 @@ interface UpcomingTaskListProps {
   /** 「이후 할 일」. 상태 모름 기록은 「공고에 나온 할 일」이다 */
   title: string;
   tasks: readonly NextTask[];
-  /** 검증하지 못한 행동의 「공고 원문 보기 ›」 */
-  onOpenNoticeDocument: () => void;
+  /** 검증하지 못한 행동의 「공고문에서 확인하기 ›」. 열 공고문이 없으면 null이라 글자만 둔다 */
+  onOpenNoticeDocument: (() => void) | null;
 }
 
 /**
@@ -51,22 +51,24 @@ function TaskDueLine({
   onOpenNoticeDocument,
 }: {
   task: NextTask;
-  onOpenNoticeDocument: () => void;
+  onOpenNoticeDocument: (() => void) | null;
 }) {
   const dueText = getUpcomingTaskDueText(task);
   if (dueText !== null) {
     return <Text style={styles.dueText}>{dueText}</Text>;
   }
+  // 열 공고문이 없으면 누를 곳도 없다. 누르면 공고 상세로만 가는 링크를 두느니 글자로 둔다(11/16).
+  if (onOpenNoticeDocument === null) {
+    return <Text style={styles.dueText}>공고문에서 확인</Text>;
+  }
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${task.title}, 공고 원문 보기`}
+      accessibilityRole="link"
+      accessibilityLabel={`${task.title}, 공고문에서 확인하기`}
       hitSlop={spacing[8]}
       onPress={onOpenNoticeDocument}
-      style={styles.unverifiedRow}
     >
-      <Text style={styles.dueText}>공고 원문에서 확인 ·</Text>
-      <LinkLabel label="공고 원문 보기" style={styles.unverifiedLink} />
+      <LinkLabel label="공고문에서 확인하기" style={styles.unverifiedLink} />
     </Pressable>
   );
 }
@@ -112,11 +114,6 @@ const styles = StyleSheet.create({
   dueText: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
-  },
-  unverifiedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: fineSpacing[3],
   },
   unverifiedLink: {
     ...textStyles.caption12Regular,

@@ -89,11 +89,28 @@ export function NextTaskScreen({ applicationId }: NextTaskScreenProps) {
     });
   }
 
-  function openNoticeTab(tab: 'schedule' | 'notice' | 'houses') {
+  function openNoticeTab(tab: 'schedule' | 'houses') {
     if (noticeId === null) {
       return;
     }
     router.push(`/announcements/${noticeId}?tab=${tab}`);
+  }
+
+  // 「공고문에서 확인하기 ›」. 공고 상세로 보내지 않고 공고문 파일을 바로 연다(공고 상세 「공고문 보기」와 같다).
+  // 파일이 없으면 기관 게시글을 열고, 둘 다 없으면 null이라 링크를 두지 않는다(11/16).
+  const noticeDocumentPress = notice?.noticeFileId || notice?.applyUrl ? openNoticeDocument : null;
+
+  function openNoticeDocument() {
+    if (notice?.noticeFileId) {
+      router.push({
+        pathname: '/documents/[documentId]',
+        params: { documentId: notice.noticeFileId },
+      });
+      return;
+    }
+    if (notice?.applyUrl) {
+      Linking.openURL(notice.applyUrl).catch(() => setToastMessage('페이지를 열지 못했어요'));
+    }
   }
 
   function openApplyUrl() {
@@ -186,7 +203,7 @@ export function NextTaskScreen({ applicationId }: NextTaskScreenProps) {
           <UpcomingTaskList
             title="이후 할 일"
             tasks={getUpcomingTasks(nextTasks.tasks)}
-            onOpenNoticeDocument={() => openNoticeTab('notice')}
+            onOpenNoticeDocument={noticeDocumentPress}
           />
         )}
         {noticeId !== null && (

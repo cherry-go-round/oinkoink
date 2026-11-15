@@ -108,7 +108,7 @@ function getTaskDueText(due: NextTask['due']): string | null {
 /** 상자 안 할 일 줄 아래 글자. 기한과 방법을 잇고, 검증하지 못한 행동은 원문을 보라고 안내한다. */
 export function getTaskStepText(task: NextTask): string | null {
   if (!task.verified) {
-    return '공고 원문에서 확인';
+    return '공고문에서 확인';
   }
   return (
     [getTaskDueText(task.due), task.methodText]
