@@ -84,7 +84,7 @@ def _load(*, removed_units: int = 58, removed_name: str = "화성동탄2 A4-1블
 def test_merges_split_unit_into_the_unit_without_place_name() -> None:
     merge = merge_split_units(_load(), revision=7)
 
-    assert merge.pairs == [("A4-1블록", "화성동탄2 A4-1블록")]
+    assert merge.marks == ["모집단위 합침: '화성동탄2 A4-1블록'의 임대조건을 'A4-1블록'로 옮김"]
     result = merge.result
     assert result is not None
     unit_ids = [u.recruit_unit_id for u in result.recruit_unit]
@@ -106,14 +106,8 @@ def test_merges_split_unit_into_the_unit_without_place_name() -> None:
 def test_report_counts_moved_rows() -> None:
     report = merge_split_units(_load(), revision=7).to_report()
 
-    assert report["pairs"] == [
-        {
-            "kept": "A4-1블록",
-            "removed": "화성동탄2 A4-1블록",
-            "moved_rent_conditions": 1,
-            "removed_allocations": 1,
-        }
-    ]
+    assert len(report["marks"]) == 1
+    assert report["rent_conditions_before"] == report["rent_conditions_after"]
     assert report["units_before"] == report["units_after"] + 1
     assert report["unit_count_sum_before"] == report["unit_count_sum_after"] + 58
     # 같은 묶음은 한 번만 세므로 모집 인원은 그대로다
@@ -124,7 +118,7 @@ def test_does_not_merge_when_allocations_differ() -> None:
     # 호수가 다르면 다른 물량일 수 있어 합치지 않는다
     merge = merge_split_units(_load(removed_units=30), revision=7)
 
-    assert merge.pairs == []
+    assert merge.marks == []
     assert merge.result is None
 
 
@@ -136,4 +130,26 @@ def test_does_not_merge_two_names_with_place() -> None:
             unit["name"] = "동탄호수 A4-1블록"
     merge = merge_split_units(ExtractionResult.model_validate(data), revision=7)
 
-    assert merge.pairs == []
+    assert merge.marks == []
+
+
+def test_merges_crossed_units_into_the_allocated_unit() -> None:
+    # 엇갈린 모양(782): 배정은 「완주삼례A-1」(시군구 있음), 임대조건은 「완주삼례 A-1BL」에
+    data = json.loads(SAMPLE.read_text(encoding="utf-8"))
+    data["recruit_unit"] += [
+        {
+            **_unit(KEPT, "완주삼례A-1", sido="전북특별자치도", sigungu="완주군"),
+            "natural_key": "완주삼례A-1|완주군",
+        },
+        _unit(REMOVED, "완주삼례 A-1BL", sido=None, sigungu=None),
+    ]
+    data["supply_allocation"] += [_allocation("SA-M08-t1", KEPT, "21A", 10)]
+    data["rent_condition"] += [_rent("RC-M08-a1-21a", REMOVED, "완주삼례 A-1BL|-", "21A")]
+
+    merge = merge_split_units(ExtractionResult.model_validate(data), revision=7)
+
+    assert merge.result is not None
+    assert merge.marks == ["모집단위 합침: '완주삼례 A-1BL'의 임대조건을 '완주삼례A-1'로 옮김"]
+    moved = next(r for r in merge.result.rent_condition if r.rent_condition_id == "RC-M08-a1-21a")
+    assert (moved.recruit_unit_id, moved.natural_key) == (KEPT, "완주삼례A-1|완주군|21A|ALL")
+    assert REMOVED not in {u.recruit_unit_id for u in merge.result.recruit_unit}
