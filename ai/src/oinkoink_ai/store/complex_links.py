@@ -9,6 +9,8 @@
   (「경산삼주봉황1」 ↔ 「…1차」), 블록 숫자가 같고 글자가 포함 관계(「A-10」 ↔ 「AB-10」).
 - 주택형: LH 공급 행은 신청 계층별로 나뉘어 있다(「26(고령자)」·「26(청년)」).
   괄호를 뺀 키(`build_house_type_key`)로 같은 주택형을 묶고, 그 키로 잇는다.
+- 평면도: 같은 키를 평면도 문서 `payload_json.house_type_key`에 둔다(799). 화면이 배정·임대조건·
+  평면도를 이 키로 맞춘다.
 
 대상은 LH 공고다. 단지·주택형 정답 목록(공급정보)이 LH에만 있다.
 """
@@ -23,6 +25,9 @@ from enum import StrEnum
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from oinkoink_ai.store.floor_plan_store import FLOOR_PLAN_LABEL
 
 # ---- 단지 맞추기(BE ComplexMatchRule)
 
@@ -196,8 +201,14 @@ _BRACKETS = re.compile(r"\[[^\]]*\]")
 _INNER_PARENTHESES = re.compile(r"\([^()]*\)")
 # 대상 표기만 남은 조각. 숫자도 영문도 없다(괄호 없이 붙은 「16형 대학생 청년」의 「대학생」)
 _TARGET_ONLY = re.compile(r"^[^0-9A-Za-z]+$")
-# 앞 0·정수·소수·글자(+ 「-1」 같은 꼬리). 예: 084.9700A → (84, .9700, A), 31A-1 → (31, -, A-1)
-_HOUSE_TYPE = re.compile(r"^0*(\d+)(\.\d+)?([A-Za-z]*(?:-\d+)?)")
+# 앞 0·정수·소수·글자(+ 「-1」·「-S」 같은 꼬리).
+# 예: 084.9700A → (84, .9700, A), 31A-1 → (31, -, A-1), 44A-S → (44, -, A-S)
+_HOUSE_TYPE = re.compile(r"^0*(\d+)(\.\d+)?([A-Za-z]*(?:-(?:\d+|[A-Za-z]+))?)")
+# 범위 표기(「44A-S~44R-S」 복층 여러 타입을 한 줄로 쓴 것)
+_RANGE = "~"
+# 범위·꼬리 앞뒤에 끼어든 공백(「23A-S~ 23C-S」, 「38A-S~38F -S」)
+_RANGE_SPACE = re.compile(r"\s*~\s*")
+_TAIL_SPACE = re.compile(r"\s+-(?=[0-9A-Za-z])")
 # 한 이름에 주택형이 여럿일 때의 구분(「26A/26B」, 「31B,S」, 「26C 36A」)
 _PIECE_SPLIT = re.compile(r"[/,·\s]+")
 
@@ -220,10 +231,13 @@ def _list_house_type_pieces(text: str) -> list[str]:
     - 숫자도 영문도 없는 조각은 뺀다. 괄호 없이 붙은 대상 표기다(「16형 대학생 청년」의 「대학생」).
     - 숫자로 시작하지 않는 조각은 앞 조각의 숫자를 붙인다.
       예: 「31B,S」 → 31B·31S, 「36B/B-1」 → 36B·36B-1
+    - 범위 표기는 한 조각이다. 「~」 앞뒤와 꼬리 「-」 앞 공백은 붙인다.
+      예: 「23A-S~ 23C-S」 → 23A-S~23C-S, 「38A-S~38F -S」 → 38A-S~38F-S
     """
     plain = _BRACKETS.sub(" ", text)
     while (inner := _INNER_PARENTHESES.sub(" ", plain)) != plain:
         plain = inner
+    plain = _TAIL_SPACE.sub("-", _RANGE_SPACE.sub(_RANGE, plain))
     pieces = []
     previous_number = ""
     for raw in _PIECE_SPLIT.split(plain):
@@ -244,6 +258,17 @@ def _strip_house_type(text: str) -> str:
 
 
 def _build_piece_key(piece: str) -> str | None:
+    if (
+        _RANGE in piece
+    ):  # 범위는 양 끝 키를 「~」로 잇는다. 「44A-S~44R-S」는 「44A」와 다른 주택형이다
+        ends = [_build_single_key(end) for end in piece.split(_RANGE)]
+        if any(end is None for end in ends):
+            return None
+        return _RANGE.join(end for end in ends if end is not None)
+    return _build_single_key(piece)
+
+
+def _build_single_key(piece: str) -> str | None:
     match = _HOUSE_TYPE.match(piece)
     if match is None:
         return None
@@ -259,7 +284,8 @@ def build_house_type_key(house_type: str) -> str | None:
     숫자로 시작하지 않는 조각이 있으면 None이다.
 
     예: 「26(고령자)」·「26(청년)」 → 26, 「16A형(대학생, 청년)」 → 16A, 「84.9700A」 → 84.97A,
-    「31A-1형(주거약자)」 → 31A-1, 「21Aa/21Ab(…)」 → 21AA/21AB.
+    「31A-1형(주거약자)」 → 31A-1, 「21Aa/21Ab(…)」 → 21AA/21AB,
+    「44A-S~44R-S형(청년)」 → 44A-S~44R-S.
     """
     keys = [_build_piece_key(p) for p in _list_house_type_pieces(house_type)]
     if not keys or any(k is None for k in keys):
@@ -317,6 +343,8 @@ def _find_piece_key(
     supply_keys = {s.key for s in supply if s.key}
     if key in supply_keys:
         return key, HouseTypeMatchMethod.SAME_KEY
+    if _RANGE in piece:  # 범위는 키가 같을 때만 잇는다. 면적·정수로 한 타입에 붙이지 않는다
+        return None
     match = _HOUSE_TYPE.match(piece)
     if match and match.group(2):  # 소수가 있으면 전용면적으로 맞춘다
         area = int(match.group(1)) + float(match.group(2))
@@ -344,6 +372,8 @@ def _find_piece_key(
 # 다시 받을 때 줄어든 주택형 행은 지우지 못해 남는다(783).
 # 단지의 가장 최근 저장보다 이만큼 이전이면 옛 행이다
 _STALE_HOUSE_TYPE = "10 minutes"
+# 평면도 문서 `payload_json`의 주택형 키 칸(799)
+_FLOOR_PLAN_KEY = "house_type_key"
 
 
 @dataclass
@@ -357,7 +387,10 @@ class ComplexLinkSummary:
     house_type_links: list[tuple[str, int, int, str, HouseTypeMatchMethod]] = field(
         default_factory=list
     )
-    keys_filled: int = 0
+    keys_filled: int = 0  # 비었거나 키 규칙이 바뀌어 고쳐 쓴 공급 주택형 행 수
+    floor_plans: Counter[str] = field(default_factory=Counter)  # "KEYED"·"UNMATCHED"
+    # 키가 바뀐 평면도 문서 (document_id, 새 키). 못 맞추면 None이고 저장할 때 키를 지운다
+    floor_plan_keys: list[tuple[int, str | None]] = field(default_factory=list)
 
 
 def save_complex_links(
@@ -366,45 +399,90 @@ def save_complex_links(
     """공고 버전(계약 id NV-…)의 공개 차수를 단지·공급 주택형에 맞춰 연결 행을 저장한다.
 
     LH 공고가 아니거나, 공개 차수·단지가 없으면 None. `apply`가 아니면 맞추기만 하고 쓰지 않는다.
-    같은 차수를 다시 돌리면 같은 행을 덮어쓴다.
+    같은 차수를 다시 돌리면 같은 행을 덮어쓴다. 같은 공고 버전 평면도 문서의 주택형 키도 채운다.
     새 규칙에서 못 맞추게 된 옛 연결 행은 지우지 못해 남는다.
     """
     with conn.cursor(row_factory=dict_row) as cur:
-        cur.execute(
-            """
-            SELECT v.notice_version_id AS pk, v.rule_revision, n.agency
-            FROM notice_version v JOIN notice n ON n.notice_id = v.notice_id
-            WHERE v.source_notice_version_id = %s
-            """,
-            (notice_version_id,),
-        )
-        version = cur.fetchone()
-        if version is None or version["rule_revision"] is None or version["agency"] != "LH":
+        found = _find_lh_version(cur, notice_version_id)
+        if found is None or found[0]["rule_revision"] is None:
             return None
-        cur.execute(
-            "SELECT notice_complex_id, name FROM notice_complex WHERE notice_version_id = %s"
-            " ORDER BY complex_order",
-            (version["pk"],),
-        )
-        complexes = cur.fetchall()
-        if not complexes:
-            return None
+        version, complexes, supply = found
         summary = ComplexLinkSummary(notice_version_id)
-        supply = _list_supply_house_types(cur, [c["notice_complex_id"] for c in complexes])
-        if apply:
-            summary.keys_filled = _update_missing_keys(cur, supply)
+        summary.keys_filled = _update_changed_keys(cur, supply, apply=apply)
         scope = (version["pk"], version["rule_revision"])
         unit_complex = _build_unit_links(cur, scope, complexes, summary)
         _build_house_type_links(cur, scope, complexes, supply, unit_complex, summary)
+        _build_floor_plan_keys(cur, version["pk"], complexes, supply, summary)
         if apply:
             _save_links(cur, summary)
+            _save_floor_plan_keys(cur, summary)
     return summary
+
+
+def save_floor_plan_keys(
+    conn: psycopg.Connection, notice_version_id: str
+) -> ComplexLinkSummary | None:
+    """공고 버전 평면도 문서의 주택형 키만 채운다(799). LH 공고가 아니거나 단지가 없으면 None.
+
+    배치는 단지 연결을 저장한 뒤에 평면도를 더한다. 그래서 평면도를 더한 뒤 따로 부른다.
+    """
+    with conn.cursor(row_factory=dict_row) as cur:
+        found = _find_lh_version(cur, notice_version_id)
+        if found is None:
+            return None
+        version, complexes, supply = found
+        summary = ComplexLinkSummary(notice_version_id)
+        _build_floor_plan_keys(cur, version["pk"], complexes, supply, summary)
+        _save_floor_plan_keys(cur, summary)
+    return summary
+
+
+def _find_lh_version(
+    cur: psycopg.Cursor[dict], notice_version_id: str
+) -> tuple[dict, list[dict], dict[int, list[_StoredSupply]]] | None:
+    """LH 공고 버전 행(pk·rule_revision), 단지 목록, 단지별 공급 주택형.
+
+    LH가 아니거나 단지가 없으면 None.
+    """
+    cur.execute(
+        """
+        SELECT v.notice_version_id AS pk, v.rule_revision, n.agency
+        FROM notice_version v JOIN notice n ON n.notice_id = v.notice_id
+        WHERE v.source_notice_version_id = %s
+        """,
+        (notice_version_id,),
+    )
+    version = cur.fetchone()
+    if version is None or version["agency"] != "LH":
+        return None
+    cur.execute(
+        "SELECT notice_complex_id, name FROM notice_complex WHERE notice_version_id = %s"
+        " ORDER BY complex_order",
+        (version["pk"],),
+    )
+    complexes = cur.fetchall()
+    if not complexes:
+        return None
+    supply = _list_supply_house_types(cur, [c["notice_complex_id"] for c in complexes])
+    return version, complexes, supply
+
+
+@dataclass(frozen=True)
+class _StoredSupply:
+    """공급 주택형 행 하나. `stored_key`는 DB에 있는 키, `house.key`는 지금 규칙의 키."""
+
+    row_id: int
+    house: SupplyHouseType
+    stored_key: str | None
 
 
 def _list_supply_house_types(
     cur: psycopg.Cursor[dict], complex_ids: list[int]
-) -> dict[int, list[tuple[int, SupplyHouseType]]]:
-    """단지 id → (주택형 행 id, 공급 주택형). 다시 받을 때 남은 옛 행은 뺀다."""
+) -> dict[int, list[_StoredSupply]]:
+    """단지 id → 공급 주택형 행. 다시 받을 때 남은 옛 행은 뺀다.
+
+    키는 지금 규칙으로 다시 만든다. 만들 수 없으면 저장된 키를 쓴다.
+    """
     cur.execute(
         f"""
         SELECT t.notice_complex_house_type_id AS id, t.notice_complex_id, t.house_type,
@@ -418,36 +496,39 @@ def _list_supply_house_types(
         """,
         (complex_ids,),
     )
-    result: dict[int, list[tuple[int, SupplyHouseType]]] = {}
+    result: dict[int, list[_StoredSupply]] = {}
     for row in cur.fetchall():
         area = float(row["exclusive_area"]) if row["exclusive_area"] is not None else None
-        key = row["house_type_key"] or build_house_type_key(row["house_type"])
+        key = build_house_type_key(row["house_type"]) or row["house_type_key"]
         house = SupplyHouseType(row["house_type"], area, key)
-        result.setdefault(row["notice_complex_id"], []).append((row["id"], house))
+        stored = _StoredSupply(row["id"], house, row["house_type_key"])
+        result.setdefault(row["notice_complex_id"], []).append(stored)
     return result
 
 
-def _update_missing_keys(
-    cur: psycopg.Cursor[dict], supply: dict[int, list[tuple[int, SupplyHouseType]]]
+def _list_houses(supply: dict[int, list[_StoredSupply]], complex_id: int) -> list[SupplyHouseType]:
+    return [row.house for row in supply.get(complex_id, [])]
+
+
+def _update_changed_keys(
+    cur: psycopg.Cursor[dict], supply: dict[int, list[_StoredSupply]], *, apply: bool
 ) -> int:
-    """784 전에 저장한 주택형 행의 키를 채운다."""
-    cur.execute(
-        "SELECT notice_complex_house_type_id FROM notice_complex_house_type"
-        " WHERE notice_complex_id = ANY(%s) AND house_type_key IS NULL",
-        (list(supply),),
-    )
-    missing = {row["notice_complex_house_type_id"] for row in cur.fetchall()}
-    filled = 0
+    """비었거나(784 전 저장) 지금 규칙과 다른(799 범위 표기) 공급 주택형 키를 고쳐 쓴다.
+
+    고친 행 수를 낸다. `apply`가 아니면 세기만 한다.
+    """
+    changed = 0
     for rows in supply.values():
-        for row_id, house in rows:
-            if row_id in missing and house.key:
-                cur.execute(
-                    "UPDATE notice_complex_house_type SET house_type_key = %s"
-                    " WHERE notice_complex_house_type_id = %s",
-                    (house.key, row_id),
-                )
-                filled += 1
-    return filled
+        for row in rows:
+            if row.house.key and row.house.key != row.stored_key:
+                if apply:
+                    cur.execute(
+                        "UPDATE notice_complex_house_type SET house_type_key = %s"
+                        " WHERE notice_complex_house_type_id = %s",
+                        (row.house.key, row.row_id),
+                    )
+                changed += 1
+    return changed
 
 
 def _build_unit_links(
@@ -485,7 +566,7 @@ def _build_house_type_links(
     cur: psycopg.Cursor[dict],
     scope: tuple[int, int],
     complexes: list[dict],
-    supply: dict[int, list[tuple[int, SupplyHouseType]]],
+    supply: dict[int, list[_StoredSupply]],
     unit_complex: dict[int, int],
     summary: ComplexLinkSummary,
 ) -> None:
@@ -518,7 +599,7 @@ def _build_house_type_links(
             targets = complex_ids
         matches = []
         for complex_id in targets:
-            houses = [house for _, house in supply.get(complex_id, [])]
+            houses = _list_houses(supply, complex_id)
             found = find_house_type_keys(row["house_type"], houses) if houses else None
             if found is not None:
                 matches.append((complex_id, found))
@@ -531,6 +612,70 @@ def _build_house_type_links(
             summary.house_types[f"{row['kind']}_{method}"] += 1
             summary.house_type_links.append(
                 (row["kind"], row["id"], complex_id, ",".join(keys), method)
+            )
+
+
+def _build_floor_plan_keys(
+    cur: psycopg.Cursor[dict],
+    version_pk: int,
+    complexes: list[dict],
+    supply: dict[int, list[_StoredSupply]],
+    summary: ComplexLinkSummary,
+) -> None:
+    """평면도 문서 주택형을 공급 주택형 키에 맞춘다. 키가 바뀐 문서만 `floor_plan_keys`에 둔다.
+
+    - 평면도 단지명(783 `complex_name`)이 단지 이름과 글자까지 같으면 그 단지에서만 찾는다.
+    - 단지를 모르면 공고 모든 단지에서 찾는다. 가장 강한 규칙으로 맞은 키가 하나일 때만 쓴다.
+      동탄처럼 단지명이 없는 평면도 「16AS형」은 한 단지에서 글자가 같고(16AS), 다른 단지에서는
+      정수만 같다(16A). 앞의 것을 쓴다.
+    배정·임대조건 연결과 같은 `find_house_type_keys`라 화면이 같은 키로 맞출 수 있다.
+    """
+    cur.execute(
+        """
+        SELECT document_id, payload_json->>'house_type' AS house_type,
+               payload_json->>'complex_name' AS complex_name,
+               payload_json->>%s AS house_type_key
+        FROM notice_document
+        WHERE notice_version_id = %s AND payload_json->>'source_category_label' = %s
+        ORDER BY document_id
+        """,
+        (_FLOOR_PLAN_KEY, version_pk, FLOOR_PLAN_LABEL),
+    )
+    by_name = {c["name"]: c["notice_complex_id"] for c in complexes if c["name"]}
+    complex_ids = [c["notice_complex_id"] for c in complexes]
+    for plan in cur.fetchall():
+        key = None
+        if plan["house_type"]:
+            named = by_name.get(plan["complex_name"]) if plan["complex_name"] else None
+            targets = [named] if named is not None else complex_ids
+            matches: list[tuple[str, HouseTypeMatchMethod]] = []
+            for complex_id in targets:
+                houses = _list_houses(supply, complex_id)
+                found = find_house_type_keys(plan["house_type"], houses) if houses else None
+                if found is not None:
+                    matches.append((",".join(found[0]), found[1]))
+            if matches:
+                strongest = min(_METHOD_ORDER.index(method) for _, method in matches)
+                keys = {k for k, method in matches if _METHOD_ORDER.index(method) == strongest}
+                key = keys.pop() if len(keys) == 1 else None
+        summary.floor_plans["KEYED" if key else "UNMATCHED"] += 1
+        if key != plan["house_type_key"]:
+            summary.floor_plan_keys.append((plan["document_id"], key))
+
+
+def _save_floor_plan_keys(cur: psycopg.Cursor[dict], summary: ComplexLinkSummary) -> None:
+    for document_id, key in summary.floor_plan_keys:
+        if key is None:
+            cur.execute(
+                "UPDATE notice_document SET payload_json = payload_json - %s"
+                " WHERE document_id = %s",
+                (_FLOOR_PLAN_KEY, document_id),
+            )
+        else:
+            cur.execute(
+                "UPDATE notice_document SET payload_json = payload_json || %s"
+                " WHERE document_id = %s",
+                (Jsonb({_FLOOR_PLAN_KEY: key}), document_id),
             )
 
 

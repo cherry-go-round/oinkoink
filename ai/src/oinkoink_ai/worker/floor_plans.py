@@ -7,6 +7,7 @@
 
 이미 평면도 행이 있는 버전은 다시 찾지 않는다. `refresh`(628)면 다시 찾아, 같은 원문 이미지
 주소의 행은 단지 이름·주택형을 고치고 받지 못했던 이미지를 받아 채운다. 없던 행은 더한다.
+더하거나 고친 행이 있으면 LH 공고는 주택형 키(`house_type_key`, 799)도 채운다.
 외부 사이트 오류는 건수로만 남기고 올리지 않는다. 규칙 저장과는 따로 커밋한다.
 """
 
@@ -29,6 +30,7 @@ from oinkoink_ai.floor_plan.finder import FloorPlanFinder
 from oinkoink_ai.floor_plan.models import FloorPlanRef
 from oinkoink_ai.schema.codes import DocumentKind, FileFormat
 from oinkoink_ai.schema.models import Document
+from oinkoink_ai.store.complex_links import save_floor_plan_keys
 from oinkoink_ai.store.floor_plan_store import (
     FLOOR_PLAN_LABEL,
     StoredFloorPlan,
@@ -67,7 +69,7 @@ def update_notice_floor_plans(
 
     건수: `added`(더한 행), `updated`(다시 채우기로 고친 행), `downloaded`·`download_failed`
     (이미지), `complexes`·`complexes_matched`(단지 출처로 찾아 본·찾은 단지), `errors`(실패한
-    출처 요청), `skipped`(이미 있음·대상 없음).
+    출처 요청), `skipped`(이미 있음·대상 없음), `keyed`(주택형 키가 있는 평면도).
     """
     counts: Counter[str] = Counter()
     with connect() as conn:
@@ -96,6 +98,8 @@ def update_notice_floor_plans(
     if documents:
         with connect() as conn:
             counts["added"] += add_notice_documents(conn, notice_version_id, documents)
+    if counts["added"] or counts["updated"]:
+        _save_keys(connect, notice_version_id, counts)
     logger.info(
         "%s 평면도 %d장 더함·%d장 고침(받기 %d·실패 %d, 단지 %d/%d)",
         notice_version_id,
@@ -107,6 +111,18 @@ def update_notice_floor_plans(
         counts["complexes"],
     )
     return counts
+
+
+def _save_keys(connect: OpenConnection, notice_version_id: str, counts: Counter[str]) -> None:
+    """평면도 주택형 키를 채운다(799). 키는 부가 정보라 실패해도 더한 평면도는 그대로다."""
+    try:
+        with connect() as conn:
+            summary = save_floor_plan_keys(conn, notice_version_id)
+    except Exception as error:
+        logger.exception("%s 평면도 주택형 키 실패 (%s)", notice_version_id, type(error).__name__)
+        return
+    if summary is not None:
+        counts["keyed"] += summary.floor_plans["KEYED"]
 
 
 def _refresh_document(

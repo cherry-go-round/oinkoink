@@ -415,6 +415,8 @@ def run_link_complexes(
     house_types: Counter[str] = Counter()
     linked = 0
     keys_filled = 0
+    floor_plans: Counter[str] = Counter()
+    floor_plan_keys = 0
     for version_id in targets:
         with connect(settings) as conn:
             if not apply:
@@ -426,20 +428,26 @@ def run_link_complexes(
         units.update(summary.units)
         house_types.update(summary.house_types)
         keys_filled += summary.keys_filled
+        floor_plans.update(summary.floor_plans)
+        floor_plan_keys += len(summary.floor_plan_keys)
         logger.info(
-            "link-complexes %s: 모집단위 %s, 주택형 %s",
+            "link-complexes %s: 모집단위 %s, 주택형 %s, 평면도 %s",
             version_id,
             dict(summary.units),
             dict(summary.house_types),
+            dict(summary.floor_plans),
         )
     logger.info(
-        "link-complexes%s: 공고 %d/%d, 모집단위 %s, 주택형 %s, 키를 채운 주택형 행 %d",
+        "link-complexes%s: 공고 %d/%d, 모집단위 %s, 주택형 %s, 키를 고친 주택형 행 %d,"
+        " 평면도 %s(키가 바뀐 평면도 %d)",
         "" if apply else "(세기만)",
         linked,
         len(targets),
         dict(units),
         dict(house_types),
         keys_filled,
+        dict(floor_plans),
+        floor_plan_keys,
     )
     return 0
 
