@@ -138,14 +138,15 @@ class HiddenNoticeQueryTest {
         assertThat(list.findNotices(NoticeSearchServiceRequest.empty())
             .stream().anyMatch(notice -> notice.noticeId().equals("N-hidden"))).isEqualTo(visible);
         assertThat(list.findNotice("N-hidden").isPresent()).isEqualTo(visible);
-        assertThat(list.findNoticesByIds(List.of("N-hidden"))).hasSize(visible ? 1 : 0);
+        assertThat(list.findNoticesByIds(List.of("N-hidden"), NoticeSearchServiceRequest.empty()))
+            .hasSize(visible ? 1 : 0);
         assertThat(search.findNotices("숨길", 0, 10).totalCount()).isEqualTo(visible ? 1 : 0);
         assertThat(detail.findCurrentVersion("N-hidden").isPresent()).isEqualTo(visible);
         assertThat(track.findCurrentVersion("N-hidden").isPresent()).isEqualTo(visible);
 
         assertThat(bookmarks.existsNotice("N-hidden")).isEqualTo(visible);
         assertThat(bookmarks.count(member)).isEqualTo(visible ? 1 : 0);
-        assertThat(bookmarks.findNoticeIds(member, 0, 10)).hasSize(visible ? 1 : 0);
+        assertThat(bookmarks.findNoticeIds(member)).hasSize(visible ? 1 : 0);
 
         assertThat(records.findRecord(member, linkedRecord).isPresent()).isEqualTo(visible);
         assertThat(records.findRecords(member, null, null)).hasSize(visible ? 3 : 1);

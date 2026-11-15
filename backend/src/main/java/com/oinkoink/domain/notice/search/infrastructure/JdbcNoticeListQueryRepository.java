@@ -164,8 +164,16 @@ public class JdbcNoticeListQueryRepository implements NoticeListQueryRepository 
 
     @Override
     public List<NoticeCandidate> findNotices(NoticeSearchServiceRequest query) {
+        return findCandidates(query, List.of());
+    }
+
+    private List<NoticeCandidate> findCandidates(NoticeSearchServiceRequest query, List<String> noticeIds) {
         String sql = SELECT;
         Map<String, Object> parameters = new java.util.HashMap<>();
+        if (!noticeIds.isEmpty()) {
+            sql += " and n.service_notice_id in (:noticeIds)";
+            parameters.put("noticeIds", noticeIds);
+        }
         parameters.put("keyword", "%" + query.keyword().replace("\\", "\\\\")
             .replace("%", "\\%").replace("_", "\\_") + "%");
         if (!query.agencies().isEmpty()) {
@@ -204,12 +212,11 @@ public class JdbcNoticeListQueryRepository implements NoticeListQueryRepository 
     }
 
     @Override
-    public List<NoticeCandidate> findNoticesByIds(List<String> noticeIds) {
+    public List<NoticeCandidate> findNoticesByIds(List<String> noticeIds, NoticeSearchServiceRequest query) {
         if (noticeIds.isEmpty()) {
             return List.of();
         }
-        return jdbcClient.sql(SELECT + " and n.service_notice_id in (:noticeIds)")
-            .param("keyword", "%%").param("noticeIds", noticeIds).query(this::toCandidate).list();
+        return findCandidates(query, noticeIds);
     }
 
     @Override
