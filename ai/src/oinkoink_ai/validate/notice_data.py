@@ -50,6 +50,8 @@ from oinkoink_ai.validate.track_conditions import find_same_group_general_track
 _ROW_ID = re.compile(r"-r\d+$")
 _SCHEDULE_ID = re.compile(r"^SI-[0-9A-Za-z]+-(.+)-\d+$")
 _CROWDED_SCHEDULES = 3  # 한 조항을 이만큼의 일정이 근거로 쓰면 가로 일정표로 본다
+# 신청 일정으로 볼 OTHER 이름(812 익산 「동호지정 신청일」). 「신청서류 준비」는 맞지 않는다
+_APPLY_LIKE_LABEL = re.compile(r"신청\s*(?:일|기간|일시)?\s*$")
 _BUNDLE_ID_NAME = re.compile(r"B\d+(?:-\d+)?")  # LLM이 묶음 id를 이름으로 낸 모집단위(793 "B24-2")
 # 모집단위 이름 속 도로명 주소(596): 「인수봉로 72길 15-18」, 「서하로194번길 6」, 「경인로 70」
 _ROAD_ADDRESS = re.compile(r"[가-힣0-9]+(?:로|길)(?:\s*\d+\s*(?:번길|길))?\s*\d+(?:\s*-\s*\d+)?")
@@ -104,11 +106,10 @@ def finish_notice_data(
 
     allocations = [a for e in extractions for a in finisher.finish_allocation(e.supply_allocations)]
     rents = [finisher.finish_rent(r) for e in extractions for r in e.rent_conditions]
-    items = [
-        item
-        for e in extractions
-        for item in _split_bundle_schedules([finisher.finish_schedule(s) for s in e.schedule_items])
-    ]
+    per_bundle = _promote_apply_schedule(
+        [[finisher.finish_schedule(s) for s in e.schedule_items] for e in extractions], report
+    )
+    items = [item for group in per_bundle for item in _split_bundle_schedules(group)]
     items = _pick_best_schedules(items, report)
     items = _merge_online_channels(items, report)
     items = _drop_covered_schedules(items, report)
@@ -406,19 +407,57 @@ def _unknown_as_none(name: str, value: Any) -> Any:
     return None if name == "value_status" and value == ValueStatus.NOT_STATED else value
 
 
+def _promote_apply_schedule(
+    groups: list[list[ScheduleItem]], report: NoticeData
+) -> list[list[ScheduleItem]]:
+    """APPLY 일정이 하나도 없으면 「… 신청일·신청기간」 OTHER 일정 하나를 APPLY로 쓴다(812).
+
+    익산 동호지정 공고는 신청 기간이 따로 없고, 와서 동호를 지정하는 날이 신청이다. LLM은 이를
+    OTHER 「동호지정 신청일」로 냈다. BE는 APPLY가 없으면 「일정 미확인」으로 보인다. 맞는 OTHER가
+    둘 이상이면 어느 것이 신청인지 모르므로 그대로 둔다.
+    """
+    items = [item for group in groups for item in group]
+    if any(item.event == ScheduleEvent.APPLY for item in items):
+        return groups
+    candidates = [
+        item
+        for item in items
+        if item.event == ScheduleEvent.OTHER and _APPLY_LIKE_LABEL.search(item.source_label)
+    ]
+    if len(candidates) != 1:
+        return groups
+    target = candidates[0]
+    # OTHER 키는 「사건|조건|이름[|경로]」다(finish_schedule). 이름 조각을 뺀다
+    parts = target.natural_key.split("|")
+    promoted = target.model_copy(
+        update={
+            "event": ScheduleEvent.APPLY,
+            "natural_key": "|".join([ScheduleEvent.APPLY.value, parts[1], *parts[3:]]),
+        }
+    )
+    report.marks.append(
+        f"P6b {target.schedule_item_id}: APPLY 일정이 없어 "
+        f"「{target.source_label}」을 신청 일정으로 씀"
+    )
+    return [[promoted if item is target else item for item in group] for group in groups]
+
+
 def _split_bundle_schedules(items: list[ScheduleItem]) -> list[ScheduleItem]:
     """한 칸이 같은 키의 일정을 날짜를 달리해 여럿 실으면 원문 표기를 키에 붙여 모두 남긴다(660).
 
     인터넷 신청자의 서류제출이 한 표 칸에 인터넷·등기우편·현장제출로 날짜가 다르다(LH 26).
-    신청 경로가 같아 키가 같으면 `_pick_best_schedules`가 하나만 남긴다. 근거 조항이 겹칠 때만
-    나눈다. 일정 그림과 일정 표처럼 근거가 다르면 지금처럼 하나를 고르고, 날짜가 같으면 합친다.
+    신청 경로가 같아 키가 같으면 `_pick_best_schedules`가 하나만 남긴다. 근거 조항이 겹치거나,
+    조건(`condition`)이 달라 다른 사람의 일정일 때 나눈다(812 익산: 10.15 계약일과 「잔여세대에
+    한함」 선착순 계약 10.19~11.12가 다른 조항에 있었다). 일정 그림과 일정 표처럼 근거가 다른
+    같은 일정은 지금처럼 하나를 고르고, 날짜가 같으면 합친다.
     """
     first: dict[str, ScheduleItem] = {}
     out: list[ScheduleItem] = []
     for item in items:
         seen = first.setdefault(item.natural_key, item)
         shared = set(seen.evidence_clause_ids) & set(item.evidence_clause_ids)
-        if seen is not item and shared and not _is_same_day(seen, item):
+        other_people = (seen.condition or "") != (item.condition or "")
+        if seen is not item and (shared or other_people) and not _is_same_day(seen, item):
             label = "".join(item.source_label.split()).replace("|", "")
             item = item.model_copy(update={"natural_key": f"{item.natural_key}|{label}"})
         out.append(item)
