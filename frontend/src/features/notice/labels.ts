@@ -14,6 +14,16 @@ export const SCRAP_ONLY_LABEL = '스크랩만 보기';
 /** 스크랩만 보기를 켰을 때 개수 줄. 상태 탭 이름은 이미 위에 있어 붙이지 않는다 */
 export const SCRAP_ONLY_COUNT_PREFIX = '스크랩한 공고 ';
 
+/**
+ * 스크랩만 보기 빈 화면(설계 5-4). 조건을 걸지 않았을 때는 두 줄 안내로 무엇을 하면 되는지 알린다.
+ * 지금 탭에만 없고 다른 탭에 스크랩이 있을 수도 있지만, 전체 스크랩 수를 따로 받지 않아 구분하지 않는다.
+ */
+export const SCRAP_ONLY_EMPTY = {
+  message: '아직 스크랩한 공고가 없어요',
+  description: '관심 있는 공고의 북마크를 눌러\n모아 보세요.',
+  filtered: '조건에 맞는 스크랩 공고가 없어요.',
+} as const;
+
 export const APPLICANT_TYPE_LABELS: Record<ApplicantTypeCode, string> = {
   YOUTH: '청년',
   STUDENT: '대학생',

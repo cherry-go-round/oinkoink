@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import { removeNoticeBookmark, saveNoticeBookmark } from '../api';
 import { setNoticeBookmarkInCache } from '../bookmark';
+import { noticeKeys } from '../queryKeys';
 
 export interface NoticeBookmarkState {
   /** 스크랩을 바꾼다. 화면은 바로 바뀌고, 실패하면 되돌린 뒤 `onFailure`로 안내한다 */
@@ -41,6 +42,8 @@ export function useNoticeBookmark(onFailure: (message: string) => void): NoticeB
         await (next ? saveNoticeBookmark(noticeId) : removeNoticeBookmark(noticeId));
       } catch {
         setNoticeBookmarkInCache(queryClient, noticeId, isBookmarked);
+        // 스크랩 목록에서는 푼 카드를 이미 뺐다. 되돌릴 수 없으니 그 목록만 다시 받는다(-797)
+        queryClient.invalidateQueries({ queryKey: noticeKeys.bookmarkLists });
         onFailure(
           next
             ? '스크랩하지 못했어요. 다시 시도해 주세요'
