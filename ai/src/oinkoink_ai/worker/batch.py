@@ -398,7 +398,8 @@ def _save_complexes(
     if found["buildings"]:
         counts["complexes"] += found["buildings"]
         counts["complexes_located"] += found["located"]
-    if notice.complexes:
+    # SH 단지(507·814)도 저장했으면 잇는다. 매입임대 주택목록 건물(506)은 잇지 않는다
+    if notice.complexes or (notice.agency is Agency.SH and found["buildings"]):
         _save_complex_links(notice_version_id, connect, counts)
 
 

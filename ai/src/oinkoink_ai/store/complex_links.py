@@ -12,7 +12,8 @@
 - 평면도: 같은 키를 평면도 문서 `payload_json.house_type_key`에 둔다(799). 화면이 배정·임대조건·
   평면도를 이 키로 맞춘다.
 
-대상은 LH 공고다. 단지·주택형 정답 목록(공급정보)이 LH에만 있다.
+대상은 LH 공고(모집단위·주택형·평면도)와 SH·GH 공고(모집단위만, 814)다. 주택형 정답 목록
+(공급정보)은 LH에만 있다. SH는 주택 묶음 모집단위도 잇는다(814 단지 이름이 모집단위 이름이다).
 """
 
 from __future__ import annotations
@@ -374,6 +375,8 @@ def _find_piece_key(
 _STALE_HOUSE_TYPE = "10 minutes"
 # 평면도 문서 `payload_json`의 주택형 키 칸(799)
 _FLOOR_PLAN_KEY = "house_type_key"
+# 모집단위만 잇는 기관(814). 공급 주택형 목록이 없어 주택형·평면도 키는 건너뛴다
+_UNIT_ONLY_AGENCIES = frozenset({"SH", "GH"})
 
 
 @dataclass
@@ -398,21 +401,26 @@ def save_complex_links(
 ) -> ComplexLinkSummary | None:
     """공고 버전(계약 id NV-…)의 공개 차수를 단지·공급 주택형에 맞춰 연결 행을 저장한다.
 
-    LH 공고가 아니거나, 공개 차수·단지가 없으면 None. `apply`가 아니면 맞추기만 하고 쓰지 않는다.
-    같은 차수를 다시 돌리면 같은 행을 덮어쓴다. 같은 공고 버전 평면도 문서의 주택형 키도 채운다.
-    새 규칙에서 못 맞추게 된 옛 연결 행은 지우지 못해 남는다.
+    LH·SH·GH 공고가 아니거나, 공개 차수·단지가 없으면 None. `apply`가 아니면 맞추기만 하고 쓰지
+    않는다. 같은 차수를 다시 돌리면 같은 행을 덮어쓴다. LH는 같은 공고 버전 평면도 문서의 주택형
+    키도 채운다. SH·GH는 모집단위만 잇는다(814). 새 규칙에서 못 맞추게 된 옛 연결 행은 지우지
+    못해 남는다.
     """
     with conn.cursor(row_factory=dict_row) as cur:
-        found = _find_lh_version(cur, notice_version_id)
+        found = _find_linkable_version(cur, notice_version_id)
         if found is None or found[0]["rule_revision"] is None:
             return None
         version, complexes, supply = found
+        unit_only = version["agency"] in _UNIT_ONLY_AGENCIES
         summary = ComplexLinkSummary(notice_version_id)
-        summary.keys_filled = _update_changed_keys(cur, supply, apply=apply)
         scope = (version["pk"], version["rule_revision"])
-        unit_complex = _build_unit_links(cur, scope, complexes, summary)
-        _build_house_type_links(cur, scope, complexes, supply, unit_complex, summary)
-        _build_floor_plan_keys(cur, version["pk"], complexes, supply, summary)
+        if unit_only:
+            _build_unit_links(cur, scope, complexes, summary, any_kind=version["agency"] == "SH")
+        else:
+            summary.keys_filled = _update_changed_keys(cur, supply, apply=apply)
+            unit_complex = _build_unit_links(cur, scope, complexes, summary)
+            _build_house_type_links(cur, scope, complexes, supply, unit_complex, summary)
+            _build_floor_plan_keys(cur, version["pk"], complexes, supply, summary)
         if apply:
             _save_links(cur, summary)
             _save_floor_plan_keys(cur, summary)
@@ -427,8 +435,8 @@ def save_floor_plan_keys(
     배치는 단지 연결을 저장한 뒤에 평면도를 더한다. 그래서 평면도를 더한 뒤 따로 부른다.
     """
     with conn.cursor(row_factory=dict_row) as cur:
-        found = _find_lh_version(cur, notice_version_id)
-        if found is None:
+        found = _find_linkable_version(cur, notice_version_id)
+        if found is None or found[0]["agency"] != "LH":
             return None
         version, complexes, supply = found
         summary = ComplexLinkSummary(notice_version_id)
@@ -437,12 +445,12 @@ def save_floor_plan_keys(
     return summary
 
 
-def _find_lh_version(
+def _find_linkable_version(
     cur: psycopg.Cursor[dict], notice_version_id: str
 ) -> tuple[dict, list[dict], dict[int, list[_StoredSupply]]] | None:
-    """LH 공고 버전 행(pk·rule_revision), 단지 목록, 단지별 공급 주택형.
+    """공고 버전 행(pk·rule_revision·agency), 단지 목록, 단지별 공급 주택형.
 
-    LH가 아니거나 단지가 없으면 None.
+    LH·SH·GH가 아니거나 단지가 없으면 None. SH·GH는 공급 주택형이 비어 있다.
     """
     cur.execute(
         """
@@ -453,7 +461,7 @@ def _find_lh_version(
         (notice_version_id,),
     )
     version = cur.fetchone()
-    if version is None or version["agency"] != "LH":
+    if version is None or version["agency"] not in {"LH", *_UNIT_ONLY_AGENCIES}:
         return None
     cur.execute(
         "SELECT notice_complex_id, name FROM notice_complex WHERE notice_version_id = %s"
@@ -536,8 +544,13 @@ def _build_unit_links(
     scope: tuple[int, int],
     complexes: list[dict],
     summary: ComplexLinkSummary,
+    *,
+    any_kind: bool = False,
 ) -> dict[int, int]:
-    """단지형 모집단위를 단지에 맞춘다. 돌려주는 값은 모집단위 id → 단지 id."""
+    """단지형 모집단위를 단지에 맞춘다. 돌려주는 값은 모집단위 id → 단지 id.
+
+    `any_kind`면 모집단위 종류와 상관없이 맞춘다(SH 주택 묶음, 814).
+    """
     cur.execute(
         "SELECT recruit_unit_id, name, unit_kind FROM recruitment_unit"
         " WHERE notice_version_id = %s AND rule_revision = %s ORDER BY recruit_unit_id",
@@ -546,7 +559,7 @@ def _build_unit_links(
     names = [c["name"] for c in complexes]
     linked: dict[int, int] = {}
     for unit in cur.fetchall():
-        if unit["unit_kind"] != "COMPLEX":
+        if not any_kind and unit["unit_kind"] != "COMPLEX":
             continue
         found = find_complex_index(names, unit["name"])
         if found is None:

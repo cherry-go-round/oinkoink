@@ -397,3 +397,71 @@ def test_save_complex_links_rewrites_keys_and_fills_floor_plans(conn: psycopg.Co
     cleared = save_floor_plan_keys(conn, version_id)
     assert cleared is not None and len(cleared.floor_plan_keys) == 1
     assert _plan_keys(conn)["DOC-plan-4"] is None
+
+
+JEJU = Path(__file__).parents[1] / "fixtures/extraction_samples/jeju-youth-purchase.json"
+
+
+def _save_as(conn: psycopg.Connection, sample: Path, agency: str) -> tuple[str, ExtractionResult]:
+    result = ExtractionResult.model_validate(json.loads(sample.read_text(encoding="utf-8")))
+    save_notice_revision(conn, result)
+    version_id = result.notice_version[0].notice_version_id
+    conn.execute(
+        "UPDATE notice SET agency = %s WHERE notice_id = (SELECT notice_id FROM notice_version"
+        " WHERE source_notice_version_id = %s)",
+        (agency, version_id),
+    )
+    return version_id, result
+
+
+def _unit_links(conn: psycopg.Connection) -> list[tuple[str, str]]:
+    rows = conn.execute(
+        """SELECT u.name, c.name AS complex_name FROM recruitment_unit_complex_link l
+           JOIN recruitment_unit u USING (recruit_unit_id)
+           JOIN notice_complex c USING (notice_complex_id) ORDER BY u.name"""
+    ).fetchall()
+    return [(row["name"], row["complex_name"]) for row in rows]
+
+
+@pytest.mark.db
+def test_save_complex_links_sh_links_house_group_units_only(conn: psycopg.Connection) -> None:
+    """SH는 모집단위(주택 묶음 포함)만 단지에 잇는다. 주택형·평면도 키는 건드리지 않는다(814)."""
+    version_id, _ = _save_as(conn, JEJU, "SH")  # 모집단위 「제주시」(HOUSE_GROUP)
+    complexes = [
+        ComplexInfo("제주시", "제주특별자치도 제주시 거로길 50", "", "", ""),
+        ComplexInfo("서귀포시", "제주특별자치도 서귀포시 중앙로 1", "", "", ""),
+    ]
+    save_notice_complexes(conn, version_id, complexes, [ComplexLocation(LocateStatus.FAILED)] * 2)
+    add_notice_documents(conn, version_id, [_plan(version_id, "DOC-plan-sh", "26", "제주시")])
+
+    summary = save_complex_links(conn, version_id)
+
+    assert summary is not None
+    assert summary.units == {"FULL_NAME": 1}
+    assert summary.house_types == {} and summary.house_type_links == []
+    assert summary.floor_plans == {} and summary.floor_plan_keys == []
+    assert _unit_links(conn) == [("제주시", "제주시")]
+    assert not conn.execute("SELECT 1 FROM house_type_complex_link").fetchall()
+    assert _plan_keys(conn) == {"DOC-plan-sh": None}
+    assert save_floor_plan_keys(conn, version_id) is None  # 평면도 키는 LH만
+
+
+@pytest.mark.db
+def test_save_complex_links_gh_links_units(conn: psycopg.Connection) -> None:
+    """GH도 모집단위를 단지에 잇는다(814). 공급 주택형이 없어 주택형 연결은 없다."""
+    version_id, _ = _save_as(conn, SAMPLE, "GH")
+    complexes = [
+        ComplexInfo("구리수택 행복주택", "경기도 구리시 수택동", "", "", ""),
+        ComplexInfo("남양주별내 A24BL 행복주택", "경기도 남양주시 별내동", "", "", ""),
+    ]
+    save_notice_complexes(conn, version_id, complexes, [ComplexLocation(LocateStatus.FAILED)] * 2)
+
+    summary = save_complex_links(conn, version_id)
+
+    assert summary is not None
+    assert summary.units == {"FULL_NAME": 2, "UNMATCHED": 2}
+    assert summary.house_type_links == []
+    assert _unit_links(conn) == [
+        ("구리수택 행복주택", "구리수택 행복주택"),
+        ("남양주별내 A24BL 행복주택", "남양주별내 A24BL 행복주택"),
+    ]
