@@ -1,24 +1,34 @@
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import type { HousingApplicationStatus } from '@/utils/statusFlow';
 
-import type { NoticeBar } from '../cardBar';
+import { getNoticeBarText, type NoticeBar } from '../cardBar';
 
 interface MultipleApplicationNoticeBarProps {
   bar: NoticeBar;
+  /** 카드 기록의 진행 단계. 예비입주자·당첨 상태 문장을 가른다 */
+  status: HousingApplicationStatus;
   onPress: (bar: NoticeBar) => void;
 }
 
 /**
- * 신청 관리 진행 중 카드의 중복신청 안내 한 줄(Figma 08 세 탭 확정 `2579:3871`, -795).
+ * 신청 관리 진행 중 카드의 중복신청 안내 한 줄(Figma 08 `2680:4750` 카드 안내 바, -795).
  * 연한 붉은 바 + 빨간 삼각형. 줄 전체가 버튼이고 누르면 안내 시트를 연다.
  */
-export function MultipleApplicationNoticeBar({ bar, onPress }: MultipleApplicationNoticeBarProps) {
-  const message = bar.lines.join(' ');
+export function MultipleApplicationNoticeBar({
+  bar,
+  status,
+  onPress,
+}: MultipleApplicationNoticeBarProps) {
+  const message = getNoticeBarText(bar.notice, status);
+  if (!message) {
+    return null;
+  }
 
   return (
     <Pressable
@@ -33,13 +43,7 @@ export function MultipleApplicationNoticeBar({ bar, onPress }: MultipleApplicati
         style={styles.alertIcon}
         accessible={false}
       />
-      <View style={styles.texts}>
-        {bar.lines.map((line) => (
-          <Text key={line} style={styles.line}>
-            {line}
-          </Text>
-        ))}
-      </View>
+      <Text style={styles.line}>{message}</Text>
       <Icon name="chevron-right" size={18} color={colors.iconInactive} />
     </Pressable>
   );
@@ -58,11 +62,9 @@ const styles = StyleSheet.create({
     width: sizes.alertIcon,
     height: sizes.alertIcon,
   },
-  texts: {
-    flex: 1,
-  },
   line: {
     ...textStyles.body14Medium,
+    flex: 1,
     color: colors.textPrimary,
   },
 });

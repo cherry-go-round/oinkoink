@@ -196,7 +196,11 @@ export function ActiveApplicationCard({
       )}
 
       {noticeBar !== null && (
-        <MultipleApplicationNoticeBar bar={noticeBar} onPress={onNoticeWarningPress} />
+        <MultipleApplicationNoticeBar
+          bar={noticeBar}
+          status={application.status}
+          onPress={onNoticeWarningPress}
+        />
       )}
 
       {menuAnchor !== null && (

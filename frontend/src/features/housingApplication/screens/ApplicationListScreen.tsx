@@ -228,9 +228,10 @@ export function ApplicationListScreen() {
       {sheetBar !== null && (
         <MultipleApplicationNoticeSheet
           bar={sheetBar}
+          status={activeQuery.data?.find((item) => item.id === sheetBar.applicationId)?.status}
           onSourcePress={(bar) => {
             setSheetBar(null);
-            noticeEvidence.openEvidenceFor(bar.notice);
+            void noticeEvidence.openDocumentFor(bar.notice);
           }}
           onClose={() => setSheetBar(null)}
         />

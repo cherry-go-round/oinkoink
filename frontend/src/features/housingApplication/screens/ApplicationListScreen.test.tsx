@@ -24,7 +24,7 @@ jest.mock('@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSh
   useMultipleApplicationEvidenceSheet: () => ({
     sheet: null,
     openEvidence: jest.fn(),
-    openEvidenceFor: jest.fn(),
+    openDocumentFor: jest.fn(),
   }),
 }));
 jest.mock('@/features/multipleApplication/hooks/useMultipleApplicationNotices', () => ({

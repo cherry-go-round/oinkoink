@@ -1,42 +1,41 @@
-import { Image } from 'expo-image';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { LinkLabel } from '@/components/LinkLabel';
 import { SheetModal } from '@/components/SheetModal';
+import { Tossface } from '@/components/Tossface';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
+import type { HousingApplicationStatus } from '@/utils/statusFlow';
 
-import { getNoticeSheetContent, type NoticeBar } from '../cardBar';
+import { getNoticeSheetContent, type NoticeBar, type NoticeTimelineStep } from '../cardBar';
 
-// Figma 시트 아래 여백(34)과 정보 상자 왼쪽 이름 칸 너비(128, `2657:4843`)
+// Figma 시트 아래 여백(34)
 const SHEET_BOTTOM_PADDING = 34;
-const INFO_LABEL_WIDTH = 128;
 
 interface MultipleApplicationNoticeSheetProps {
   bar: NoticeBar;
-  /** 「확인한 공고문 ›」. 근거 시트(A8)를 연다 */
+  /** 카드 기록의 진행 단계. 예비입주자·당첨 상태 문장을 가른다 */
+  status: HousingApplicationStatus | undefined;
+  /** 「공고문에서 확인하기 ›」. 조항이 있는 공고의 원문 뷰어를 바로 연다 */
   onSourcePress: (bar: NoticeBar) => void;
   onClose: () => void;
 }
 
 /**
- * 중복신청 안내 시트(Figma 08 세 탭 확정 `2657:4769`, -795). 진행 중 카드의 붉은 바를 누르면 뜬다.
- * 「중복 신청 영향」 같은 말 대신 어떤 유형의 공고를 언제까지 신청할 수 없는지 그대로 말한다. 읽고 닫는 화면이라 버튼은 「닫기」.
+ * 중복신청 안내 시트(Figma 08 `2680:4750`, -795). 진행 중 카드의 붉은 바를 누르면 뜬다.
+ * 막히는 때(❎) → 다시 신청할 수 있는 때(✅)를 순서대로 보인다. 읽고 닫는 화면이라 버튼은 「닫기」.
  */
 export function MultipleApplicationNoticeSheet({
   bar,
+  status,
   onSourcePress,
   onClose,
 }: MultipleApplicationNoticeSheetProps) {
   const insets = useSafeAreaInsets();
-  const content = getNoticeSheetContent(bar.notice);
-  const rows = [
-    { label: '신청할 수 없는 유형', value: content.typeText },
-    { label: '다시 신청할 수 있는 때', value: content.reopenText },
-  ].filter((row): row is { label: string; value: string } => row.value !== null);
+  const content = getNoticeSheetContent(bar.notice, status);
 
   return (
     <SheetModal
@@ -47,49 +46,55 @@ export function MultipleApplicationNoticeSheet({
       {(close) => (
         <>
           <View style={styles.handle} />
-          <View style={styles.header}>
-            <Image
-              source={require('@/assets/icons/alert-triangle-filled.svg')}
-              style={styles.alertIcon}
-              accessible={false}
-            />
-            <Text accessibilityRole="header" style={styles.title}>
-              {content.title}
-            </Text>
-          </View>
-          <Text style={styles.body}>
-            {content.body.map((part, index) => (
-              <Text key={index} style={part.isBold ? styles.bodyBold : undefined}>
-                {part.text}
-              </Text>
-            ))}
+          <Text accessibilityRole="header" style={styles.title}>
+            {content.title}
           </Text>
-          <View style={styles.info}>
-            {rows.map((row) => (
-              <View key={row.label} style={styles.infoRow}>
-                <Text style={styles.infoLabel}>{row.label}</Text>
-                <Text style={styles.infoValue}>{row.value}</Text>
-              </View>
-            ))}
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>확인한 공고문</Text>
-              <Pressable
-                accessibilityRole="link"
-                hitSlop={spacing[8]}
-                onPress={() => onSourcePress(bar)}
-                style={styles.infoLink}
-              >
-                <LinkLabel label={content.sourceText} style={styles.infoLinkLabel} />
-              </Pressable>
+          {content.body !== null && <Text style={styles.body}>{content.body}</Text>}
+          {content.steps.length > 0 && (
+            <View>
+              {content.steps.map((step, index) => (
+                <TimelineStep
+                  key={step.kind}
+                  step={step}
+                  isLast={index === content.steps.length - 1}
+                />
+              ))}
             </View>
-            {content.regionNote !== null && (
-              <Text style={styles.regionNote}>{content.regionNote}</Text>
-            )}
-          </View>
+          )}
+          {content.regionNote !== null && (
+            <Text style={styles.regionNote}>{content.regionNote}</Text>
+          )}
+          <Pressable
+            accessibilityRole="link"
+            hitSlop={spacing[8]}
+            onPress={() => onSourcePress(bar)}
+            style={styles.sourceLink}
+          >
+            <LinkLabel label="공고문에서 확인하기" style={styles.sourceLinkLabel} />
+          </Pressable>
           <Button label="닫기" onPress={close} />
         </>
       )}
     </SheetModal>
+  );
+}
+
+/** 타임라인 한 단계. 왼쪽 아이콘 아래로 다음 단계까지 선을 잇는다. */
+function TimelineStep({ step, isLast }: { step: NoticeTimelineStep; isLast: boolean }) {
+  return (
+    <View style={styles.step}>
+      <View style={styles.marker}>
+        <Tossface
+          name={step.kind === 'BLOCKED' ? 'cross-mark-button' : 'check-mark-button'}
+          size={24}
+        />
+        {!isLast && <View style={styles.connector} />}
+      </View>
+      <View style={[styles.stepTexts, !isLast && styles.stepTextsSpaced]}>
+        <Text style={styles.stepHeading}>{step.heading}</Text>
+        <Text style={styles.stepText}>{step.text}</Text>
+      </View>
+    </View>
   );
 }
 
@@ -113,57 +118,52 @@ const styles = StyleSheet.create({
     borderRadius: radius[2],
     backgroundColor: colors.sheetHandle,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[8],
-  },
-  alertIcon: {
-    width: sizes.iconLarge,
-    height: sizes.iconLarge,
-  },
   title: {
     ...textStyles.title18Bold,
-    flex: 1,
     color: colors.textAccent,
   },
   body: {
     ...textStyles.body14Regular,
     color: colors.textPrimary,
   },
-  bodyBold: {
-    ...textStyles.body14Bold,
-  },
-  info: {
-    gap: spacing[16],
-    paddingVertical: fineSpacing[18],
-    paddingHorizontal: spacing[16],
-    borderRadius: radius[12],
-    backgroundColor: colors.bgSubtle,
-  },
-  infoRow: {
+  step: {
     flexDirection: 'row',
     gap: spacing[12],
   },
-  infoLabel: {
-    ...textStyles.caption12Regular,
-    width: INFO_LABEL_WIDTH,
-    color: colors.textSecondary,
+  marker: {
+    alignItems: 'center',
+    gap: spacing[4],
   },
-  infoValue: {
-    ...textStyles.caption12Bold,
+  connector: {
     flex: 1,
+    width: fineSpacing[2],
+    marginBottom: fineSpacing[2],
+    backgroundColor: colors.divider,
+  },
+  stepTexts: {
+    flex: 1,
+    gap: fineSpacing[2],
+  },
+  stepTextsSpaced: {
+    paddingBottom: spacing[16],
+  },
+  stepHeading: {
+    ...textStyles.body14Bold,
     color: colors.textPrimary,
   },
-  infoLink: {
-    flex: 1,
-  },
-  infoLinkLabel: {
-    ...textStyles.caption12Bold,
-    color: colors.textAccent,
+  stepText: {
+    ...textStyles.caption12Regular,
+    color: colors.textSecondary,
   },
   regionNote: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
+  },
+  sourceLink: {
+    alignSelf: 'flex-start',
+  },
+  sourceLinkLabel: {
+    ...textStyles.body14Bold,
+    color: colors.textAccent,
   },
 });

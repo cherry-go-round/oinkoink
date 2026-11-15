@@ -25,13 +25,16 @@ const TOSSFACE_SOURCES = {
   'teddy-bear': require('@/assets/icons/tossface/u1F9F8.svg'),
   briefcase: require('@/assets/icons/tossface/u1F4BC.svg'),
   trophy: require('@/assets/icons/tossface/u1F3C6.svg'),
+  // 중복신청 안내 시트 타임라인: 막히는 때 ❎ → 다시 신청할 수 있는 때 ✅(-795)
+  'cross-mark-button': require('@/assets/icons/tossface/u274E.svg'),
+  'check-mark-button': require('@/assets/icons/tossface/u2705.svg'),
 } as const;
 
 export type TossfaceName = keyof typeof TOSSFACE_SOURCES;
 
 interface TossfaceProps {
   name: TossfaceName;
-  /** 칩 안 16, 경로 타임라인 24, 출퇴근 칸 안내 28, 주택 이상형 월드컵 띠 32, 월드컵 찜 0·1개 팝업 48 */
+  /** 칩 안 16, 경로·중복신청 안내 타임라인 24,출퇴근 칸 안내 28, 주택 이상형 월드컵 띠 32, 월드컵 찜 0·1개 팝업 48 */
   size: 16 | 24 | 28 | 32 | 48;
   style?: StyleProp<ImageStyle>;
 }
