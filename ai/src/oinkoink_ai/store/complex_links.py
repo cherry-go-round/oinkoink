@@ -368,6 +368,72 @@ def _find_piece_key(
     return None
 
 
+# ---- 맞추기(DB 없이). 저장 경로와 점검(-817 `lh_crosscheck`)이 같이 쓴다
+
+
+@dataclass(frozen=True)
+class UnitRow:
+    """맞출 모집단위 한 줄. `unit_id`는 DB id든 추출 id든 부르는 쪽이 정한다."""
+
+    unit_id: object
+    name: str | None
+    unit_kind: str
+
+
+@dataclass(frozen=True)
+class HouseTypeRow:
+    """맞출 배정·임대조건 한 줄. `kind`는 ALLOCATION·RENT. 공고 전체 행은 `unit_id`가 없다."""
+
+    kind: str
+    row_id: object
+    unit_id: object | None
+    house_type: str
+
+
+def match_unit_complexes(
+    units: Sequence[UnitRow], complex_names: Sequence[str | None], *, any_kind: bool = False
+) -> list[tuple[object, int | None, UnitMatchMethod | None]]:
+    """모집단위마다 (모집단위 id, 단지 순번, 규칙). 못 맞추면 순번·규칙이 None이다.
+
+    단지형(`COMPLEX`)만 맞춘다. `any_kind`면 종류와 상관없이 맞춘다(SH 주택 묶음, 814).
+    단지형이 아닌 모집단위는 결과에 넣지 않는다.
+    """
+    matched: list[tuple[object, int | None, UnitMatchMethod | None]] = []
+    for unit in units:
+        if not any_kind and unit.unit_kind != "COMPLEX":
+            continue
+        found = find_complex_index(complex_names, unit.name)
+        matched.append((unit.unit_id, *found) if found else (unit.unit_id, None, None))
+    return matched
+
+
+def match_house_type_rows(
+    rows: Sequence[HouseTypeRow],
+    complex_ids: Sequence[object],
+    supply: dict[object, list[SupplyHouseType]],
+    unit_complex: dict[object, object],
+) -> list[tuple[HouseTypeRow, list[tuple[object, list[str], HouseTypeMatchMethod]]]]:
+    """배정·임대조건 행마다 (행, [(단지 id, 공급 주택형 키들, 규칙)]). 못 맞추면 빈 목록이다.
+
+    - 모집단위가 단지에 이어졌으면 그 단지에서만 찾는다.
+    - 모집단위가 없으면(공고 전체 행) 그 주택형이 있는 단지마다 잇는다.
+    - 모집단위가 있는데 단지를 못 맞췄으면, 주택형이 맞는 단지가 하나일 때만 잇는다.
+    """
+    result = []
+    for row in rows:
+        targets = [unit_complex[row.unit_id]] if row.unit_id in unit_complex else complex_ids
+        matches = []
+        for complex_id in targets:
+            houses = supply.get(complex_id, [])
+            found = find_house_type_keys(row.house_type, houses) if houses else None
+            if found is not None:
+                matches.append((complex_id, found[0], found[1]))
+        if row.unit_id is not None and row.unit_id not in unit_complex and len(matches) > 1:
+            matches = []
+        result.append((row, matches))
+    return result
+
+
 # ---- DB 저장
 
 # 다시 받을 때 줄어든 주택형 행은 지우지 못해 남는다(783).
@@ -556,21 +622,18 @@ def _build_unit_links(
         " WHERE notice_version_id = %s AND rule_revision = %s ORDER BY recruit_unit_id",
         scope,
     )
-    names = [c["name"] for c in complexes]
+    units = [UnitRow(u["recruit_unit_id"], u["name"], u["unit_kind"]) for u in cur.fetchall()]
     linked: dict[int, int] = {}
-    for unit in cur.fetchall():
-        if not any_kind and unit["unit_kind"] != "COMPLEX":
-            continue
-        found = find_complex_index(names, unit["name"])
-        if found is None:
+    names = [c["name"] for c in complexes]
+    for unit_id, index, method in match_unit_complexes(units, names, any_kind=any_kind):
+        if index is None or method is None:
             summary.units["UNMATCHED"] += 1
             continue
-        index, method = found
         complex_row = complexes[index]
-        linked[unit["recruit_unit_id"]] = complex_row["notice_complex_id"]
+        linked[unit_id] = complex_row["notice_complex_id"]
         summary.units[method] += 1
         summary.unit_links.append(
-            (unit["recruit_unit_id"], complex_row["notice_complex_id"], method, complex_row["name"])
+            (unit_id, complex_row["notice_complex_id"], method, complex_row["name"])
         )
     return linked
 
@@ -604,27 +667,19 @@ def _build_house_type_links(
         (*scope, *scope),
     )
     complex_ids = [c["notice_complex_id"] for c in complexes]
-    for row in cur.fetchall():
-        unit_id = row["recruit_unit_id"]
-        if unit_id in unit_complex:
-            targets = [unit_complex[unit_id]]
-        else:
-            targets = complex_ids
-        matches = []
-        for complex_id in targets:
-            houses = _list_houses(supply, complex_id)
-            found = find_house_type_keys(row["house_type"], houses) if houses else None
-            if found is not None:
-                matches.append((complex_id, found))
-        if unit_id is not None and unit_id not in unit_complex and len(matches) > 1:
-            matches = []
+    rows = [
+        HouseTypeRow(r["kind"], r["id"], r["recruit_unit_id"], r["house_type"])
+        for r in cur.fetchall()
+    ]
+    houses = {complex_id: _list_houses(supply, complex_id) for complex_id in complex_ids}
+    for row, matches in match_house_type_rows(rows, complex_ids, houses, unit_complex):
         if not matches:
-            summary.house_types[f"{row['kind']}_UNMATCHED"] += 1
+            summary.house_types[f"{row.kind}_UNMATCHED"] += 1
             continue
-        for complex_id, (keys, method) in matches:
-            summary.house_types[f"{row['kind']}_{method}"] += 1
+        for complex_id, keys, method in matches:
+            summary.house_types[f"{row.kind}_{method}"] += 1
             summary.house_type_links.append(
-                (row["kind"], row["id"], complex_id, ",".join(keys), method)
+                (row.kind, row.row_id, complex_id, ",".join(keys), method)
             )
 
 
