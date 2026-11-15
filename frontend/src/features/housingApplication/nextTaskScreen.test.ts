@@ -1,9 +1,13 @@
 import {
   getNowTaskChip,
   getNowTaskDueText,
+  getNowTaskNote,
+  getTaskStepText,
   getUpcomingTaskDueText,
   getUpcomingTasks,
   isNextTaskOpenable,
+  showsTaskSteps,
+  showsUpcomingList,
 } from './nextTaskScreen';
 import type { NextSchedule, NextTask } from './types';
 
@@ -105,6 +109,46 @@ describe('강조 상자 기한 줄', () => {
     expect(getNowTaskDueText({ ...deadline, dateStatus: 'INDIVIDUAL_NOTICE' })).toBeNull();
     expect(getNowTaskDueText({ ...deadline, dateStatus: 'TBD', date: null })).toBeNull();
     expect(getNowTaskDueText(null)).toBeNull();
+  });
+});
+
+describe('상자 안 할 일 줄', () => {
+  test('당첨·물색형은 상자가 할 일을 담고 타임라인을 두지 않는다', () => {
+    expect(showsTaskSteps('SELECT_HOUSE_AND_CONTRACT')).toBe(true);
+    expect(showsTaskSteps('SEARCH_HOUSE')).toBe(true);
+    expect(showsUpcomingList('SELECT_HOUSE_AND_CONTRACT')).toBe(false);
+    expect(showsUpcomingList('SEARCH_HOUSE')).toBe(false);
+  });
+
+  test('서류 제출은 한 줄만 쓰고 타임라인을 둔다', () => {
+    expect(showsTaskSteps('SUBMIT_DOCUMENTS')).toBe(false);
+    expect(showsUpcomingList('SUBMIT_DOCUMENTS')).toBe(true);
+  });
+
+  test('기한과 방법을 가운뎃점으로 잇는다', () => {
+    const task = createTask({
+      verified: true,
+      methodText: 'LH청약플러스에서 선택',
+      due: { dateStatus: 'FIXED', point: 'END', date: '2026-12-20', time: null },
+    });
+    expect(getTaskStepText(task)).toBe('12.20 (일) 마감 · LH청약플러스에서 선택');
+  });
+
+  test('검증하지 못한 행동은 공고 원문에서 확인이다', () => {
+    expect(getTaskStepText(createTask({ verified: false, methodText: '방문' }))).toBe(
+      '공고 원문에서 확인',
+    );
+  });
+
+  test('기한도 방법도 없으면 줄이 없다', () => {
+    expect(getTaskStepText(createTask({ verified: true }))).toBeNull();
+  });
+
+  test('당첨은 계약 완료로 바꾸라고 안내한다', () => {
+    expect(getNowTaskNote('SELECT_HOUSE_AND_CONTRACT')).toBe(
+      '계약하면 진행 단계를 「계약 완료」로 바꿔 주세요.',
+    );
+    expect(getNowTaskNote('SUBMIT_DOCUMENTS')).toBeNull();
   });
 });
 

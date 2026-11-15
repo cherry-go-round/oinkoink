@@ -10,4 +10,7 @@ export const applicationKeys = {
   detail: (applicationId: string) => ['application', 'detail', applicationId] as const,
   /** B17 다음 할 일 */
   nextTasks: (applicationId: string) => ['application', 'next-tasks', applicationId] as const,
+  /** 물색형 할 일 체크. 서버가 아니라 기기 저장소에서 읽는다(-804) */
+  taskChecklist: (applicationId: string) =>
+    ['application', 'task-checklist', applicationId] as const,
 };

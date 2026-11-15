@@ -23,13 +23,29 @@ import { textStyles } from '@/theme/typography';
 import { getAsOfDate } from '@/utils/date';
 import { STATUS_LABELS } from '@/utils/statusFlow';
 
+import { getReleaseDateText } from '@/features/multipleApplication/cardBar';
+import { MultipleApplicationNoticeBar } from '@/features/multipleApplication/components/MultipleApplicationNoticeBar';
+import { MultipleApplicationNoticeSheet } from '@/features/multipleApplication/components/MultipleApplicationNoticeSheet';
+import { useMultipleApplicationEvidenceSheet } from '@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSheet';
+import { useApplicationNoticeBars } from '@/features/multipleApplication/hooks/useMultipleApplicationNotices';
+
 import { NowTaskBox } from '../components/NowTaskBox';
+import { SubmitConfirmDialog } from '../components/SubmitConfirmDialog';
 import { UpcomingTaskList } from '../components/UpcomingTaskList';
 import { getDocumentEntryLabel } from '../documentProgress';
 import { useApplicationDetail, useReviewSubmission } from '../hooks/useApplicationDetail';
 import { useDocumentProgress } from '../hooks/useDocumentProgress';
+import { useHouseSearchChecklist } from '../hooks/useHouseSearchChecklist';
 import { getGuideCopy } from '../nextTaskGuide';
-import { getNowTaskChip, getNowTaskDueText, getUpcomingTasks } from '../nextTaskScreen';
+import {
+  getNowTaskChip,
+  getNowTaskDueText,
+  getNowTaskNote,
+  getTaskStepText,
+  getUpcomingTasks,
+  showsTaskSteps,
+  showsUpcomingList,
+} from '../nextTaskScreen';
 import { applicationKeys } from '../queryKeys';
 
 interface NextTaskScreenProps {
@@ -54,8 +70,16 @@ export function NextTaskScreen({ applicationId }: NextTaskScreenProps) {
   const nextTasks = nextTasksQuery.data;
   const notice = noticeQuery.data ?? null;
   const isSubmitStep = nextTasks?.guide === 'SUBMIT_DOCUMENTS';
-  // 서류 준비 n / m은 서류 단계에서만 받는다(명세 「신청 관리 호출 구성」, -621).
-  const documentProgress = useDocumentProgress(applicationId, isSubmitStep);
+  // 서류 준비 n / m(B22). 이 화면은 서류 제출·당첨·물색형에서만 열리고 셋 다 서류 줄을 보일 수 있어 늘 받는다.
+  // 지금 단계에 체크할 서류가 없으면 B22가 알려 줘서 줄이 숨는다(-621·-649).
+  const documentProgress = useDocumentProgress(applicationId);
+  // 물색형 할 일 체크. 올릴 API가 없어 기기에만 남는다(-804 계획서 「API」).
+  const checklist = useHouseSearchChecklist(applicationId);
+  // 중복신청 안내(B15). 카드와 같은 키를 써서 한 번만 받는다.
+  const noticeBar = useApplicationNoticeBars().get(applicationId) ?? null;
+  const noticeEvidence = useMultipleApplicationEvidenceSheet();
+  const [isNoticeSheetOpen, setIsNoticeSheetOpen] = useState(false);
+  const [isSubmitConfirmOpen, setIsSubmitConfirmOpen] = useState(false);
   const noticeId = detail?.noticeId ?? null;
 
   function openDocuments() {
@@ -65,7 +89,7 @@ export function NextTaskScreen({ applicationId }: NextTaskScreenProps) {
     });
   }
 
-  function openNoticeTab(tab: 'schedule' | 'notice') {
+  function openNoticeTab(tab: 'schedule' | 'notice' | 'houses') {
     if (noticeId === null) {
       return;
     }
@@ -73,12 +97,22 @@ export function NextTaskScreen({ applicationId }: NextTaskScreenProps) {
   }
 
   function openApplyUrl() {
+    setIsSubmitConfirmOpen(false);
     const applyUrl = notice?.applyUrl;
     if (!applyUrl) {
       setToastMessage('신청 페이지 주소가 없어요. 공고 원문을 확인해 주세요.');
       return;
     }
     Linking.openURL(applyUrl).catch(() => setToastMessage('페이지를 열지 못했어요'));
+  }
+
+  // 서류를 내면 다른 공고 신청이 막히는 기록이면 먼저 알려 준다(시안 `2634:4298`).
+  function handleSubmitPress() {
+    if (noticeBar === null) {
+      openApplyUrl();
+      return;
+    }
+    setIsSubmitConfirmOpen(true);
   }
 
   let content;
@@ -96,11 +130,21 @@ export function NextTaskScreen({ applicationId }: NextTaskScreenProps) {
     const isSubmitted = detail.submissions.some((item) => item.stage === 'REVIEW');
     const copy = getGuideCopy(nextTasks.guide, isSubmitted);
     const today = getAsOfDate(nextTasks.asOf);
-    const currentTask = nextTasks.tasks.find((task) => task.current) ?? null;
+    const currentTasks = nextTasks.tasks.filter((task) => task.current);
     const dueLine =
-      [getNowTaskDueText(nextTasks.due), currentTask?.methodText]
+      [getNowTaskDueText(nextTasks.due), currentTasks[0]?.methodText]
         .filter((part): part is string => !!part)
         .join(' · ') || null;
+    // 당첨·물색형은 상자가 할 일을 여러 줄로 담고, 나머지는 안내 제목 한 줄이다.
+    const isHouseSearch = nextTasks.guide === 'SEARCH_HOUSE';
+    const steps = showsTaskSteps(nextTasks.guide)
+      ? currentTasks.map((task) => ({
+          key: task.taskKey,
+          title: task.title,
+          description: getTaskStepText(task),
+          isChecked: isHouseSearch ? checklist.checked.includes(task.taskKey) : undefined,
+        }))
+      : [{ key: 'now', title: copy?.heading ?? '', description: dueLine }];
     const noticeName = detail.manualNotice?.name ?? notice?.title ?? '';
 
     content = (
@@ -111,9 +155,14 @@ export function NextTaskScreen({ applicationId }: NextTaskScreenProps) {
         {copy && (
           <NowTaskBox
             chip={getNowTaskChip(nextTasks.due, today)}
-            title={copy.heading}
-            description={dueLine}
-            note={copy.description}
+            steps={steps}
+            onToggleStep={isHouseSearch ? checklist.toggle : undefined}
+            note={getNowTaskNote(nextTasks.guide) ?? copy.description}
+            link={
+              isHouseSearch && noticeId !== null
+                ? { label: '지원 한도·조건 보기', onPress: () => openNoticeTab('houses') }
+                : null
+            }
             document={
               documentProgress
                 ? {
@@ -126,11 +175,20 @@ export function NextTaskScreen({ applicationId }: NextTaskScreenProps) {
             }
           />
         )}
-        <UpcomingTaskList
-          title="이후 할 일"
-          tasks={getUpcomingTasks(nextTasks.tasks)}
-          onOpenNoticeDocument={() => openNoticeTab('notice')}
-        />
+        {noticeBar !== null && (
+          <MultipleApplicationNoticeBar
+            bar={noticeBar}
+            status={detail.status}
+            onPress={() => setIsNoticeSheetOpen(true)}
+          />
+        )}
+        {showsUpcomingList(nextTasks.guide) && (
+          <UpcomingTaskList
+            title="이후 할 일"
+            tasks={getUpcomingTasks(nextTasks.tasks)}
+            onOpenNoticeDocument={() => openNoticeTab('notice')}
+          />
+        )}
         {noticeId !== null && (
           <Pressable
             accessibilityRole="button"
@@ -160,9 +218,32 @@ export function NextTaskScreen({ applicationId }: NextTaskScreenProps) {
             />
           </View>
           <View style={styles.footerPrimary}>
-            <Button label="제출하러 가기" onPress={openApplyUrl} />
+            <Button label="제출하러 가기" onPress={handleSubmitPress} />
           </View>
         </View>
+      )}
+      {noticeEvidence.sheet}
+      {isSubmitConfirmOpen && noticeBar !== null && (
+        <SubmitConfirmDialog
+          releaseDateText={getReleaseDateText(noticeBar.notice)}
+          onDetailPress={() => {
+            setIsSubmitConfirmOpen(false);
+            setIsNoticeSheetOpen(true);
+          }}
+          onConfirm={openApplyUrl}
+          onCancel={() => setIsSubmitConfirmOpen(false)}
+        />
+      )}
+      {isNoticeSheetOpen && noticeBar !== null && (
+        <MultipleApplicationNoticeSheet
+          bar={noticeBar}
+          status={detail?.status}
+          onSourcePress={(bar) => {
+            setIsNoticeSheetOpen(false);
+            void noticeEvidence.openDocumentFor(bar.notice);
+          }}
+          onClose={() => setIsNoticeSheetOpen(false)}
+        />
       )}
       {toastMessage && (
         <Toast

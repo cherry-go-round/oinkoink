@@ -32,6 +32,14 @@ function formatMonthDay(date: DateKey | null): string | null {
   return `${month}월 ${day}일`;
 }
 
+/**
+ * 다시 신청할 수 있게 되는 날('12월 14일'). 미정·개별 안내면 null.
+ * 서류 제출 전 확인 창이 쓴다(-804).
+ */
+export function getReleaseDateText(notice: MultipleApplicationNotice): string | null {
+  return formatMonthDay(notice.releaseDate);
+}
+
 /** 예비·당첨 지위로 막히는 제한(RESERVE_HOLD)에서 카드 기록이 예비입주자인지 */
 function isReserve(status: HousingApplicationStatus | undefined): boolean {
   return status === 'RESERVE';
