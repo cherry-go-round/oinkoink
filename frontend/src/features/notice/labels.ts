@@ -8,12 +8,11 @@ export const STATUS_TAB_LABELS: Record<NoticeStatusTab, string> = {
   closed: '접수 마감',
 };
 
-/** 탭별 고정 정렬. -170 정렬 규칙과 같다. */
-export const SORT_LABELS: Record<NoticeStatusTab, string> = {
-  beforeReceipt: '접수 시작 임박순',
-  receiving: '마감 임박순',
-  closed: '최근 마감순',
-};
+/** 공고 목록 개수 줄 오른쪽 스위치(-797). 정렬 안내 글자가 있던 자리다 */
+export const SCRAP_ONLY_LABEL = '스크랩만 보기';
+
+/** 스크랩만 보기를 켰을 때 개수 줄. 상태 탭 이름은 이미 위에 있어 붙이지 않는다 */
+export const SCRAP_ONLY_COUNT_PREFIX = '스크랩한 공고 ';
 
 export const APPLICANT_TYPE_LABELS: Record<ApplicantTypeCode, string> = {
   YOUTH: '청년',
