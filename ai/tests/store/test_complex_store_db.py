@@ -21,11 +21,13 @@ from oinkoink_ai.schema.codes import Agency, DocumentKind, FileFormat, Validatio
 from oinkoink_ai.schema.models import Document, House
 from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.complex_store import (
+    RecruitUnitPlace,
     find_complex_location,
     has_notice_complexes,
     list_current_notice_versions,
     list_house_addresses,
     list_located_complexes,
+    list_recruit_unit_places,
     parse_household_count,
     save_notice_complexes,
     update_complex_nearby,
@@ -149,6 +151,16 @@ def test_list_house_addresses_and_has_complexes(conn: psycopg.Connection) -> Non
     save_notice_complexes(conn, version_id, [GURI], [ComplexLocation(LocateStatus.SKIPPED)])
 
     assert has_notice_complexes(conn, version_id)
+
+
+@pytest.mark.db
+def test_list_recruit_unit_places_reads_any_unit_kind(conn: psycopg.Connection) -> None:
+    version_id = _save_sample(conn)  # 제주 청년매입: 모집단위가 주택 묶음(HOUSE_GROUP) 하나
+
+    assert list_recruit_unit_places(conn, version_id) == [
+        RecruitUnitPlace("제주시", "제주특별자치도", "제주시")
+    ]
+    assert list_recruit_unit_places(conn, "NV-없음-1") == []
 
 
 DONGTAN = ComplexInfo(

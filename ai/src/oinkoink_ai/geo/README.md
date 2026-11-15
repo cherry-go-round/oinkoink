@@ -1,6 +1,6 @@
 # geo
 
-공고 단지의 위치와 주변 생활시설을 구한다(S15P31A303-505). 단지 목록은 LH 공고 상세 `dsSbd`에서 온다(`collect/` 504). GH는 공고 상세의 지구 묶음(507), SH는 SH주택정보 단지 검색의 주소(507, `update_sh_complexes`, 명령 `fill-complexes --agency SH`)를 단지로 쓴다. 기관 단지가 없는 매입임대는 주택목록 주택(285)의 건물을 단지로 쓴다(506, `worker/complexes.py`의 `update_house_complexes`, 명령 `fill-house-complexes`). 저장은 `store/complex_store.py`, 배치 연결은 `worker/complexes.py`다.
+공고 단지의 위치와 주변 생활시설을 구한다(S15P31A303-505). 단지 목록은 LH 공고 상세 `dsSbd`에서 온다(`collect/` 504). GH는 공고 상세의 지구 묶음(507), SH는 SH주택정보 단지 검색의 주소(507, `update_sh_complexes`, 명령 `fill-complexes --agency SH`)를 단지로 쓰고, 못 찾은 모집단위는 이름 속 도로명주소(814, 수요자맞춤형 「구로구 도전숙 (경인로 70)」, `find_road_address_in_name`)로 쓴다. 기관 단지가 없는 매입임대는 주택목록 주택(285)의 건물을 단지로 쓴다(506, `worker/complexes.py`의 `update_house_complexes`, 명령 `fill-house-complexes`). 저장은 `store/complex_store.py`, 배치 연결은 `worker/complexes.py`다.
 
 | 파일 | 내용 |
 | --- | --- |
