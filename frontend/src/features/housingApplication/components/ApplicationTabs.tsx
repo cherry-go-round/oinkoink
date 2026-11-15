@@ -4,33 +4,37 @@ import { colors } from '@/theme/colors';
 import { sizes } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import type { ApplicationScope } from '../types';
+import type { ApplicationListTab } from '../types';
 
-const TABS: { scope: ApplicationScope; label: string }[] = [
-  { scope: 'ACTIVE', label: '진행 중' },
-  { scope: 'CLOSED', label: '종료' },
+const TABS: { tab: ApplicationListTab; label: string }[] = [
+  { tab: 'BEFORE', label: '신청 전' },
+  { tab: 'ACTIVE', label: '진행 중' },
+  { tab: 'CLOSED', label: '종료' },
 ];
 
 interface ApplicationTabsProps {
-  activeScope: ApplicationScope;
-  onScopeChange: (scope: ApplicationScope) => void;
+  activeTab: ApplicationListTab;
+  onTabChange: (tab: ApplicationListTab) => void;
 }
 
-/** 진행 중 | 종료 탭(Figma 07 `982:1662`). 고른 탭은 남색 밑줄, 아닌 탭은 연회색 밑줄. */
-export function ApplicationTabs({ activeScope, onScopeChange }: ApplicationTabsProps) {
+/**
+ * 신청 전 | 진행 중 | 종료 탭(Figma 08 세 탭 확정 `2478:2638`, -795).
+ * 고른 탭은 남색 밑줄, 아닌 탭은 연회색 밑줄.
+ */
+export function ApplicationTabs({ activeTab, onTabChange }: ApplicationTabsProps) {
   return (
     <View accessibilityRole="tablist" style={styles.container}>
-      {TABS.map((tab) => {
-        const isActive = tab.scope === activeScope;
+      {TABS.map(({ tab, label }) => {
+        const isActive = tab === activeTab;
         return (
           <Pressable
-            key={tab.scope}
+            key={tab}
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
-            onPress={() => onScopeChange(tab.scope)}
+            onPress={() => onTabChange(tab)}
             style={styles.tab}
           >
-            <Text style={isActive ? styles.activeLabel : styles.label}>{tab.label}</Text>
+            <Text style={isActive ? styles.activeLabel : styles.label}>{label}</Text>
             <View style={[styles.indicator, isActive && styles.activeIndicator]} />
           </Pressable>
         );

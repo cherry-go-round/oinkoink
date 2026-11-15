@@ -25,7 +25,7 @@ export type HousingApplicationStatus =
 /** 진행 단계 수정 선택지. 당첨·예비입주자처럼 여러 선택지가 한 단계(stepIndex)를 가리킬 수 있다. */
 export interface ProgressOption {
   status: HousingApplicationStatus;
-  label: string; // '서류제출 대상'
+  label: string; // '서류 제출 대상'
   stepIndex: number; // 진행 막대 안의 위치
 }
 
@@ -39,10 +39,10 @@ interface StatusFlowDefinition {
 
 export const STATUS_FLOWS: Record<StatusFlow, StatusFlowDefinition> = {
   STANDARD: {
-    steps: ['신청 완료', '서류제출 대상', '당첨·예비', '계약 완료'],
+    steps: ['신청 완료', '서류 제출 대상', '당첨·예비', '계약 완료'],
     options: [
       { status: 'SUBMITTED', label: '신청 완료', stepIndex: 0 },
-      { status: 'DOCUMENT_TARGET', label: '서류제출 대상', stepIndex: 1 },
+      { status: 'DOCUMENT_TARGET', label: '서류 제출 대상', stepIndex: 1 },
       { status: 'SELECTED', label: '당첨', stepIndex: 2 },
       { status: 'RESERVE', label: '예비입주자', stepIndex: 2 },
       { status: 'CONTRACTED', label: '계약 완료', stepIndex: 3 },
@@ -70,7 +70,7 @@ export const STATUS_FLOWS: Record<StatusFlow, StatusFlowDefinition> = {
 /** 신청 상태 이름. 진행 막대가 없는 카드(statusFlow null)의 현재 상태 줄에 쓴다. */
 export const STATUS_LABELS: Record<HousingApplicationStatus, string> = {
   SUBMITTED: '신청 완료',
-  DOCUMENT_TARGET: '서류제출 대상',
+  DOCUMENT_TARGET: '서류 제출 대상',
   SELECTED: '당첨',
   RESERVE: '예비입주자',
   HOUSING_SELECTED: '입주대상자 선정',

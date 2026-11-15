@@ -28,6 +28,7 @@ const ICON_SOURCES = {
   'bookmark-filled': require('@/assets/icons/lucide/bookmark-filled.svg'),
   'arrow-left-right': require('@/assets/icons/lucide/arrow-left-right.svg'),
   info: require('@/assets/icons/lucide/info.svg'),
+  'ellipsis-vertical': require('@/assets/icons/lucide/ellipsis-vertical.svg'),
 } as const;
 
 export type IconName = keyof typeof ICON_SOURCES;

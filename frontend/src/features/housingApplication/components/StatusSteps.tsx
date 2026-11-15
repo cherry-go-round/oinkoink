@@ -15,15 +15,17 @@ interface StatusStepsProps {
   status: HousingApplicationStatus;
 }
 
-/** 진행 막대. 지난 단계까지 짙게, 지금 단계 이름은 굵게. 상태 모름이면 모두 연하게. 목록 카드와 상세가 같이 쓴다. */
+/**
+ * 진행 막대. 지난 단계까지 짙게, 지금 단계 이름은 굵게. 목록 카드와 상세가 같이 쓴다.
+ * 상태 모름도 진행 중 기록은 신청은 한 것이라 첫 칸(신청 완료)까지 채운다(명세 B2 「상태 모름 · 진행 단계는 첫 칸」, 홈 카드와 같다).
+ */
 export function StatusSteps({ statusFlow, status }: StatusStepsProps) {
-  const isUnknown = status === 'UNKNOWN';
   const currentStepIndex = getStepIndex(statusFlow, status);
   return (
     <View style={styles.steps}>
       {STATUS_FLOWS[statusFlow].steps.map((step, index) => {
-        const isReached = !isUnknown && index <= currentStepIndex;
-        const isCurrent = !isUnknown && index === currentStepIndex;
+        const isReached = index <= currentStepIndex;
+        const isCurrent = index === currentStepIndex;
         return (
           <View key={step} style={styles.step}>
             <View style={[styles.stepBar, isReached && styles.stepBarReached]} />
@@ -49,8 +51,9 @@ const styles = StyleSheet.create({
     borderRadius: radius[2],
     backgroundColor: colors.border,
   },
+  // 지난 단계·지금 단계 이름은 남색(Figma 진행 단계 `982:1775`, 홈 카드와 같다, -795)
   stepBarReached: {
-    backgroundColor: colors.textPrimary,
+    backgroundColor: colors.textAccent,
   },
   stepLabel: {
     ...textStyles.caption11Medium,
@@ -60,6 +63,6 @@ const styles = StyleSheet.create({
   currentStepLabel: {
     ...textStyles.caption11Bold,
     textAlign: 'center',
-    color: colors.textPrimary,
+    color: colors.textAccent,
   },
 });

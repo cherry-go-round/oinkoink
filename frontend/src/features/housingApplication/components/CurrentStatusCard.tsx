@@ -15,6 +15,7 @@ import {
   type StatusFlow,
 } from '@/utils/statusFlow';
 
+import { getShownStatus } from '../cardText';
 import type { ClosedReason } from '../types';
 import { getClosedBadge } from './ClosedApplicationCard';
 import { StatusSteps } from './StatusSteps';
@@ -79,9 +80,7 @@ export function CurrentStatusCard({
             <Badge {...getClosedBadge(closedReason)} />
           </View>
         ) : (
-          <Text style={styles.statusLabel}>
-            {status === 'UNKNOWN' ? '현재 상태 모름' : STATUS_LABELS[status]}
-          </Text>
+          <Text style={styles.statusLabel}>{STATUS_LABELS[getShownStatus(status)]}</Text>
         )}
         <Pressable
           ref={editButtonRef}

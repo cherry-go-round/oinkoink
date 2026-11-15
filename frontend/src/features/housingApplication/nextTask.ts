@@ -6,30 +6,29 @@ import type { HousingApplicationStatus } from '@/utils/statusFlow';
 
 import type { HousingApplicationListItemResponse, ApplicationCardNextTask } from './types';
 
-/** 상태별 할 일 이름. 계약 완료는 할 일이 없다. */
+/** 상태별 할 일 이름. 신청 상세 다음 할 일 카드와 같은 말을 쓴다(11/15 문구 통일). 계약 완료는 할 일이 없다. */
 const NEXT_TASK_TITLES: Record<HousingApplicationStatus, string | null> = {
   SUBMITTED: '결과 발표 기다리기',
   DOCUMENT_TARGET: '서류 제출하기',
   SELECTED: '계약 준비하기',
-  RESERVE: '순번 연락 기다리기',
-  HOUSING_SELECTED: '지원 가능한 주택 찾기',
+  RESERVE: '입주 순번 기다리기',
+  HOUSING_SELECTED: '입주할 주택 찾기',
   CONTRACTED: null,
   UNKNOWN: '진행 단계 알려 주기',
 };
 
-/** 일정이 없어도 기관이 따로 연락하는 단계. 기한 줄에 「기한 · 별도 안내」를 보인다. */
-const SEPARATE_NOTICE_STATUSES: HousingApplicationStatus[] = [
-  'SELECTED',
-  'RESERVE',
-  'HOUSING_SELECTED',
-];
+/** 일정이 없어도 기관이 따로 연락하는 단계의 기한 줄. */
+const NO_SCHEDULE_DUE_TEXTS: Partial<Record<HousingApplicationStatus, string>> = {
+  SELECTED: '계약 일정 · 별도 안내',
+  HOUSING_SELECTED: '기한 미정 · 개별 안내',
+};
 
 type NextSchedule = NonNullable<HousingApplicationListItemResponse['nextSchedule']>;
 
-/** 기한 줄. 확정 날짜는 '10.30 (금) 마감', 미정은 '당첨자 발표 · 추후 공지'처럼 원문 이름을 붙인다. */
+/** 기한 줄. 확정 날짜는 '10.30 (금) 마감', 미정은 '당첨자 발표 · 일정 미정'처럼 원문 이름을 붙인다. */
 export function getDueText(schedule: NextSchedule): string {
   if (schedule.dateStatus === 'TBD') {
-    return `${schedule.sourceLabel} · 추후 공지`;
+    return `${schedule.sourceLabel} · 일정 미정`;
   }
   if (schedule.dateStatus === 'INDIVIDUAL_NOTICE') {
     return `${schedule.sourceLabel} · 개별 안내`;
@@ -56,12 +55,16 @@ export function getNextTask(
   if (item.completed || title === null) {
     return null;
   }
+  // 예비입주자는 순번이 돌아와야 다음 일정이 생겨, 공고 일정 대신 「순번에 따라 개별 안내」로 쓴다(11/15).
+  if (item.status === 'RESERVE') {
+    return { title, dueText: '순번에 따라 개별 안내', daysLeft: null };
+  }
   const schedule = item.nextSchedule;
   let dueText: string | null = null;
   if (schedule) {
     dueText = getDueText(schedule);
-  } else if (SEPARATE_NOTICE_STATUSES.includes(item.status)) {
-    dueText = '기한 · 별도 안내';
+  } else {
+    dueText = NO_SCHEDULE_DUE_TEXTS[item.status] ?? null;
   }
   return {
     title,

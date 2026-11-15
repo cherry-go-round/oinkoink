@@ -13,23 +13,20 @@ const docSubmit: NextSchedule = {
 };
 
 describe('다음 할 일 카드 제목', () => {
-  test('서류 제출 뒤 결과 발표 대기는 제출 완료 제목이다', () => {
-    expect(getGuideCopy('WAIT_RESULT_ANNOUNCE', true)?.heading).toBe(
-      '서류 제출 완료 · 결과 발표 대기',
-    );
-    expect(getGuideCopy('WAIT_RESULT_ANNOUNCE', false)?.heading).toBe(
-      '다음 할 일 · 결과 발표 기다리기',
-    );
+  test('결과 발표 대기는 서류를 냈든 안 냈든 지금 할 일만 쓴다', () => {
+    expect(getGuideCopy('WAIT_RESULT_ANNOUNCE', true)?.heading).toBe('결과 발표 기다리기');
+    expect(getGuideCopy('WAIT_RESULT_ANNOUNCE', false)?.heading).toBe('결과 발표 기다리기');
   });
 
-  test('서류 제출·예비입주자·상태 모름 문구', () => {
-    expect(getGuideCopy('SUBMIT_DOCUMENTS', false)?.heading).toBe('다음 할 일 · 서류 제출');
+  test('카드와 같은 제목을 쓴다(11/15 문구 통일)', () => {
+    expect(getGuideCopy('SELECT_HOUSE_AND_CONTRACT', false)?.heading).toBe('계약 준비하기');
+    expect(getGuideCopy('WAIT_RESERVE_TURN', false)?.heading).toBe('입주 순번 기다리기');
+    expect(getGuideCopy('SEARCH_HOUSE', false)?.heading).toBe('입주할 주택 찾기');
+    expect(getGuideCopy('SUBMIT_DOCUMENTS', false)?.heading).toBe('서류 제출하기');
     expect(getGuideCopy('WAIT_RESERVE_TURN', false)?.description).toBe(
-      '순번이 돌아오면 기관에서 연락해요. 예비 순번은 앱에서 받지 않아요.',
+      '순번이 되면 기관에서 개별 안내해요.',
     );
-    expect(getGuideCopy('REGISTER_STATUS', false)?.heading).toBe(
-      '상태를 등록하면 맞는 할 일과 서류를 보여드려요',
-    );
+    expect(getGuideCopy('REGISTER_STATUS', false)?.heading).toBe('진행 단계 알려 주기');
   });
 
   test('계약 완료·종료는 카드가 없다', () => {
@@ -57,7 +54,7 @@ describe('기한 줄', () => {
     [
       '추후 공지',
       { ...docSubmit, sourceLabel: '계약', dateStatus: 'TBD', date: null },
-      '계약 · 추후 공지',
+      '계약 · 일정 미정',
     ],
     [
       '개별 안내',

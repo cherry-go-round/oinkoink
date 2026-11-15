@@ -4,8 +4,11 @@
 import type { ApplicantType, SupplyClass } from '@/features/noticeDetail/types';
 import type { HousingApplicationStatus, StatusFlow, TerminationReason } from '@/utils/statusFlow';
 
-/** 목록 탭. ACTIVE 진행 중, CLOSED 종료 목록에 옮긴 기록(B2 `scope`). */
+/** B2 `scope`. ACTIVE 진행 중, CLOSED 종료 목록에 옮긴 기록. */
 export type ApplicationScope = 'ACTIVE' | 'CLOSED';
+
+/** 신청 관리 화면 탭(-795). BEFORE 신청 전은 F6 신청할 주택이고, 나머지 둘은 B2 `scope`와 같다. */
+export type ApplicationListTab = 'BEFORE' | ApplicationScope;
 
 /** 종료 사유(B2 `terminationReason`). 진행 단계 수정의 두 사유에 「그 외 종료」가 더 있다. */
 export type ClosedReason = TerminationReason | 'OTHER';
@@ -41,7 +44,7 @@ export interface ApplicationListItem {
   status: HousingApplicationStatus;
   isCompleted: boolean;
   closedReason: ClosedReason | null;
-  /** '청년 · 일반공급 · 예상 2순위', 직접 입력이면 '직접 입력' */
+  /** '청년 · 일반공급 · 예상 2순위'. 유형을 모르면 빈 글자(줄을 그리지 않는다) */
   summary: string;
   /** 진행 중 기록만. 계약 완료·종료 기록은 null */
   nextTask: ApplicationCardNextTask | null;

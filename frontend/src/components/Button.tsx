@@ -8,6 +8,7 @@ const BUTTON_HEIGHTS = {
   large: sizes.buttonLarge, // Figma 기본 56px
   medium: sizes.buttonSheet, // 시트 하단 52px
   small: sizes.buttonMedium, // 카드 안 44px
+  card: sizes.buttonCard, // 신청 관리 신청 전 카드 48px
 } as const;
 
 interface ButtonProps {

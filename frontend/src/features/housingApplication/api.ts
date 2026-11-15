@@ -16,14 +16,11 @@ import type {
 } from './types';
 
 /**
- * 카드 요약 줄. 예: '청년 · 일반공급 · 2순위'.
+ * 카드 유형 줄. 예: '청년 · 일반공급 · 2순위'.
  * 등록할 때 고른 선정순위가 있으면 그 순위, 없으면 판정이 끝났을 때만 예상 순위를 붙인다.
- * 공고를 연결하지 않은 직접 입력 기록은 '직접 입력'.
+ * 직접 입력 기록도 기록한 유형을 그대로 보인다. 유형을 모르면 빈 글자라 카드가 줄을 그리지 않는다(11/15).
  */
 export function getSummary(item: HousingApplicationListItemResponse): string {
-  if (item.noticeId === null) {
-    return '직접 입력';
-  }
   let rank: string | null = null;
   if (item.priorityCategory?.answerState === 'ANSWERED' && item.priorityCategory.rank) {
     rank = `${item.priorityCategory.rank}순위`;

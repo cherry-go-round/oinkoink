@@ -18,29 +18,25 @@ export interface GuideCopy {
 export function getGuideCopy(guide: NextTaskGuideCode, isSubmitted: boolean): GuideCopy | null {
   switch (guide) {
     case 'SUBMIT_DOCUMENTS':
-      return { heading: '다음 할 일 · 서류 제출', description: null };
+      return { heading: '서류 제출하기', description: null };
     case 'WAIT_RESULT_ANNOUNCE':
-      return isSubmitted
-        ? { heading: '서류 제출 완료 · 결과 발표 대기', description: null }
-        : { heading: '다음 할 일 · 결과 발표 기다리기', description: null };
+      // 서류를 낸 뒤에도 제목은 지금 할 일만 쓴다. 제출했는지는 「제출 기록 취소」와 서류 줄의 「확인만 가능」이 보여 준다.
+      return { heading: '결과 발표 기다리기', description: null };
     case 'WAIT_DOC_TARGET_ANNOUNCE':
-      return { heading: '다음 할 일 · 서류제출 대상자 발표 기다리기', description: null };
+      return { heading: '서류 제출 대상자 발표 기다리기', description: null };
     case 'SELECT_HOUSE_AND_CONTRACT':
-      return { heading: '다음 할 일 · 주택 선택·계약 안내', description: null };
+      return { heading: '계약 준비하기', description: null };
     case 'WAIT_RESERVE_TURN':
-      return {
-        heading: '다음 할 일 · 주택 선택·계약 안내',
-        description: '순번이 돌아오면 기관에서 연락해요. 예비 순번은 앱에서 받지 않아요.',
-      };
+      return { heading: '입주 순번 기다리기', description: '순번이 되면 기관에서 개별 안내해요.' };
     case 'SEARCH_HOUSE':
       return {
-        heading: '다음 할 일',
-        description: '할 일을 마쳐도 진행 단계는 그대로예요. 계약하면 진행 단계를 바꿔 주세요.',
+        heading: '입주할 주택 찾기',
+        description: '주택을 정하고 계약하면 진행 단계를 수정해 주세요.',
       };
     case 'REGISTER_STATUS':
       return {
-        heading: '상태를 등록하면 맞는 할 일과 서류를 보여드려요',
-        description: '이 공고 절차에 있는 상태만 골라요. 잘못 고르면 다시 바꾸면 돼요.',
+        heading: '진행 단계 알려 주기',
+        description: '현재 진행 단계를 골라 주세요. 나중에 다시 수정할 수 있어요.',
       };
     case 'CONTRACTED':
     case 'CLOSED':
@@ -54,7 +50,7 @@ export function getGuideCopy(guide: NextTaskGuideCode, isSubmitted: boolean): Gu
  */
 export function getDueLine(due: NextSchedule, today: DateKey): string {
   if (due.dateStatus === 'TBD' || due.date === null) {
-    return `${due.sourceLabel} · ${due.dateStatus === 'INDIVIDUAL_NOTICE' ? '개별 안내' : '추후 공지'}`;
+    return `${due.sourceLabel} · ${due.dateStatus === 'INDIVIDUAL_NOTICE' ? '개별 안내' : '일정 미정'}`;
   }
   if (due.dateStatus === 'INDIVIDUAL_NOTICE') {
     return `${due.sourceLabel} · 개별 안내`;

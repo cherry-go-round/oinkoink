@@ -29,18 +29,18 @@ export function getDocumentProgressSummary(
 }
 
 /**
- * 서류 준비 글자. 세는 대상이 있으면 「서류 준비 n / m」, 해당자 서류만 있으면 「해당하면 내는 서류 n개」(-649).
+ * 서류 준비 글자. 세는 대상이 있으면 「준비한 서류 n/m」, 해당자 서류만 있으면 「해당 시 제출 서류 n개」(-649, 11/15 문구).
  */
 export function getDocumentCountText(summary: DocumentProgressSummary): string {
   return summary.total > 0
-    ? `서류 준비 ${summary.prepared} / ${summary.total}`
-    : `해당하면 내는 서류 ${summary.conditionalCount}개`;
+    ? `준비한 서류 ${summary.prepared}/${summary.total}`
+    : `해당 시 제출 서류 ${summary.conditionalCount}개`;
 }
 
 /**
  * 신청 상세 다음 할 일 카드의 서류 체크 입구 글자(-650).
- * 서류 제출 단계는 지금처럼 「서류 준비 n / m」, 그 밖의 단계는 단계를 붙여 「계약 서류 준비 n / m」.
- * 해당자 서류만 있으면 「해당하면 내는 서류 n개」, 그 밖의 단계는 「계약 · 해당하면 내는 서류 n개」(-649).
+ * 서류 제출 단계는 「준비한 서류 n/m」, 그 밖의 단계는 단계를 붙여 「준비한 계약 서류 n/m」.
+ * 해당자 서류만 있으면 「해당 시 제출 서류 n개」, 그 밖의 단계는 「계약 · 해당 시 제출 서류 n개」(-649).
  */
 export function getDocumentEntryLabel(
   summary: DocumentProgressSummary,
@@ -51,5 +51,7 @@ export function getDocumentEntryLabel(
     return text;
   }
   const stage = DOCUMENT_STAGE_LABELS[summary.stage];
-  return summary.total > 0 ? `${stage} ${text}` : `${stage} · ${text}`;
+  return summary.total > 0
+    ? `준비한 ${stage} 서류 ${summary.prepared}/${summary.total}`
+    : `${stage} · ${text}`;
 }

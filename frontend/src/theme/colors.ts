@@ -94,6 +94,10 @@ export const searchBarShadow = '0px 4px 7px 0px rgba(25, 36, 77, 0.06)';
 // 보증금 전환 막대 손잡이 그림자(Figma 주택 상세 확정 `2169:5593`, 0 2 6 18%).
 export const sliderThumbShadow = '0px 2px 6px 0px rgba(15, 23, 51, 0.18)';
 
+// 신청 전 카드 ⋮ 메뉴의 그림자(Figma `2524:3126` 0 1 2 4% + 0 4 16 10%, -795).
+export const moreMenuShadow =
+  '0px 1px 2px 0px rgba(15, 23, 41, 0.04), 0px 4px 16px 0px rgba(15, 23, 41, 0.1)';
+
 // 진행 단계 수정 팝오버의 그림자(Figma 0 6 22 rgba(26,33,61,0.12)).
 export const popoverShadow = '0px 6px 22px 0px rgba(26, 33, 61, 0.12)';
 

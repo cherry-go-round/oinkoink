@@ -9,6 +9,7 @@ import {
   listApplicationMultipleApplicationNotices,
   listNoticeMultipleApplicationNotices,
 } from '../api';
+import { getNoticeBarsByApplication, type NoticeBar } from '../cardBar';
 import { multipleApplicationKeys } from '../queryKeys';
 import type { MultipleApplicationNoticeLine } from '../types';
 import { getCardLinesByApplication, listNoticeLines } from '../wording';
@@ -27,6 +28,25 @@ export function useApplicationNoticeLines(
   useRefetchOnFocus(multipleApplicationKeys.applications());
   return useMemo(
     () => (query.data ? getCardLinesByApplication(query.data.items) : EMPTY_LINES),
+    [query.data],
+  );
+}
+
+const EMPTY_BARS = new Map<string, NoticeBar>();
+
+/**
+ * B15. 신청 관리 진행 중 카드의 안내 한 줄(-795). 기록 id → 줄. 키가 같아 홈·상세와 한 번만 받는다.
+ * 불러오는 중·실패면 빈 Map이라 줄이 없다.
+ */
+export function useApplicationNoticeBars(isEnabled = true): Map<string, NoticeBar> {
+  const query = useQuery({
+    queryKey: multipleApplicationKeys.applications(),
+    queryFn: listApplicationMultipleApplicationNotices,
+    enabled: isEnabled,
+  });
+  useRefetchOnFocus(multipleApplicationKeys.applications());
+  return useMemo(
+    () => (query.data ? getNoticeBarsByApplication(query.data.items) : EMPTY_BARS),
     [query.data],
   );
 }

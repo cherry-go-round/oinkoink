@@ -17,6 +17,8 @@ const DRAG_THRESHOLD = 24;
 
 interface EvidencePanelProps {
   title: string;
+  /** 「근거 1 / 2」의 앞말. 중복신청 안내는 판정 근거가 아니라 공고문 안내라 「공고문 내용」(-795) */
+  itemLabel: string;
   result: ConditionResult | null;
   item: EvidenceItem;
   itemIndex: number;
@@ -33,6 +35,7 @@ interface EvidencePanelProps {
  */
 export function EvidencePanel({
   title,
+  itemLabel,
   result,
   item,
   itemIndex,
@@ -75,7 +78,7 @@ export function EvidencePanel({
         </Pressable>
         <View style={styles.head}>
           <Text style={styles.caption}>
-            {isLocationUnknown ? '위치 미확인' : `근거 ${itemIndex + 1} / ${itemCount}`}
+            {isLocationUnknown ? '위치 미확인' : `${itemLabel} ${itemIndex + 1} / ${itemCount}`}
           </Text>
           <View style={styles.titleRow}>
             <Text style={styles.title}>{title}</Text>

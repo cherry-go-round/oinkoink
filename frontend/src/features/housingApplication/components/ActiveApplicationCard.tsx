@@ -4,9 +4,10 @@ import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
+import { Icon } from '@/components/Icon';
 import { ProgressEditMenu, type MenuAnchor } from '@/components/ProgressEditMenu';
 import { LinkLabel } from '@/components/LinkLabel';
-import { colors } from '@/theme/colors';
+import { cardShadow, colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import {
@@ -17,24 +18,24 @@ import {
   type TerminationReason,
 } from '@/utils/statusFlow';
 
-import { MultipleApplicationNoticeRow } from '@/features/multipleApplication/components/MultipleApplicationNoticeRow';
-import type { MultipleApplicationNoticeLine } from '@/features/multipleApplication/types';
+import type { NoticeBar } from '@/features/multipleApplication/cardBar';
+import { MultipleApplicationNoticeBar } from '@/features/multipleApplication/components/MultipleApplicationNoticeBar';
 
+import { getFallbackFlow, getHouseText, getShownStatus } from '../cardText';
 import type { DocumentProgressSummary } from '../documentProgress';
 import { useDocumentProgress } from '../hooks/useDocumentProgress';
-import type { ApplicationListItem, ApplicationCardNextTask } from '../types';
+import type { ApplicationListItem } from '../types';
 import { AgencyLogo } from './AgencyLogo';
-import { HouseViewLink } from './HouseViewLink';
 import { StatusSteps } from './StatusSteps';
 
 interface ActiveApplicationCardProps {
   application: ApplicationListItem;
   /** 중복신청 안내 한 줄(B15). 없으면 null */
-  multipleApplicationNotice: MultipleApplicationNoticeLine | null;
+  noticeBar: NoticeBar | null;
   onStatusChange: (applicationId: string, status: HousingApplicationStatus) => void;
   onTerminate: (applicationId: string, reason: TerminationReason) => void;
-  onNoticeEvidencePress: (line: MultipleApplicationNoticeLine) => void;
-  onNoticeActionPress: (line: MultipleApplicationNoticeLine) => void;
+  /** 중복신청 안내 바를 누르면 안내 시트를 연다 */
+  onNoticeWarningPress: (bar: NoticeBar) => void;
 }
 
 /** D-day 칩 글자. 오늘이면 'D-day'. */
@@ -42,40 +43,35 @@ function getDaysLeftLabel(daysLeft: number): string {
   return daysLeft === 0 ? 'D-day' : `D-${daysLeft}`;
 }
 
-/** 기한 줄의 서류 글자. 해당자 서류만 있는 단계면 해당자 서류 수를 보인다(-649). */
-function getDocumentText(documentProgress: DocumentProgressSummary): string {
+/** 기한 줄의 서류 글자. 숫자(「2/8」)만 굵게 보인다. 해당자 서류만 있는 단계면 해당자 서류 수(-649). */
+function getDocumentParts(documentProgress: DocumentProgressSummary): {
+  text: string;
+  count: string | null;
+} {
   return documentProgress.total > 0
-    ? `서류 ${documentProgress.total}개 중 ${documentProgress.prepared}개 준비`
-    : `해당하면 내는 서류 ${documentProgress.conditionalCount}개`;
-}
-
-/** 기한 줄. 서류 단계면 서류 준비 수를 붙인다. 예: '10.30 (금) 마감 · 서류 8개 중 2개 준비' */
-function getDueLine(
-  nextTask: ApplicationCardNextTask,
-  documentProgress: DocumentProgressSummary | null,
-): string | null {
-  const documents = documentProgress ? getDocumentText(documentProgress) : null;
-  const parts = [nextTask.dueText, documents].filter((part): part is string => part !== null);
-  return parts.length > 0 ? parts.join(' · ') : null;
+    ? { text: '준비한 서류 ', count: `${documentProgress.prepared}/${documentProgress.total}` }
+    : { text: `해당 시 제출 서류 ${documentProgress.conditionalCount}개`, count: null };
 }
 
 /**
- * 신청 관리 진행 중 카드(Figma 07 `982:1776`).
- * 공고명·상태 배지·경로, 진행 단계 + 「수정 ⌄」, 다음 할 일 상자, 중복신청 안내.
- * 공고를 연결하지 않은 직접 입력 기록은 진행 막대 대신 현재 상태 한 줄.
+ * 신청 관리 진행 중 카드(Figma 08 세 탭 확정 `2555:3612`, -795).
+ * 공고명·상태 배지 / 주택·유형 줄 / 진행 단계 + 「수정 ⌄」 / 다음 할 일 상자 / 중복신청 안내 한 줄.
+ * 카드 빈 곳은 그 공고 상세로 간다. 공고를 연결하지 않은 직접 입력 기록은 공고가 없어 신청 상세로 가고,
+ * 진행 막대 대신 현재 상태 한 줄을 보인다.
  */
 export function ActiveApplicationCard({
   application,
-  multipleApplicationNotice,
+  noticeBar,
   onStatusChange,
   onTerminate,
-  onNoticeEvidencePress,
-  onNoticeActionPress,
+  onNoticeWarningPress,
 }: ActiveApplicationCardProps) {
   const editButtonRef = useRef<View>(null);
   const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
 
   const statusFlow = application.statusFlow ? STATUS_FLOWS[application.statusFlow] : null;
+  // 직접 입력처럼 절차를 모르는 기록도 막대를 그린다. 입주대상자 선정이면 물색형, 아니면 기본 절차로 본다(11/15).
+  const shownFlow = application.statusFlow ?? getFallbackFlow(application.status);
   const isUnknown = application.status === 'UNKNOWN';
   const nextTask = application.nextTask;
   // 서류 준비 수는 서류 단계 카드만 B22로 받는다(명세 「신청 관리 호출 구성」, -621).
@@ -83,8 +79,18 @@ export function ActiveApplicationCard({
     application.id,
     nextTask !== null && application.status === 'DOCUMENT_TARGET',
   );
-  const dueLine = nextTask ? getDueLine(nextTask, documentProgress) : null;
+  const documentParts = documentProgress ? getDocumentParts(documentProgress) : null;
+  const noticeId = application.noticeId;
 
+  function openNotice() {
+    if (noticeId === null) {
+      openDetail();
+      return;
+    }
+    router.push({ pathname: '/announcements/[id]', params: { id: noticeId } });
+  }
+
+  // 다음 할 일 상자. 할 일 화면이 생기기 전까지는 할 일·서류·제출 기록이 있는 신청 상세로 간다(-804 전까지).
   function openDetail() {
     router.push(`/applications/${application.id}`);
   }
@@ -106,36 +112,36 @@ export function ActiveApplicationCard({
   }
 
   return (
-    // 카드 어디를 눌러도 상세로 간다. 안에 「수정」 같은 버튼이 있어 카드 자체는 접근성 요소로 묶지 않고
+    // 카드 빈 곳을 누르면 공고 상세로 간다. 안에 「수정」 같은 버튼이 있어 카드 자체는 접근성 요소로 묶지 않고
     // (묶으면 안쪽 버튼을 화면 낭독기가 못 찾고, 웹에서는 button 안에 button이 된다) 공고명을 링크로 둔다.
-    <Pressable accessible={false} onPress={openDetail} style={styles.container}>
+    <Pressable accessible={false} onPress={openNotice} style={styles.container}>
       <View style={styles.titleRow}>
         <AgencyLogo agency={application.agency} />
         <Text
           accessibilityRole="link"
-          accessibilityHint="신청 상세로 이동"
-          onPress={openDetail}
+          accessibilityHint={noticeId === null ? '신청 상세로 이동' : '공고 상세로 이동'}
+          onPress={openNotice}
           style={styles.title}
           numberOfLines={1}
         >
           {application.title}
         </Text>
         {application.isCorrected && <Badge label="정정" tone="error" />}
-        <Badge
-          label={isUnknown ? '상태 모름' : STATUS_LABELS[application.status]}
-          tone={isUnknown ? 'neutral' : 'info'}
-        />
+        {/* 진행 중 기록은 신청은 한 것이라, 단계를 아직 안 알려 줬어도 지금 단계를 「신청 완료」로 쓴다(11/15). */}
+        <Badge label={STATUS_LABELS[getShownStatus(application.status)]} tone="info" />
       </View>
 
-      <Text style={styles.summary}>{application.summary}</Text>
-      {application.noticeId !== null && application.house !== null && (
-        <HouseViewLink noticeId={application.noticeId} house={application.house} />
-      )}
+      <View style={styles.info}>
+        {application.house !== null && (
+          <Text style={styles.house} numberOfLines={1}>
+            {getHouseText(application.house.houseType)}
+          </Text>
+        )}
+        {application.summary !== '' && <Text style={styles.summary}>{application.summary}</Text>}
+      </View>
 
       <View style={styles.stepHeader}>
-        <Text style={styles.stepHeaderLabel}>
-          {statusFlow ? '진행 단계' : `현재 상태 · ${STATUS_LABELS[application.status]}`}
-        </Text>
+        <Text style={styles.stepHeaderLabel}>진행 단계</Text>
         <Pressable
           ref={editButtonRef}
           accessibilityRole="button"
@@ -150,12 +156,15 @@ export function ActiveApplicationCard({
         </Pressable>
       </View>
 
-      {application.statusFlow && (
-        <StatusSteps statusFlow={application.statusFlow} status={application.status} />
-      )}
+      <StatusSteps statusFlow={shownFlow} status={application.status} />
 
       {nextTask && (
-        <View style={styles.nextTask}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={isUnknown ? '진행 단계 고르기' : '할 일 보기'}
+          onPress={isUnknown ? openMenu : openDetail}
+          style={styles.nextTask}
+        >
           <View style={styles.nextTaskHeader}>
             <Text style={styles.nextTaskHeaderLabel}>다음 할 일</Text>
             {nextTask.daysLeft !== null && (
@@ -164,35 +173,33 @@ export function ActiveApplicationCard({
               </View>
             )}
           </View>
-          {isUnknown ? (
-            <Pressable accessibilityRole="button" onPress={openMenu}>
+          <View style={styles.nextTaskTitleRow}>
+            {isUnknown ? (
               <LinkLabel label={nextTask.title} style={styles.unknownActionTitle} />
-            </Pressable>
-          ) : (
-            <Text style={styles.nextTaskTitle}>{nextTask.title}</Text>
-          )}
+            ) : (
+              <Text style={styles.nextTaskTitle}>{nextTask.title}</Text>
+            )}
+            {!isUnknown && <Icon name="chevron-right" size={18} color={colors.iconInactive} />}
+          </View>
           {isUnknown && (
-            <Text style={styles.dueLine}>알려 주면 다음 할 일과 일정을 보여 드려요</Text>
+            <Text style={styles.dueLine}>현재 단계를 알려 주면 다음 할 일을 안내해요</Text>
           )}
-          {!isUnknown && dueLine !== null && <Text style={styles.dueLine}>{dueLine}</Text>}
-          {documentProgress !== null && documentProgress.total > 0 && (
-            <View style={styles.documentTrack}>
-              <View
-                style={[
-                  styles.documentFill,
-                  { width: `${(documentProgress.prepared / documentProgress.total) * 100}%` },
-                ]}
-              />
-            </View>
+          {!isUnknown && (nextTask.dueText !== null || documentParts !== null) && (
+            <Text style={styles.dueLine}>
+              {[nextTask.dueText, documentParts?.text.trim() ? documentParts.text : null]
+                .filter((part): part is string => part !== null)
+                .join(' · ')}
+              {documentParts?.count && <Text style={styles.dueCount}>{documentParts.count}</Text>}
+            </Text>
           )}
-        </View>
+        </Pressable>
       )}
 
-      {multipleApplicationNotice !== null && (
-        <MultipleApplicationNoticeRow
-          line={multipleApplicationNotice}
-          onEvidencePress={onNoticeEvidencePress}
-          onActionPress={onNoticeActionPress}
+      {noticeBar !== null && (
+        <MultipleApplicationNoticeBar
+          bar={noticeBar}
+          status={application.status}
+          onPress={onNoticeWarningPress}
         />
       )}
 
@@ -211,13 +218,13 @@ export function ActiveApplicationCard({
 }
 
 const styles = StyleSheet.create({
+  // Figma 흰 카드 + 그림자(모서리 20). 홈 카드와 같은 그림자다.
   container: {
     gap: spacing[12],
     padding: spacing[16],
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius[16],
+    borderRadius: radius[20],
     backgroundColor: colors.surface,
+    boxShadow: cardShadow,
   },
   titleRow: {
     flexDirection: 'row',
@@ -227,6 +234,13 @@ const styles = StyleSheet.create({
   title: {
     ...textStyles.body16Bold,
     flex: 1,
+    color: colors.textPrimary,
+  },
+  info: {
+    gap: spacing[4],
+  },
+  house: {
+    ...textStyles.body14Medium,
     color: colors.textPrimary,
   },
   summary: {
@@ -283,8 +297,14 @@ const styles = StyleSheet.create({
     ...textStyles.caption11Bold,
     color: colors.statusError,
   },
+  nextTaskTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[8],
+  },
   nextTaskTitle: {
     ...textStyles.body16Bold,
+    flex: 1,
     color: colors.textPrimary,
   },
   unknownActionTitle: {
@@ -295,16 +315,7 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
-  documentTrack: {
-    height: sizes.progressBarHeight,
-    marginTop: spacing[4],
-    borderRadius: radius[2],
-    overflow: 'hidden',
-    backgroundColor: colors.border,
-  },
-  documentFill: {
-    height: sizes.progressBarHeight,
-    borderRadius: radius[2],
-    backgroundColor: colors.textAccent,
+  dueCount: {
+    ...textStyles.caption12Bold,
   },
 });

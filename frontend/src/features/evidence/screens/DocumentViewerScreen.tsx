@@ -201,6 +201,7 @@ export function DocumentViewerScreen({
       {subject && item && (
         <EvidencePanel
           title={subject.title}
+          itemLabel={subject.subjectType === 'DUPLICATE_RESTRICTION' ? '공고문 내용' : '근거'}
           result={subject.result}
           item={item}
           itemIndex={itemIndex}

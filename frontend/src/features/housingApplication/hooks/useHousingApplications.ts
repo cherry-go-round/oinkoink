@@ -9,11 +9,12 @@ import { saveStatusEdit } from '../statusEdit';
 import type { ApplicationScope, ClosedReason } from '../types';
 
 /** B2 한 탭의 목록. 응답은 그대로 캐시에 두고 카드 모양으로 바꿔 돌려준다. */
-export function useHousingApplications(scope: ApplicationScope) {
+export function useHousingApplications(scope: ApplicationScope, isEnabled = true) {
   return useQuery({
     queryKey: applicationKeys.list(scope),
     queryFn: () => getHousingApplicationList(scope),
     select: toApplicationList,
+    enabled: isEnabled,
   });
 }
 

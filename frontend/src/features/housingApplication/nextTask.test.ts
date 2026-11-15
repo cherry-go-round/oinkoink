@@ -44,7 +44,7 @@ describe('기한 줄', () => {
     [
       '추후 공지',
       { ...fixedEnd, sourceLabel: '계약', dateStatus: 'TBD', date: null },
-      '계약 · 추후 공지',
+      '계약 · 일정 미정',
     ],
     [
       '개별 안내',
@@ -80,12 +80,20 @@ describe('다음 할 일', () => {
   });
 
   test('일정이 없어도 기관이 따로 연락하는 단계는 별도 안내를 보인다', () => {
-    expect(getNextTask({ ...base, status: 'RESERVE' }, TODAY)).toMatchObject({
-      title: '순번 연락 기다리기',
-      dueText: '기한 · 별도 안내',
+    expect(getNextTask({ ...base, status: 'SELECTED' }, TODAY)).toMatchObject({
+      title: '계약 준비하기',
+      dueText: '계약 일정 · 별도 안내',
       daysLeft: null,
     });
     expect(getNextTask(base, TODAY)?.dueText).toBeNull();
+  });
+
+  test('예비입주자는 공고 일정과 상관없이 순번에 따라 개별 안내다', () => {
+    expect(getNextTask({ ...base, status: 'RESERVE' }, TODAY)).toEqual({
+      title: '입주 순번 기다리기',
+      dueText: '순번에 따라 개별 안내',
+      daysLeft: null,
+    });
   });
 
   test('계약 완료와 종료 기록은 할 일이 없다', () => {

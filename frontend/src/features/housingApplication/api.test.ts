@@ -53,8 +53,18 @@ describe('B2 신청 카드 요약 줄', () => {
     ).toBe('청년 · 일반공급');
   });
 
-  test('공고를 연결하지 않은 기록은 직접 입력이다', () => {
-    expect(getSummary({ ...base, noticeId: null })).toBe('직접 입력');
+  test('공고를 연결하지 않은 기록도 기록한 유형을 보이고, 유형을 모르면 빈 글자다', () => {
+    expect(getSummary({ ...base, noticeId: null })).toBe(getSummary(base));
+    expect(
+      getSummary({
+        ...base,
+        noticeId: null,
+        applicantType: null,
+        supplyClass: null,
+        priorityCategory: null,
+        assessment: null,
+      }),
+    ).toBe('');
   });
 });
 

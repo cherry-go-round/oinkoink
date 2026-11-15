@@ -52,6 +52,7 @@ export const sizes = {
   iconMedium: 16,
   iconSmall: 14,
   menuRowIcon: 20, // 내 정보 메뉴 줄 오른쪽 화살표(Figma 09 확정 `2149:372`)
+  alertIcon: 18, // 중복신청 안내 바의 빨간 삼각형(Figma `2621:4856`, -795)
   // 하단 탭바(Figma `1659:623`): 위 10 + 칸(아이콘 22 + 4 + 글자 줄 16) + 아래 24(안전 영역이 더 크면 그만큼)
   bottomNavigationTopPadding: 10,
   bottomNavigationBottomPadding: 24,
@@ -59,6 +60,7 @@ export const sizes = {
   bottomNavigationItemHeight: 42,
   buttonLarge: 56,
   buttonMedium: 44,
+  buttonCard: 48, // 신청 관리 신청 전 카드의 주요 버튼(Figma `2478:2869`, -795)
   chipHeight: 36,
   searchFieldHeight: 44, // Figma Search Field `1291:78`(11/11 홈 기준 44)
   recentSearchRemoveWidth: 40, // 최근 검색어 줄 끝 지우기 버튼 누르는 폭(-709)
@@ -115,6 +117,8 @@ export const sizes = {
   provinceListWidth: 108, // 관심 지역 선택 시·도 칸(Figma `2012:1301`)
   closeButton: 28,
   popoverWidth: 160, // 진행 단계 팝오버(Figma P1)
+  moreMenuWidth: 188, // 신청 전 카드 ⋮ 메뉴(Figma `2524:3126`, -795)
+  moreMenuRowHeight: 48,
   statusTabHeight: 48,
   statusTabIndicator: 2,
   sheetChipHeight: 32,

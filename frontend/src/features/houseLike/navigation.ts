@@ -68,5 +68,6 @@ export function openSavedHouseNextStep(
     router.navigate(`/announcements/${noticeId}?tab=schedule`);
     return;
   }
-  router.navigate('/applications/new');
+  // 공고를 고정한 채 등록을 연다(-795)
+  router.navigate({ pathname: '/applications/new', params: { noticeId } });
 }

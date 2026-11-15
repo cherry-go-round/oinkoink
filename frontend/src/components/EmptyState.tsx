@@ -21,9 +21,10 @@ interface EmptyStateProps {
   /**
    * screen: 목록·상세 내용 자리(위 여백 큼), inline: 탭 안,
    * card: 홈 내 공고처럼 카드 자리에 놓는 흰 카드 + 카드 너비 보조 버튼(Figma E4),
-   * center: 남은 자리를 채우고 회색 문구 한 줄만 가운데에 둔다(Figma 공고 목록 11/12 빈 화면). 설명·버튼은 그리지 않는다
+   * center: 남은 자리를 채우고 회색 문구 한 줄만 가운데에 둔다(Figma 공고 목록 11/12 빈 화면). 설명·버튼은 그리지 않는다,
+   * middle: screen과 같은 모양을 남은 자리 가운데(56 위)에 둔다(Figma 신청 관리 세 탭 빈 화면 `2478:3118`, -795)
    */
-  size?: 'screen' | 'inline' | 'card' | 'center';
+  size?: 'screen' | 'inline' | 'card' | 'center' | 'middle';
 }
 
 /**
@@ -65,7 +66,13 @@ export function EmptyState({
   }
 
   return (
-    <View style={[styles.container, size === 'inline' && styles.inlineContainer]}>
+    <View
+      style={[
+        styles.container,
+        size === 'inline' && styles.inlineContainer,
+        size === 'middle' && styles.middleContainer,
+      ]}
+    >
       <View style={styles.texts}>
         <Text style={styles.message}>{message}</Text>
         {description ? <Text style={styles.description}>{description}</Text> : null}
@@ -124,6 +131,12 @@ const styles = StyleSheet.create({
     // container의 paddingTop이 paddingVertical보다 우선하므로 위·아래를 따로 준다.
     paddingTop: spacing[40],
     paddingBottom: spacing[40],
+  },
+  middleContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingTop: 0,
+    paddingBottom: sizes.emptyStateCenterOffset,
   },
   texts: {
     alignItems: 'center',
