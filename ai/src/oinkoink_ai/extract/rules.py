@@ -113,6 +113,9 @@ _CREDITS_PER_KTOK = {
     "claude-sonnet-5-5": (20, 100),
     "claude-opus-5-5": (40, 200),
     "claude-haiku-5-5": (1.0, 5.0),
+    # 추출 모델 비교(546)용. GMS 표에서 GPT 5.6 Sol은 Sonnet 5.5와 같은 값, Gemini 2.5 Pro는 그 3/4
+    "gpt-5.6-sol": (20, 100),
+    "gemini-2.5-pro": (15, 75),
 }
 # 프롬프트 캐시(515): 1시간 캐시 쓰기는 입력 단가의 2배, 읽기는 0.1배. Message Batches는 전부 0.5배.
 # GMS는 캐시 토큰도 입력 단가 그대로 센다(콘솔). GMS 호출에는 캐시 표시를 붙이지 않아 0이다
