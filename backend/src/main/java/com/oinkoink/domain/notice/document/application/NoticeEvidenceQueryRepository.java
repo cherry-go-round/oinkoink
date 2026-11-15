@@ -1,6 +1,8 @@
 package com.oinkoink.domain.notice.document.application;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -38,6 +40,11 @@ public interface NoticeEvidenceQueryRepository {
      * @param ownerId 그 객체의 추출 id
      */
     List<String> findOwnerClauseIds(long noticeVersionId, int ruleRevision, String ownerKind, String ownerId);
+
+    /**
+     * 표 조항마다 그 공고 버전의 행 조항({@code 표 id-r번호}) 수(-694). 행이 없는 표는 넣지 않는다.
+     */
+    Map<String, Integer> countTableRows(long noticeVersionId, Collection<String> tableClauseIds);
 
     /**
      * @param fileId 추출 계약 문서 id

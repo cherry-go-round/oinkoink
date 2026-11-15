@@ -1,6 +1,7 @@
 package com.oinkoink.domain.notice.document.application;
 
 import java.util.List;
+import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -126,8 +127,12 @@ public class NoticeEvidenceService {
     }
 
     private List<Item> createItems(long noticeVersionId, List<String> clauseIds) {
+        // 같은 표의 표 전체와 행이 함께 걸리면 하나로 고른다(-694)
+        Map<String, Integer> tableRowCounts = evidenceQueryRepository.countTableRows(noticeVersionId,
+            EvidenceTableRows.findTableClauseIds(clauseIds));
+        List<String> displayIds = EvidenceTableRows.findDisplayClauseIds(clauseIds, tableRowCounts);
         return EvidenceClauseFilter
-            .findDisplayClauses(evidenceQueryRepository.findClauses(noticeVersionId, clauseIds)).stream()
+            .findDisplayClauses(evidenceQueryRepository.findClauses(noticeVersionId, displayIds)).stream()
             .map(NoticeEvidenceService::toItem)
             .toList();
     }
