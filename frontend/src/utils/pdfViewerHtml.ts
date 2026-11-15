@@ -3,6 +3,7 @@
 // 앱 → 뷰어 메시지(PdfViewerCommand)
 //   open  : PDF 데이터와 처음 보여 줄 쪽·형광펜·색. 한 번만 보낸다.
 //   focus : 다른 근거로 바꿀 때. 그 쪽으로 이동하고 형광펜을 다시 칠한다.
+// 형광펜이 있으면 형광펜 너비가 화면을 거의 채우도록 쪽을 넓혀(최대 2.5배) 가운데로 보인다.
 //   color : 형광펜 색만 바꾼다.
 // 뷰어 → 앱 메시지(PdfViewerEvent)
 //   ready  : HTML이 준비돼 open을 받을 수 있다.
@@ -78,7 +79,7 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
 <html lang="ko">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=4, user-scalable=yes" />
+<meta id="viewport" name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=4, user-scalable=yes" />
 <style>
   html, body { margin: 0; padding: 0; background: ${theme.backgroundColor}; }
   body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -98,8 +99,12 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
   var CHANNEL = '${PDF_VIEWER_CHANNEL}';
   var BASE = '${PDF_JS_BASE_URL}';
   var MAX_RENDER_ZOOM = 3;
+  // 형광펜으로 이동할 때 넓히는 배율. 형광펜 너비가 화면의 94%쯤 되게 하되 2.5배를 넘기지 않는다.
+  var MAX_FOCUS_ZOOM = 2.5;
+  var FOCUS_FILL = 0.94;
   var docEl = document.getElementById('doc');
-  var state = { lib: null, pdf: null, pages: [], visible: new Set(), zoom: 1, highlight: null, currentPage: -1 };
+  var viewportMeta = document.getElementById('viewport');
+  var state = { lib: null, pdf: null, pages: [], visible: new Set(), zoom: 1, layoutZoom: 1, highlight: null, currentPage: -1 };
 
   function send(message) {
     message.channel = CHANNEL;
@@ -276,6 +281,7 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
     var page = state.pages[pageIndex];
     if (!page) return Promise.resolve();
     if (!highlight || highlight.boxes.length === 0) {
+      setLayoutZoom(1);
       scrollToBox(page, null);
       return Promise.resolve();
     }
@@ -285,7 +291,9 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
       var boxes = textBoxes.length > 0 ? textBoxes : highlight.boxes;
       boxes.forEach(function (box) { addBox(page.layer, box); });
       if (highlight.label && textBoxes.length === 0) addLabel(page.layer, highlight.boxes[0], highlight.label);
-      scrollToBox(page, unionBox(boxes));
+      var union = unionBox(boxes);
+      setLayoutZoom(Math.min(MAX_FOCUS_ZOOM, Math.max(1, FOCUS_FILL / Math.max(union[2] - union[0], 0.01))));
+      scrollToBox(page, union);
     });
   }
 
@@ -314,10 +322,22 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
     }, [1, 1, 0, 0]);
   }
 
-  // 형광펜이 시트에 가리지 않게 화면 위쪽 1/3쯤에 오도록 스크롤한다.
+  // 쪽 너비를 배율만큼 넓힌다. 넓힌 만큼 두 손가락으로 다시 줄여 쪽 전체를 볼 수 있게 최소 배율을 낮춘다.
+  function setLayoutZoom(zoom) {
+    if (Math.abs(state.layoutZoom - zoom) < 0.01) return;
+    state.layoutZoom = zoom;
+    docEl.style.width = zoom * 100 + '%';
+    if (viewportMeta) {
+      viewportMeta.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=' + (1 / zoom).toFixed(3) + ', maximum-scale=4, user-scalable=yes');
+    }
+    state.visible.forEach(renderPage); // 넓어진 너비에 맞춰 선명하게 다시 그린다
+  }
+
+  // 형광펜이 시트에 가리지 않게 화면 위쪽 1/3쯤, 가로로는 가운데 오도록 스크롤한다.
   function scrollToBox(page, box) {
     var top = page.el.offsetTop + (box ? box[1] * page.el.offsetHeight : 0);
-    window.scrollTo(0, Math.max(0, top - (box ? window.innerHeight / 3 : 8)));
+    var left = box ? page.el.offsetLeft + ((box[0] + box[2]) / 2) * page.el.offsetWidth - window.innerWidth / 2 : 0;
+    window.scrollTo(Math.max(0, left), Math.max(0, top - (box ? window.innerHeight / 3 : 8)));
     schedulePageCheck();
   }
 
