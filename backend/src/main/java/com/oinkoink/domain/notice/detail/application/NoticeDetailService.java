@@ -7,9 +7,12 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -19,6 +22,7 @@ import org.springframework.stereotype.Service;
 
 import com.oinkoink.domain.notice.bookmark.infrastructure.NoticeBookmarkRepository;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.Allocation;
+import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.AllocationHouseTypeKey;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.ConversionTarget;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.NoticeVersion;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.RecruitUnit;
@@ -148,7 +152,9 @@ public class NoticeDetailService {
         SupportingObjects objects = noticeQueryRepository.findSupportingObjects(versionId, revision);
 
         RecruitUnitContext context = new RecruitUnitContext(version.supplyFrame(), trackId, allocations, rents,
-            recruitGroups(objects), SEARCH.equals(version.supplyFrame()) ? maxSupportLimit(objects) : null);
+            recruitGroups(objects), SEARCH.equals(version.supplyFrame()) ? maxSupportLimit(objects) : null,
+            noticeQueryRepository.findAllocationHouseTypeKeys(versionId, revision),
+            noticeQueryRepository.findRentHouseTypeKeys(versionId, revision));
         List<Unit> result = units.stream()
             .filter(unit -> trackId == null || isOffered(allocations, trackId, unit.recruitUnitId()))
             .map(unit -> toUnit(unit, context))
@@ -204,7 +210,9 @@ public class NoticeDetailService {
             units,
             objects.conversionTargets(),
             rentApplicabilityPort.findApplicability(memberId, versionId, revision),
-            noticeQueryRepository.countEvidence(versionId, revision, "rent_condition"));
+            noticeQueryRepository.countEvidence(versionId, revision, "rent_condition"),
+            recruitUnitId == null || !units.containsKey(recruitUnitId) ? null : units.get(recruitUnitId).complexIndex(),
+            noticeQueryRepository.findRentHouseTypeKeys(versionId, revision));
 
         List<Row> rows = noticeQueryRepository.findRentConditions(versionId, revision).stream()
             .filter(rent -> isInRecruitUnit(rent, recruitUnitId))
@@ -256,6 +264,8 @@ public class NoticeDetailService {
      *
      * @param trackId 요청 신청 구분. 주지 않았으면 null
      * @param supportLimitMax 물색형 지원 한도 최댓값. 다른 형은 null
+     * @param allocationKeys 배정 행의 주택형 키(-799)
+     * @param rentKeys 임대조건 id → (단지 순번 → 주택형 키)
      */
     private record RecruitUnitContext(
         @Nullable String supplyFrame,
@@ -263,7 +273,9 @@ public class NoticeDetailService {
         List<Allocation> allocations,
         List<RentCondition> rents,
         Map<String, RecruitGroup> groups,
-        @Nullable Long supportLimitMax) {
+        @Nullable Long supportLimitMax,
+        List<AllocationHouseTypeKey> allocationKeys,
+        Map<String, Map<Integer, String>> rentKeys) {
     }
 
     private static Unit toUnit(RecruitUnit unit, RecruitUnitContext context) {
@@ -282,6 +294,8 @@ public class NoticeDetailService {
         List<RentCondition> present = rents.stream()
             .filter(rent -> PRESENT.equals(rent.amounts().valueStatus())).toList();
         String groupId = unit.recruitGroupId();
+        boolean noticeHasNoAllocations = context.allocations().isEmpty();
+        List<String> houseTypes = houseTypes(unit.recruitUnitId(), allocations, rents, noticeHasNoAllocations);
         return new Unit(
             unit.recruitUnitId(),
             groupId == null ? null : context.groups().get(groupId),
@@ -289,7 +303,10 @@ public class NoticeDetailService {
             unit.name(),
             regionLabel(unit.address()),
             allocations.isEmpty() ? null : countUnits(allocations),
-            houseTypes(unit.recruitUnitId(), allocations, rents, context.allocations().isEmpty()),
+            houseTypes,
+            noticeHasNoAllocations
+                ? rentHouseTypeKeys(unit, houseTypes, rents, context.rentKeys())
+                : allocationHouseTypeKeys(unit.recruitUnitId(), houseTypes, context.allocationKeys()),
             showsAmounts ? range(rents, rent -> rent.amounts().exclusiveAreaM2()) : null,
             showsAmounts ? range(present, rent -> rent.amounts().deposit()) : null,
             showsAmounts ? range(present, rent -> rent.amounts().monthlyRent()) : null,
@@ -322,6 +339,63 @@ public class NoticeDetailService {
             .filter(Objects::nonNull)
             .distinct()
             .toList();
+    }
+
+    /**
+     * 배정 주택형 → 그 배정에 이은 주택형 키. 같은 주택형의 배정(신청 구분별)끼리 키가 다르면 그 주택형은 뺀다.
+     */
+    private static Map<String, String> allocationHouseTypeKeys(String recruitUnitId, List<String> houseTypes,
+        List<AllocationHouseTypeKey> allocationKeys) {
+        Map<String, Set<String>> keys = new LinkedHashMap<>();
+        allocationKeys.stream()
+            .filter(key -> recruitUnitId.equals(key.recruitUnitId()) && houseTypes.contains(key.houseType()))
+            .forEach(key -> keys.computeIfAbsent(key.houseType(), _ -> new HashSet<>()).add(key.houseTypeKey()));
+        return onlySingleKeys(keys);
+    }
+
+    /**
+     * 배정이 없는 공고는 임대조건 행 주택형을 찜하므로 그 행의 키다({@link #houseTypes}). 모집단위 단지의 키를 고른다.
+     */
+    private static Map<String, String> rentHouseTypeKeys(RecruitUnit unit, List<String> houseTypes,
+        List<RentCondition> rents, Map<String, Map<Integer, String>> rentKeys) {
+        Map<String, Set<String>> keys = new LinkedHashMap<>();
+        for (RentCondition rent : rents) {
+            String houseType = rent.attachment().houseType();
+            String key = findRentKey(rentKeys.get(rent.rentConditionId()), unit.complexIndex());
+            if (houseType != null && key != null && houseTypes.contains(houseType)
+                && unit.recruitUnitId().equals(rent.attachment().recruitUnitId())) {
+                keys.computeIfAbsent(houseType, _ -> new HashSet<>()).add(key);
+            }
+        }
+        return onlySingleKeys(keys);
+    }
+
+    private static Map<String, String> onlySingleKeys(Map<String, Set<String>> keys) {
+        Map<String, String> single = new LinkedHashMap<>();
+        keys.forEach((houseType, found) -> {
+            if (found.size() == 1) {
+                single.put(houseType, found.iterator().next());
+            }
+        });
+        return single;
+    }
+
+    /**
+     * 임대조건 행의 주택형 키. 공고 단위 행은 그 주택형이 있는 단지마다 이어져 있어, 모집단위가 이어진 단지의 키를 쓴다. 단지를
+     * 모르거나 그 단지에 이은 키가 없으면, 이은 키가 모두 같을 때만 그 키다.
+     *
+     * @param keys 단지 순번 → 키. 이은 키가 없으면 null
+     * @param complexIndex 모집단위가 이어진 단지의 A28 순번. 모르면 null
+     */
+    private static @Nullable String findRentKey(@Nullable Map<Integer, String> keys, @Nullable Integer complexIndex) {
+        if (keys == null || keys.isEmpty()) {
+            return null;
+        }
+        if (complexIndex != null && keys.containsKey(complexIndex)) {
+            return keys.get(complexIndex);
+        }
+        Set<String> distinct = new HashSet<>(keys.values());
+        return distinct.size() == 1 ? distinct.iterator().next() : null;
     }
 
     /**
@@ -439,6 +513,8 @@ public class NoticeDetailService {
      * @param units 모집단위 id → 모집단위(호별형 주택 찾기)
      * @param applicability 임대조건 id → 내 해당 여부. 현재 버전 판정 기록이 없으면 빈 맵
      * @param evidenceCounts 임대조건 id → 근거 수
+     * @param requestedComplexIndex 요청 모집단위가 이어진 단지의 A28 순번. 모집단위를 주지 않았거나 잇지 못했으면 null
+     * @param rentKeys 임대조건 id → (단지 순번 → 주택형 키, -799)
      */
     private record RentRowContext(
         String sourceNoticeVersionId,
@@ -447,7 +523,9 @@ public class NoticeDetailService {
         Map<String, RecruitUnit> units,
         List<ConversionTarget> conversionTargets,
         Map<String, Applicability> applicability,
-        Map<String, Integer> evidenceCounts) {
+        Map<String, Integer> evidenceCounts,
+        @Nullable Integer requestedComplexIndex,
+        Map<String, Map<Integer, String>> rentKeys) {
     }
 
     private static boolean isInRecruitUnit(RentCondition rent, @Nullable String recruitUnitId) {
@@ -475,6 +553,7 @@ public class NoticeDetailService {
             rent.rentConditionId(),
             attachment.attachKind(),
             attachment.houseType(),
+            findRentKey(context.rentKeys().get(rent.rentConditionId()), rowComplexIndex(attachment, context)),
             findHouse(attachment, context.units()),
             attachment.trackId(),
             condition(rent, context.applicability()),
@@ -494,6 +573,17 @@ public class NoticeDetailService {
             rent.amountBasisNote(),
             PRESENT.equals(amounts.valueStatus()) && hasConversionRule(attachment, context),
             context.evidenceCounts().getOrDefault(rent.rentConditionId(), 0));
+    }
+
+    /** 행의 모집단위가 이어진 단지. 공고 단위 행이면 요청 모집단위의 단지 */
+    private static @Nullable Integer rowComplexIndex(NoticeQueryRepository.RentAttachment attachment,
+        RentRowContext context) {
+        String unitId = attachment.recruitUnitId();
+        if (unitId == null) {
+            return context.requestedComplexIndex();
+        }
+        RecruitUnit unit = context.units().get(unitId);
+        return unit == null ? null : unit.complexIndex();
     }
 
     private static @Nullable House findHouse(NoticeQueryRepository.RentAttachment attachment,

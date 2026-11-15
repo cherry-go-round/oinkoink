@@ -1,5 +1,7 @@
 import {
   filterFloorPlansByHouseTypes,
+  isSameHouseTypeKey,
+  listPlansByHouseType,
   listUnitFloorPlans,
   sortFloorPlansByRows,
 } from './floorPlans';
@@ -205,5 +207,45 @@ describe('filterFloorPlansByHouseTypes', () => {
   it('맞는 것이 없거나 주택형을 모르면 비운다(전부로 돌아가지 않는다)', () => {
     expect(filterFloorPlansByHouseTypes(plans, ['36A'])).toEqual([]);
     expect(filterFloorPlansByHouseTypes(plans, [])).toEqual([]);
+  });
+});
+
+describe('저장된 주택형 키(-799)', () => {
+  it.each([
+    ['16AS', '16AS', true],
+    ['25A', '25A,25B', true],
+    ['21A/21A-1', '21A', true],
+    ['44A', '44A-S~44R-S', false],
+    ['41A/41B', '41C', false],
+    ['26A', null, false],
+    [undefined, undefined, false],
+  ])('%s ↔ %s → %s', (a, b, expected) => {
+    expect(isSameHouseTypeKey(a, b)).toBe(expected);
+    expect(isSameHouseTypeKey(b, a)).toBe(expected);
+  });
+
+  it('이름으로 못 맞추면 키가 같은 평면도, 그것도 없으면 단지 평면도다', () => {
+    const plans = [
+      { ...plan('p24a', '24A형', null), houseTypeKey: '24A' },
+      plan('all', null, null),
+    ];
+    expect(listPlansByHouseType(plans, ['24'], ['24A']).map((found) => found.fileId)).toEqual([
+      'p24a',
+    ]);
+    expect(listPlansByHouseType(plans, ['24'], [null]).map((found) => found.fileId)).toEqual([
+      'all',
+    ]);
+  });
+
+  it('행 순서로 놓을 때 이름이 달라도 키가 같은 행 자리에 둔다', () => {
+    const plans = [
+      { ...plan('p36', '36형', null), houseTypeKey: '36' },
+      { ...plan('p16', '16(수급자)', null), houseTypeKey: '16' },
+    ];
+    const rows = [
+      { houseType: '16A', houseTypeKey: '16' },
+      { houseType: '36A', houseTypeKey: '36' },
+    ] as RentConditionRow[];
+    expect(sortFloorPlansByRows(plans, rows).map((found) => found.fileId)).toEqual(['p16', 'p36']);
   });
 });

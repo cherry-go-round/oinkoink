@@ -1,6 +1,11 @@
 // 주택 상세 「주택형별 임대 조건」(-744). A17 행을 주택형 탭으로 묶고, 탭마다 보일 행 하나와 평면도를 고른다.
 
-import { getHouseTypeGroupKey, getHouseTypeKey, listPlansByHouseType } from './floorPlans';
+import {
+  getHouseTypeGroupKey,
+  getHouseTypeKey,
+  isSameHouseTypeKey,
+  listPlansByHouseType,
+} from './floorPlans';
 import { getRentRowTitle } from './labels';
 import type { DepositConversionOption, FloorPlanItem, RentConditionRow } from './types';
 
@@ -16,6 +21,8 @@ export interface HouseTypeGroup {
   rows: RentConditionRow[];
   /** 이 탭에서 찜할 A15 주택형. 배정 기준 탭은 그 배정 주택형, 행 기준 탭은 `findLikeHouseType`. 못 맞추면 null */
   likeHouseType: string | null;
+  /** 저장된 주택형 키(-799). 배정 기준 탭은 그 배정의 키, 행 기준 탭은 대표 행의 키. 없으면 null */
+  houseTypeKey: string | null;
 }
 
 function getGroupKey(row: RentConditionRow): string {
@@ -54,13 +61,16 @@ function listRowHouseTypeNumbers(houseType: string): number[] {
 }
 
 /**
- * 배정 주택형(A15 `houseTypes`) 하나에 맞는 임대조건 행(-779). 묶음 키가 같은 행이 있으면 그 행들,
- * 없으면 행 이름 조각의 앞 숫자가 배정 주택형의 앞 숫자와 같은 행들이다. 배정은 「17」, 임대조건은 「17A1」처럼
- * 이름이 다른 공고가 있다(서버에 주택형 공통 키가 없다). 주택형 없는 행(공통)은 넣지 않는다.
+ * 배정 주택형(A15 `houseTypes`) 하나에 맞는 임대조건 행(-779). 묶음 키가 같은 행이 있으면 그 행들이다.
+ * 없으면 저장된 주택형 키(A15 `houseTypeKeys`·A17 `houseTypeKey`, -799)가 같은 행들이다(「16AS (주거약자)」 ↔ 「16AS」).
+ * 배정에 키가 있으면 여기서 멈춘다. 앞 숫자만 같은 다른 주택형(「26A」 ↔ 「26A-1」) 금액을 붙이지 않기 위해서다.
+ * 키가 없으면(SH·GH·매입) 행 이름 조각의 앞 숫자가 배정 주택형의 앞 숫자와 같은 행들이다. 배정은 「17」, 임대조건은
+ * 「17A1」처럼 이름이 다른 공고가 있다. 주택형 없는 행(공통)은 넣지 않는다.
  */
 export function listRowsForHouseType(
   houseType: string,
   rows: readonly RentConditionRow[],
+  houseTypeKey: string | null = null,
 ): RentConditionRow[] {
   const typeKey = getHouseTypeGroupKey(houseType);
   const sameKeyRows = rows.filter(
@@ -68,6 +78,11 @@ export function listRowsForHouseType(
   );
   if (sameKeyRows.length > 0) {
     return sameKeyRows;
+  }
+  if (houseTypeKey) {
+    return rows.filter(
+      (row) => row.houseType !== null && isSameHouseTypeKey(houseTypeKey, row.houseTypeKey),
+    );
   }
   const typeNumber = getLeadingNumber(getHouseTypeKey(houseType));
   if (typeNumber === null) {
@@ -86,15 +101,17 @@ export function listRowsForHouseType(
 export function listHouseTypeGroups(
   rows: readonly RentConditionRow[],
   unitHouseTypes: readonly string[] = [],
+  houseTypeKeys: Readonly<Record<string, string>> = {},
 ): HouseTypeGroup[] {
-  const allocatedGroups = listAllocatedGroups(rows, unitHouseTypes);
-  return allocatedGroups ?? listRowGroups(rows, unitHouseTypes);
+  const allocatedGroups = listAllocatedGroups(rows, unitHouseTypes, houseTypeKeys);
+  return allocatedGroups ?? listRowGroups(rows, unitHouseTypes, houseTypeKeys);
 }
 
 /** 배정 주택형마다 탭 하나. 배정이 없거나, 맞는 행이 없는 배정 주택형이 있으면 null */
 function listAllocatedGroups(
   rows: readonly RentConditionRow[],
   unitHouseTypes: readonly string[],
+  houseTypeKeys: Readonly<Record<string, string>>,
 ): HouseTypeGroup[] | null {
   const houseTypes = [...new Set(unitHouseTypes)];
   if (houseTypes.length === 0) {
@@ -102,7 +119,8 @@ function listAllocatedGroups(
   }
   const groups: HouseTypeGroup[] = [];
   for (const houseType of houseTypes) {
-    const groupRows = listRowsForHouseType(houseType, rows);
+    const houseTypeKey = houseTypeKeys[houseType] ?? null;
+    const groupRows = listRowsForHouseType(houseType, rows, houseTypeKey);
     if (groupRows.length === 0) {
       return null;
     }
@@ -113,6 +131,7 @@ function listAllocatedGroups(
       row,
       rows: groupRows,
       likeHouseType: houseType,
+      houseTypeKey: houseTypeKey ?? row.houseTypeKey ?? null,
     });
   }
   return groups;
@@ -125,6 +144,7 @@ function listAllocatedGroups(
 function listRowGroups(
   rows: readonly RentConditionRow[],
   unitHouseTypes: readonly string[],
+  houseTypeKeys: Readonly<Record<string, string>>,
 ): HouseTypeGroup[] {
   const rowsByKey = new Map<string, RentConditionRow[]>();
   for (const row of rows) {
@@ -142,32 +162,49 @@ function listRowGroups(
     .sort((a, b) => rank(a.key) - rank(b.key) || a.index - b.index)
     .map(({ key }) => {
       const groupRows = rowsByKey.get(key) ?? [];
+      const houseTypeKey = groupRows.find((row) => row.houseTypeKey)?.houseTypeKey ?? null;
       return {
         key,
         label: getRentRowTitle(groupRows[0]),
         row: pickRow(groupRows),
         rows: groupRows,
-        likeHouseType: findLikeHouseType(key, unitHouseTypes, keys.length),
+        likeHouseType: findLikeHouseType(
+          key,
+          unitHouseTypes,
+          keys.length,
+          houseTypeKey,
+          houseTypeKeys,
+        ),
+        houseTypeKey,
       };
     });
 }
 
 /**
  * 탭에 맞는 찜 주택형(-751). 찜(F2)은 A15 `houseTypes` 문자열로 하므로, 탭 키와 묶음 키가 같은 A15 주택형을 고른다
- * (「16A(대학생,청년)」 탭 ↔ 「16A」). 주택형 없는 탭(공통 등)은 탭이 하나이고 A15 주택형도 하나일 때만 그것으로 본다.
+ * (「16A(대학생,청년)」 탭 ↔ 「16A」). 없으면 저장된 주택형 키가 같은 A15 주택형이다(-799).
+ * 주택형 없는 탭(공통 등)은 탭이 하나이고 A15 주택형도 하나일 때만 그것으로 본다.
  * 정확히 하나와 맞을 때만 돌려주고, 못 찾거나 여럿이 맞으면 null — 주택 상세는 그 탭에서 하트를 숨긴다
- * (잘못된 주택형을 찜하지 않게. 서버에 주택형 공통 키가 없어 문자열로 맞춘다).
+ * (잘못된 주택형을 찜하지 않게).
  */
 export function findLikeHouseType(
   groupKey: string,
   unitHouseTypes: readonly string[],
   groupCount: number,
+  groupHouseTypeKey: string | null = null,
+  houseTypeKeys: Readonly<Record<string, string>> = {},
 ): string | null {
   const matched = unitHouseTypes.filter(
     (houseType) => getHouseTypeGroupKey(houseType) === groupKey,
   );
   if (matched.length > 0) {
     return matched.length === 1 ? matched[0] : null;
+  }
+  const keyMatched = unitHouseTypes.filter((houseType) =>
+    isSameHouseTypeKey(houseTypeKeys[houseType], groupHouseTypeKey),
+  );
+  if (keyMatched.length > 0) {
+    return keyMatched.length === 1 ? keyMatched[0] : null;
   }
   return groupKey.startsWith('title:') && groupCount === 1 && unitHouseTypes.length === 1
     ? unitHouseTypes[0]
@@ -218,7 +255,10 @@ export function findGroupConversion(
   );
 }
 
-/** 탭의 평면도. 주택형이 맞는 것, 없으면 주택형 없는 단지 평면도. 주택형이 없는 탭은 단지 평면도만 */
+/**
+ * 탭의 평면도. 주택형이 맞는 것, 없으면 저장된 주택형 키가 같은 것(-799), 없으면 주택형 없는 단지 평면도.
+ * 주택형이 없는 탭은 단지 평면도만
+ */
 export function listGroupFloorPlans(
   group: HouseTypeGroup,
   floorPlans: readonly FloorPlanItem[],
@@ -226,5 +266,5 @@ export function listGroupFloorPlans(
   if (!group.row.houseType) {
     return floorPlans.filter((plan) => !plan.houseType);
   }
-  return listPlansByHouseType(floorPlans, [group.row.houseType]);
+  return listPlansByHouseType(floorPlans, [group.row.houseType], [group.houseTypeKey]);
 }

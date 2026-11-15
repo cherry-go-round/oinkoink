@@ -112,6 +112,7 @@ export function HousingTab({
         applicantType={applicantType}
         recruitUnitId={unit.recruitUnitId}
         houseTypes={unit.houseTypes}
+        houseTypeKeys={unit.houseTypeKeys}
         unitName={getDisplayName(unit)}
         onMessage={onMessage}
       />

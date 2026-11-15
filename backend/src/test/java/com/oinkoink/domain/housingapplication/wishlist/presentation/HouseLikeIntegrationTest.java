@@ -159,6 +159,43 @@ class HouseLikeIntegrationTest {
         assertThat(complex.photo().label()).isEqualTo("전경사진");
     }
 
+    /**
+     * 주택형 글자가 달라도(배정 「29S」 ↔ 임대조건 「29S (고령자)」) AI가 저장한 주택형 키가 같으면 그 행 금액이다(-799).
+     */
+    @Test
+    void cardRentFollowsSavedHouseTypeKeyWhenTextDiffers() {
+        insertComplex(0, "강동리엔파크 11단지", null);
+        jdbc.sql("SET LOCAL session_replication_role = replica").update();
+        jdbc.sql("""
+                update housing.rental_terms set payload_json = payload_json || '{"house_type":"29S (고령자)"}'
+                where source_rent_condition_id = 'RC-SH428-04'
+                """)
+            .update();
+        jdbc.sql("""
+                insert into housing.recruitment_unit_complex_link (recruit_unit_id, notice_complex_id, match_method,
+                    complex_name)
+                select 900003, notice_complex_id, 'FULL_NAME', name from housing.notice_complex
+                where notice_version_id = 900002
+                """)
+            .update();
+        jdbc.sql("""
+                insert into housing.house_type_complex_link (supply_allocation_id, rent_condition_id,
+                    notice_complex_id, house_type_key, match_method)
+                select a.supply_allocation_id, null, c.notice_complex_id, '29S', 'SAME_TEXT'
+                from housing.supply_allocation a, housing.notice_complex c
+                where a.recruit_unit_id = 900003 and c.notice_version_id = 900002
+                union all
+                select null, 900006, c.notice_complex_id, '29S', 'SAME_TEXT'
+                from housing.notice_complex c where c.notice_version_id = 900002
+                """)
+            .update();
+        service.likeHouse(member, NOTICE, new House(GANGDONG, "29S"), null);
+
+        Like like = service.findLikes(member, NOTICE, null).likes().getFirst();
+
+        assertThat(like.rent()).isEqualTo(new HouseLikesResponse.Rent(89_680_000L, 359_000L));
+    }
+
     @Test
     void likesAreVisibleOnlyToTheirOwner() {
         service.likeHouse(member, NOTICE, new House(GANGDONG, "29S"), null);

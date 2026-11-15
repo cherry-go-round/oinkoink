@@ -40,6 +40,7 @@ import com.oinkoink.domain.notice.detail.application.dto.response.RentConditions
 import com.oinkoink.domain.notice.detail.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.detail.domain.ComplexMatchRule;
 import com.oinkoink.domain.notice.detail.domain.ComplexPhotoRule;
+import com.oinkoink.domain.notice.detail.domain.HouseTypeKeyRule;
 import com.oinkoink.domain.notice.document.application.FileUrlSigner;
 import com.oinkoink.domain.notice.document.application.FileUrlSigner.SignedUrl;
 import com.oinkoink.global.util.TimeZones;
@@ -190,7 +191,8 @@ public class HouseLikeService {
     }
 
     /**
-     * 카드 한 장. 그 주택형 임대조건 행으로 금액을 고르고, 그 주택형 행이 없으면 모집단위·공고 단위 행(주택형 없음)을 쓴다.
+     * 카드 한 장. 그 주택형 임대조건 행으로 금액을 고른다. 주택형 글자가 같은 행 → 저장된 주택형 키가 같은 행
+     * ({@link HouseTypeKeyRule}, -799. 「16AS (주거약자)」 ↔ 「16AS」) → 모집단위·공고 단위 행(주택형 없음) 순서다.
      *
      * @param unit A15 모집단위. A15는 같은 신청 구분 배정이 있는 모집단위를 모두 내리므로 보이는 찜이면 있다. 두 조회 사이에 분석
      *     결과가 바뀌어 없으면 이름 대신 이름표를 보인다
@@ -201,6 +203,10 @@ public class HouseLikeService {
         @Nullable Complex complex) {
         String houseType = like.house().houseType();
         List<Row> rows = unitRows.stream().filter(row -> houseType.equals(row.houseType())).toList();
+        if (rows.isEmpty() && unit != null) {
+            String key = unit.houseTypeKeys().get(houseType);
+            rows = unitRows.stream().filter(row -> HouseTypeKeyRule.matches(key, row.houseTypeKey())).toList();
+        }
         if (rows.isEmpty()) {
             rows = unitRows.stream().filter(row -> row.houseType() == null).toList();
         }

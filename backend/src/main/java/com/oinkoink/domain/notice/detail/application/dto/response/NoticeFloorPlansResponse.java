@@ -15,6 +15,7 @@ public record NoticeFloorPlansResponse(String noticeId, List<FloorPlanItem> floo
      * @param houseType 주택형 기관 원값(예: 31A(청년)·49A·36L·29S). 한 장에 모든 형이 있으면 null
      * @param complexName 평면도가 속한 단지 이름 원값. 모르면 null(단지 하나 공고는 그 공고 평면도 전부)
      * @param complexIndex {@code complexName}이 글자까지 같은 기관 단지의 A28 순번(-785). 같은 이름 단지가 없거나 둘 이상이면 null
+     * @param houseTypeKey 저장된 주택형 키(-799). AI가 LH 공급 주택형에 맞춘 것만 있고, 못 맞췄거나 키가 없는 공고면 null
      * @param fileName 원문 파일명이나 탭 이름
      * @param sourceName 출처 이름(LH청약플러스·GH주택청약센터·마이홈포털·SH주택정보). 화면에 「출처」로 적는다
      * @param sourceUrl 기관 원문 이미지 주소(원문 링크)
@@ -26,6 +27,7 @@ public record NoticeFloorPlansResponse(String noticeId, List<FloorPlanItem> floo
         @Nullable String houseType,
         @Nullable String complexName,
         @Nullable Integer complexIndex,
+        @Nullable String houseTypeKey,
         String fileName,
         String sourceName,
         String sourceUrl,

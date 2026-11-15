@@ -251,6 +251,53 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
     }
 
     @Override
+    public List<AllocationHouseTypeKey> findAllocationHouseTypeKeys(long noticeVersionId, int ruleRevision) {
+        return jdbcClient.sql("""
+                select u.source_recruit_unit_id, a.house_type, min(l.house_type_key) as house_type_key
+                from housing.supply_allocation a
+                join housing.house_type_complex_link l on l.supply_allocation_id = a.supply_allocation_id
+                left join housing.recruitment_unit u on u.recruit_unit_id = a.recruit_unit_id
+                where a.notice_version_id = :noticeVersionId and a.rule_revision = :ruleRevision
+                group by a.supply_allocation_id, u.source_recruit_unit_id, a.house_type
+                having count(distinct l.house_type_key) = 1
+                order by a.supply_allocation_id
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .param("ruleRevision", ruleRevision)
+            .query((rs, _) -> new AllocationHouseTypeKey(
+                rs.getString("source_recruit_unit_id"),
+                rs.getString("house_type"),
+                rs.getString("house_type_key")))
+            .list();
+    }
+
+    @Override
+    public Map<String, Map<Integer, String>> findRentHouseTypeKeys(long noticeVersionId, int ruleRevision) {
+        record RentKey(String rentConditionId, int complexOrder, String houseTypeKey) {
+        }
+
+        Map<String, Map<Integer, String>> keys = new LinkedHashMap<>();
+        jdbcClient.sql("""
+                select t.source_rent_condition_id, c.complex_order, l.house_type_key
+                from housing.rental_terms t
+                join housing.house_type_complex_link l on l.rent_condition_id = t.rent_condition_id
+                join housing.notice_complex c on c.notice_complex_id = l.notice_complex_id
+                where t.notice_version_id = :noticeVersionId and t.rule_revision = :ruleRevision
+                order by t.rent_condition_id, c.complex_order
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .param("ruleRevision", ruleRevision)
+            .query((rs, _) -> new RentKey(
+                rs.getString("source_rent_condition_id"),
+                rs.getInt("complex_order"),
+                rs.getString("house_type_key")))
+            .list()
+            .forEach(row -> keys.computeIfAbsent(row.rentConditionId(), _ -> new LinkedHashMap<>())
+                .put(row.complexOrder(), row.houseTypeKey()));
+        return keys;
+    }
+
+    @Override
     public List<ScheduleItem> findSchedule(long noticeVersionId, int ruleRevision) {
         return jdbcClient.sql("""
                 select s.source_schedule_item_id, s.event, c.source_apply_track_id, s.date_status,

@@ -440,6 +440,16 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 수정은 모두 「현실이 바뀜」으로 보고 저장한 날부터 적용한다. 잘못 입력 정정을 묻는 화면·요청 칸은 없다. U1·U4·A23 요청·응답 모양은 그대로다
 - 기준일에 맞는 값은 판정 엔진이 고른다. BE는 판정 요청 `person.fact_history`에 값이 바뀐 칸의 시점별 값을 싣는다(BE 내부 계약, judgment README). 엔진이 이 칸을 받게 배포될 때까지 BE 설정으로 보내기를 꺼 두므로, 그 전까지 판정은 지금 값으로 한다
 
+### 11/14 저장된 주택형 키로 탭·찜·평면도 맞추기 (-799)
+
+- A15 `units[]`에 `houseTypeKeys`(주택형 → 키)를 더했다. AI가 배정 주택형을 LH 공급 주택형에 맞춰 저장한 키(-784)다. `houseTypes`에 있는 주택형 중 키가 있는 것만 들고, 키가 없는 공고(SH·GH·매입)는 `{}`다.
+- A17 `rows[]`에 `houseTypeKey`를 더했다. 공고 단위 행은 요청 모집단위가 이어진 단지의 키다. 키가 없으면 `null`이다.
+- A30 `floorPlans[]`에 `houseTypeKey`를 더했다. AI가 평면도 문서(`payload_json.house_type_key`)에 저장한 키다.
+- 키는 표기가 달라도 같은 주택형을 같은 값으로 묶는다(「16AS (주거약자)」·「16AS」 → `16AS`, 「16A」·「16(수급자,고령자)」 → `16`). 키를 `/`·`,`로 나눈 조각이 한쪽에 모두 들어 있으면 같은 주택형으로 본다(「25A」 ↔ `25A,25B`). 범위 표기 「44A-S~44R-S」는 한 조각이라 「44A」와 다르다.
+- F1 금액은 주택형 글자가 같은 행 → 키가 같은 행 → 주택형 없는 행 순서로 고른다.
+- FE 주택형 탭·찜 시트는 묶음 키가 같은 행 → 키가 같은 행 순서로 고르고, 배정에 키가 있으면 앞 숫자 규칙(「17」 ↔ 「17A1」)을 쓰지 않는다. 평면도는 묶음 키 → 키 → 주택형 없는 평면도 순서다.
+- 다른 칸은 그대로다.
+
 ### 11/14 단지 순번으로 모집단위·사진·평면도 잇기 (-785)
 
 - A28 `complexes[]`에 `complexIndex`(기관 목록 순번, 0부터)를 더했다.
@@ -2857,6 +2867,7 @@ GET /notices/{noticeId}/recruit-units?trackId={trackId}
       "regionLabel": "경기 구리시 갈매동",
       "houseCount": 329,
       "houseTypes": ["46", "55"],
+      "houseTypeKeys": { "46": "46", "55": "55" },
       "areaRange": { "min": 46.0, "max": 55.0 },
       "depositRange": { "min": 21600000, "max": 32000000 },
       "monthlyRentRange": { "min": 240000, "max": 310000 },
@@ -2879,6 +2890,7 @@ GET /notices/{noticeId}/recruit-units?trackId={trackId}
 | `name`·`regionLabel` | `DB` | `recruitment_unit.name`, `payload_json`의 주소 |
 | `houseCount` | `DB/BE` | 공급 호수(`supply_allocation.units`, 같은 `allocation_group_id`는 한 번만) |
 | `houseTypes` | `DB/BE` | 공급 배정이 있는 주택형(`supply_allocation.house_type`, 배정 순서, 중복 없음). 찜(F2)이 받는 주택형과 같다. 공고에 배정이 하나도 없으면 그 모집단위 임대조건 행의 주택형(행 순서, -736). 그 모집단위 배정이 없거나 공고 단위 배정(물색형)뿐이면 `[]`(-560) |
+| `houseTypeKeys` | `AI` | `houseTypes`의 주택형 → 저장된 주택형 키(-799). AI가 적재 때 LH 공급 주택형에 맞춘 것만 있다(`house_type_complex_link`, -784). 같은 주택형의 배정끼리 키가 다르면 그 주택형은 뺀다. 키가 없는 공고(SH·GH·매입)는 `{}`. 비교는 A17 `houseTypeKey`와 같은 규칙(-799 변경 이력) |
 | `areaRange` | `DB` | 단지형·호별형. 그 모집단위 임대조건 행(NTC-05)의 전용면적 최소·최대. 없으면 `null` |
 | `depositRange`·`monthlyRentRange` | `DB/BE` | 단지형·호별형. 값 상태가 `PRESENT`인 임대조건 행의 보증금·월임대료 최소·최대(원). `trackId`를 주면 그 신청 구분 행만 |
 | `rentStatus` | `DB/BE` | 값 상태. 추출 코드 `PRESENT`·`NOT_APPLICABLE`·`NOT_STATED`·`INDIVIDUAL_NOTICE`·`UNVERIFIED`(NTC-05와 같음). `PRESENT` 행이 하나라도 있으면 `PRESENT`, 없으면 행들 값이 모두 같을 때 그 값, 섞이면 `UNVERIFIED` |
@@ -3036,6 +3048,7 @@ GET /notices/{noticeId}/rent-conditions?recruitUnitId={recruitUnitId}&trackId={t
       "rentConditionId": "rc-dasan-26a",
       "attachKind": "HOUSE_TYPE",
       "houseType": "26A",
+      "houseTypeKey": "26A",
       "house": null,
       "trackId": null,
       "condition": null,
@@ -3076,6 +3089,7 @@ GET /notices/{noticeId}/rent-conditions?recruitUnitId={recruitUnitId}&trackId={t
 | `rentConditionId` | `DB` | 행 ID. A18에 넘긴다 |
 | `attachKind` | `DB` | 붙는 곳 `HOUSE_TYPE`(단지형 주택형) · `HOUSE`(호별형 주택) · `RECRUIT_UNIT` · `NOTICE` |
 | `houseType` | `DB` | 주택형 원문(예: 26A). 단지형 |
+| `houseTypeKey` | `AI` | 저장된 주택형 키(-799). AI가 LH 공급 주택형에 맞춘 행만 있다. 공고 단위 행은 그 주택형이 있는 단지마다 이어져 있어 요청 모집단위가 이어진 단지(A15 `complexIndex`)의 키이고, 단지를 모르면 이은 키가 모두 같을 때만 온다. 없으면 `null` |
 | `house` | `DB` | 호별형 주택 `{houseId, address, buildingName, dong, ho}`(`recruitment_unit.houses_json`). 그 밖은 `null` |
 | `trackId` | `DB` | 신청 구분별 금액일 때만. 아니면 `null` |
 | `condition` | `DB/BE` | 적용 대상 조건. 전원이면 `null`. 아래 |
@@ -4368,6 +4382,7 @@ GET /notices/{noticeId}/floor-plans
       "houseType": "31A(청년)",
       "complexName": "정선사북 행복주택",
       "complexIndex": 0,
+      "houseTypeKey": "31A",
       "fileName": "31A_평면도정선사북1029.jpg",
       "sourceName": "LH청약플러스",
       "sourceUrl": "https://apply.lh.or.kr/upload/Files/upload_dec/2025/LSE/10/30/2025103064124842.jpg",
@@ -4384,6 +4399,7 @@ GET /notices/{noticeId}/floor-plans
 | `houseType` | `DB` | 주택형 기관 원값(`payload_json.house_type`). 예: 31A(청년)·49A·36L·20평형A·29S. 한 장에 모든 형이 있으면 `null` |
 | `complexName` | `DB` | 평면도가 속한 단지 이름 원값(`payload_json.complex_name`). SH는 모집단위 이름, 마이홈포털·LH는 기관 단지명, GH는 지구명. 모르면 `null` |
 | `complexIndex` | `DB` | `complexName`이 글자까지 같은 기관 단지(A28)의 순번(-785). 같은 이름 단지가 없거나 둘 이상이면 `null`. 화면은 모집단위 단지의 순번과 같은 평면도를 먼저 쓴다 |
+| `houseTypeKey` | `AI` | 저장된 주택형 키(`payload_json.house_type_key`, -799). AI가 평면도 주택형을 그 단지(단지를 모르면 공고 모든 단지)의 LH 공급 주택형에 맞춰 저장한다. 못 맞췄거나 LH가 아닌 공고면 `null` |
 | `fileName` | `DB` | 원문 파일명이나 탭 이름 |
 | `sourceName` | `BE` | 출처 이름. 원문 주소 호스트로 정한다(apply.lh.or.kr → LH청약플러스, apply.gh.or.kr·apply-cdn.gh.or.kr → GH주택청약센터, www.myhome.go.kr → 마이홈포털, www.i-sh.co.kr → SH주택정보, 그 밖은 호스트) |
 | `sourceUrl` | `DB` | 기관 원문 이미지 주소. 화면의 「원문 보기」 |
@@ -4394,7 +4410,7 @@ GET /notices/{noticeId}/floor-plans
 ### FE 규칙
 
 - **모집단위 평면도**: `complexName`이 있으면 모집단위 이름과 지명 부분이 서로 포함되는 평면도만 보인다(A28 단지 맞추기와 같은 규칙). 공고의 평면도에 `complexName`이 하나도 없으면(단지 하나 공고) 전부 보인다.
-- **주택형 맞추기**: 괄호 안·대괄호 안·공백·「형」·「㎡」·「타입」을 빼고 대문자로 바꾼 값이 A17 `houseType`과 같으면 같은 주택형이다. 맞는 평면도를 임대 조건 순서대로 앞에 두고, 못 맞춘 평면도는 뒤에 둔다. `houseType`이 없으면 「단지 평면도」로 적는다.
+- **주택형 맞추기**: 괄호 안·대괄호 안·공백·「형」·「㎡」·「타입」을 빼고 대문자로 바꾼 값이 A17 `houseType`과 같으면 같은 주택형이다. 그렇게 맞는 평면도가 없으면 `houseTypeKey`가 A15 `houseTypeKeys`·A17 `houseTypeKey`와 같은 평면도다(-799). 맞는 평면도를 임대 조건 순서대로 앞에 두고, 못 맞춘 평면도는 뒤에 둔다. `houseType`이 없으면 「단지 평면도」로 적는다.
 - **표시**: 이미지 아래에 「출처: {sourceName} · 원문 보기」(`sourceUrl`)를 붙인다. `imageUrl`이 없으면 이미지 대신 원문 링크만 둔다. 누르면 크게 본다. 평면도가 없으면 「평면도가 없어요」.
 - 서명 주소는 5분이라 FE는 4분이 지나면 다시 받는다.
 
@@ -6702,7 +6718,7 @@ SH·GH 단지는 -507이 넣는다(GH는 공고 상세 지구 소재지, SH는 S
 
 ### 금액 고르기
 
-그 주택형 임대조건 행(A17 `rows[]` 중 `houseType`이 같은 행, 없으면 주택형이 없는 행)에서 고른다. 금액 값이 있는 행(`valueStatus: PRESENT`)만 본다.
+그 주택형 임대조건 행(A17 `rows[]` 중 `houseType`이 같은 행, 없으면 A15 `houseTypeKeys`의 키와 `houseTypeKey`가 같은 행(-799), 그것도 없으면 주택형이 없는 행)에서 고른다. 금액 값이 있는 행(`valueStatus: PRESENT`)만 본다.
 
 | 경우 | `rent` | `rentRange` | `rentConditional` |
 | --- | --- | --- | --- |

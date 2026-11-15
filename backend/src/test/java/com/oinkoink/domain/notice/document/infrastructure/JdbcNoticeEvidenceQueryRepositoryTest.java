@@ -40,14 +40,15 @@ class JdbcNoticeEvidenceQueryRepositoryTest {
             values (900001, 'OTHER', 'OTHER', 'https://apply.lh.or.kr/upload/Files/upload_dec/a.jpg',
                 'raw/a.jpg', 'a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0', 'COLLECTED',
                 'DOC-a0a0a0a0a0a0a0a0', '{"source_label": "31A.jpg", "source_category_label": "평면도",
-                "house_type": "31A(청년)", "collected_at": "2026-11-10T09:57:00+09:00"}'::jsonb)
+                "house_type": "31A(청년)", "house_type_key": "31A",
+                "collected_at": "2026-11-10T09:57:00+09:00"}'::jsonb)
             """).update();
 
         assertThat(query.findFiles(900001)).extracting(NoticeFile::fileId)
             .containsExactly("DOC-b40127b8ea0f0d07", "DOC-52279bd57fac9b00");
         assertThat(query.findFile("DOC-a0a0a0a0a0a0a0a0")).map(NoticeFile::objectKey).contains("raw/a.jpg");
         assertThat(query.findFloorPlans(900001)).containsExactly(new NoticeFloorPlan("DOC-a0a0a0a0a0a0a0a0", "31A.jpg",
-            "raw/a.jpg", "https://apply.lh.or.kr/upload/Files/upload_dec/a.jpg", "31A(청년)", null, null));
+            "raw/a.jpg", "https://apply.lh.or.kr/upload/Files/upload_dec/a.jpg", "31A(청년)", null, null, "31A"));
         assertThat(query.findFloorPlans(900002)).isEmpty();
     }
 }

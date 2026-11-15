@@ -120,7 +120,7 @@ public class NoticeFileService {
             ? Optional.empty()
             : fileUrlSigner.sign(plan.objectKey());
         return new FloorPlanItem(plan.fileId(), plan.houseType(), plan.complexName(), plan.complexIndex(),
-            plan.fileName(), findSourceName(plan.sourceUrl()), plan.sourceUrl(),
+            plan.houseTypeKey(), plan.fileName(), findSourceName(plan.sourceUrl()), plan.sourceUrl(),
             signed.map(SignedUrl::url).orElse(null), signed.map(SignedUrl::expiresAt).orElse(null));
     }
 
