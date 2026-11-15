@@ -4,7 +4,9 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { ErrorState } from '@/components/ErrorState';
+import { Icon } from '@/components/Icon';
 import { MockScenarioSwitcher } from '@/components/MockScenarioSwitcher';
 import { Toast } from '@/components/Toast';
 import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
@@ -12,15 +14,15 @@ import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors } from '@/theme/colors';
 import { sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
-import {
-  openApplicationDetail,
-  useMultipleApplicationEvidenceSheet,
-} from '@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSheet';
-import { useApplicationNoticeLines } from '@/features/multipleApplication/hooks/useMultipleApplicationNotices';
+import type { NoticeBar } from '@/features/multipleApplication/cardBar';
+import { MultipleApplicationNoticeSheet } from '@/features/multipleApplication/components/MultipleApplicationNoticeSheet';
+import { useMultipleApplicationEvidenceSheet } from '@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSheet';
+import { useApplicationNoticeBars } from '@/features/multipleApplication/hooks/useMultipleApplicationNotices';
 import { NotificationConsentSheet } from '@/features/notification/components/NotificationConsentSheet';
 import { useNotificationConsentSheet } from '@/features/notification/hooks/useNotificationConsentSheet';
 import { NOTIFICATION_SAVE_FAILED_MESSAGE } from '@/features/notification/labels';
 import { houseLikeKeys } from '@/features/houseLike/queryKeys';
+import type { SavedHouseItem } from '@/features/houseLike/types';
 
 import { ActiveApplicationCard } from '../components/ActiveApplicationCard';
 import { ContractCelebrationSheet } from '../components/ContractCelebrationSheet';
@@ -32,7 +34,8 @@ import {
   useApplicationStatusEditor,
   useHousingApplications,
 } from '../hooks/useHousingApplications';
-import { useSavedHouses } from '../hooks/useSavedHouses';
+import { useSavedHouseRemoval, useSavedHouses } from '../hooks/useSavedHouses';
+import { getDefaultListTab, parseListTab } from '../listTab';
 import {
   getMockApplicationScenario,
   mockApplicationScenarios,
@@ -40,59 +43,79 @@ import {
   type MockApplicationScenarioKey,
 } from '../mocks';
 import { applicationKeys } from '../queryKeys';
-import type { ApplicationScope } from '../types';
+import type { ApplicationListTab } from '../types';
 
 /**
- * 신청 관리 탭(07, Figma `982:1590`). 진행 중·종료 탭마다 B2를 따로 부른다.
- * 홈 내 공고의 「전체 보기」와 하단 탭으로 들어온다. 진행 중 탭 맨 위에는 저장한 주택(F6) 「저장됨」 카드를 둔다(-594).
+ * 신청 관리 탭(Figma 08 세 탭 확정 `2478:2638`, -795). 신청 전(F6 신청할 주택) · 진행 중 · 종료(B2 scope).
+ * 홈 내 공고의 「전체 보기」와 하단 탭으로 들어온다. `?tab=`으로 탭을 정해 들어올 수 있고,
+ * 정하지 않으면 진행 중 기록이 있으면 진행 중, 없고 신청 전이 있으면 신청 전을 연다.
  */
 export function ApplicationListScreen() {
   const insets = useSafeAreaInsets();
   const bottomNavigationInset = useBottomNavigationInset();
   const queryClient = useQueryClient();
-  // 상세에서 종료로 옮기면 `?scope=CLOSED`로 돌아와 종료 탭을 보인다.
-  const { scope: scopeParam, deleted: deletedParam } = useLocalSearchParams<{
-    scope?: string;
-    deleted?: string;
-  }>();
+  // 과거 신청 상세에서 종료·삭제하면 `?scope=CLOSED`로 돌아와 종료 탭을 보인다.
+  const {
+    tab: tabParam,
+    scope: scopeParam,
+    deleted: deletedParam,
+  } = useLocalSearchParams<{ tab?: string; scope?: string; deleted?: string }>();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const hideToast = useCallback(() => setToastMessage(null), []);
-  const [scope, setScope] = useState<ApplicationScope>(
-    scopeParam === 'CLOSED' ? 'CLOSED' : 'ACTIVE',
+  const [chosenTab, setChosenTab] = useState<ApplicationListTab | null>(() =>
+    parseListTab(tabParam, scopeParam),
   );
   const [celebratedTitle, setCelebratedTitle] = useState<string | null>(null);
+  const [removingItem, setRemovingItem] = useState<SavedHouseItem | null>(null);
+  const [sheetBar, setSheetBar] = useState<NoticeBar | null>(null);
   // 신청 기록을 처음 등록하고 돌아오면 알림 동의 시트를 한 번 띄운다(FUT-01).
   const consentSheet = useNotificationConsentSheet(() =>
     setToastMessage(NOTIFICATION_SAVE_FAILED_MESSAGE),
   );
   const [scenario, setScenario] = useState<MockApplicationScenarioKey>(getMockApplicationScenario);
-  const listQuery = useHousingApplications(scope);
-  // 저장한 주택(F6, -594). 「진행 중」 탭 맨 위에 「저장됨」 카드로 둔다. B2와 같은 공고는 BE가 걸러 겹치지 않는다.
-  const savedHouses = useSavedHouses(scope === 'ACTIVE');
-  const savedItems = savedHouses?.items ?? [];
-  // 중복신청 안내(B15). 목록과 따로 불러 실패해도 카드는 그대로다. 진행 중 탭에서만 쓴다.
-  const noticeLines = useApplicationNoticeLines(scope === 'ACTIVE');
+  // 진행 중과 신청 전은 처음 열 탭을 고르는 데도 쓰여 늘 받는다. 종료는 그 탭에서만 받는다.
+  const activeQuery = useHousingApplications('ACTIVE');
+  const savedQuery = useSavedHouses();
+  const closedQuery = useHousingApplications('CLOSED', chosenTab === 'CLOSED');
+  // 중복신청 안내(B15). 목록과 따로 불러 실패해도 카드는 그대로다.
+  const noticeBars = useApplicationNoticeBars();
   const noticeEvidence = useMultipleApplicationEvidenceSheet();
+  const savedHouseRemoval = useSavedHouseRemoval(() =>
+    setToastMessage('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+  );
   const { changeStatus, terminate, hasSaveError } = useApplicationStatusEditor({
     onContractCompleted: (applicationId) => {
-      const application = listQuery.data?.find((item) => item.id === applicationId);
+      const application = activeQuery.data?.find((item) => item.id === applicationId);
       setCelebratedTitle(application?.title ?? '이 공고');
     },
   });
 
-  // 상세에서 돌아올 때 받은 탭을 한 번만 쓰고 지운다. 다시 들어와도 사용자가 고른 탭을 유지한다.
+  // 처음 열 탭: 사용자가 고르거나 주소로 받기 전까지는 진행 중·신청 전 건수로 정한다. 신청 전을 못 받으면 0건으로 본다.
+  const activeCount = activeQuery.data?.length;
+  const beforeCount = savedQuery.isPending ? undefined : (savedQuery.data?.items.length ?? 0);
+  let defaultTab: ApplicationListTab | null = null;
+  if (activeCount !== undefined && beforeCount !== undefined) {
+    defaultTab = getDefaultListTab(activeCount, beforeCount);
+  } else if (activeQuery.isError) {
+    defaultTab = 'ACTIVE';
+  }
+  const isDecidingTab = chosenTab === null && defaultTab === null;
+  const tab = chosenTab ?? defaultTab ?? 'ACTIVE';
+
+  // 다른 화면에서 받은 탭을 한 번만 쓰고 지운다. 다시 들어와도 사용자가 고른 탭을 유지한다.
   useFocusEffect(
     useCallback(() => {
-      if (scopeParam === 'CLOSED') {
-        setScope('CLOSED');
-        router.setParams({ scope: undefined });
+      const paramTab = parseListTab(tabParam, scopeParam);
+      if (paramTab) {
+        setChosenTab(paramTab);
+        router.setParams({ tab: undefined, scope: undefined });
       }
       // 과거 신청 상세에서 기록을 지우고 돌아왔다(명세 B7: 종료 목록으로 돌아가 토스트).
       if (deletedParam === '1') {
         setToastMessage('앱 기록을 삭제했어요.');
         router.setParams({ deleted: undefined });
       }
-    }, [scopeParam, deletedParam]),
+    }, [tabParam, scopeParam, deletedParam]),
   );
 
   // 탭에 다시 들어오면 새로 받는다. 진행 단계 수정은 아직 캐시만 고치므로 다시 받으면 mock 원래 값으로 돌아간다.
@@ -105,50 +128,71 @@ export function ApplicationListScreen() {
     queryClient.resetQueries({ queryKey: applicationKeys.all });
   }
 
+  function handleRemoveConfirm() {
+    if (removingItem) {
+      savedHouseRemoval.mutate(removingItem.noticeId);
+    }
+    setRemovingItem(null);
+  }
+
   let content;
-  if (listQuery.isPending) {
-    content = (
-      <View style={styles.loading}>
-        <ActivityIndicator color={colors.textAccent} />
-      </View>
-    );
-  } else if (listQuery.isLoadingError) {
-    // 받아 둔 목록이 없을 때만 오류 화면이다. 다시 받다 실패하면 받아 둔 목록을 그대로 보인다(-717).
-    content = <ErrorState error={listQuery.error} onRetryPress={listQuery.refetch} />;
-  } else if (listQuery.data.length === 0 && savedItems.length === 0) {
-    content = <ApplicationListEmpty key={scope} scope={scope} />;
-  } else {
-    content = (
-      <View style={styles.list}>
-        {hasSaveError && (
-          <Text style={styles.saveError}>저장하지 못했어요. 잠시 후 다시 시도해 주세요.</Text>
-        )}
-        {scope === 'CLOSED' && (
-          <Text style={styles.closedDescription}>
-            계약을 마쳤거나 더 이상 진행하지 않는 신청이에요.
-          </Text>
-        )}
-        {savedHouses &&
-          savedItems.map((item) => (
-            <SavedHouseCard key={`saved-${item.noticeId}`} item={item} asOf={savedHouses.asOf} />
-          ))}
-        {listQuery.data.map((application) =>
-          scope === 'ACTIVE' ? (
-            <ActiveApplicationCard
-              key={application.id}
-              application={application}
-              multipleApplicationNotice={noticeLines.get(application.id) ?? null}
-              onStatusChange={changeStatus}
-              onTerminate={terminate}
-              onNoticeEvidencePress={noticeEvidence.openEvidence}
-              onNoticeActionPress={openApplicationDetail}
+  if (isDecidingTab) {
+    content = <Loading />;
+  } else if (tab === 'BEFORE') {
+    if (savedQuery.isPending) {
+      content = <Loading />;
+    } else if (savedQuery.isLoadingError) {
+      content = <ErrorState error={savedQuery.error} onRetryPress={savedQuery.refetch} />;
+    } else if (savedQuery.data.items.length === 0) {
+      content = <ApplicationListEmpty key={tab} tab={tab} />;
+    } else {
+      const { asOf, items } = savedQuery.data;
+      content = (
+        <View style={styles.list}>
+          {items.map((item) => (
+            <SavedHouseCard
+              key={item.noticeId}
+              item={item}
+              asOf={asOf}
+              onRemovePress={setRemovingItem}
+              onOpenError={setToastMessage}
             />
-          ) : (
-            <ClosedApplicationCard key={application.id} application={application} />
-          ),
-        )}
-      </View>
-    );
+          ))}
+        </View>
+      );
+    }
+  } else {
+    const listQuery = tab === 'ACTIVE' ? activeQuery : closedQuery;
+    if (listQuery.isPending) {
+      content = <Loading />;
+    } else if (listQuery.isLoadingError) {
+      // 받아 둔 목록이 없을 때만 오류 화면이다. 다시 받다 실패하면 받아 둔 목록을 그대로 보인다(-717).
+      content = <ErrorState error={listQuery.error} onRetryPress={listQuery.refetch} />;
+    } else if (listQuery.data.length === 0) {
+      content = <ApplicationListEmpty key={tab} tab={tab} />;
+    } else {
+      content = (
+        <View style={styles.list}>
+          {hasSaveError && (
+            <Text style={styles.saveError}>저장하지 못했어요. 잠시 후 다시 시도해 주세요.</Text>
+          )}
+          {listQuery.data.map((application) =>
+            tab === 'ACTIVE' ? (
+              <ActiveApplicationCard
+                key={application.id}
+                application={application}
+                noticeBar={noticeBars.get(application.id) ?? null}
+                onStatusChange={changeStatus}
+                onTerminate={terminate}
+                onNoticeWarningPress={setSheetBar}
+              />
+            ) : (
+              <ClosedApplicationCard key={application.id} application={application} />
+            ),
+          )}
+        </View>
+      );
+    }
   }
 
   return (
@@ -161,10 +205,10 @@ export function ApplicationListScreen() {
           hitSlop={spacing[8]}
           onPress={() => router.push('/applications/new')}
         >
-          <Text style={styles.addLabel}>＋ 추가</Text>
+          <Icon name="plus" size={24} />
         </Pressable>
       </View>
-      <ApplicationTabs activeScope={scope} onScopeChange={setScope} />
+      <ApplicationTabs activeTab={tab} onTabChange={setChosenTab} />
       {/* 탭바가 내용 위에 겹쳐 있어 그만큼 아래를 띄운다(-704). */}
       <ScrollView
         contentContainerStyle={[
@@ -181,6 +225,23 @@ export function ApplicationListScreen() {
         />
       </ScrollView>
       {noticeEvidence.sheet}
+      {sheetBar !== null && (
+        <MultipleApplicationNoticeSheet
+          bar={sheetBar}
+          onSourcePress={(bar) => {
+            setSheetBar(null);
+            noticeEvidence.openEvidenceFor(bar.notice);
+          }}
+          onClose={() => setSheetBar(null)}
+        />
+      )}
+      {removingItem !== null && (
+        <DeleteConfirmDialog
+          title="신청 전 목록에서 삭제할까요?"
+          onConfirm={handleRemoveConfirm}
+          onCancel={() => setRemovingItem(null)}
+        />
+      )}
       {toastMessage !== null && (
         <Toast
           message={toastMessage}
@@ -199,10 +260,18 @@ export function ApplicationListScreen() {
           noticeTitle={celebratedTitle}
           onConfirm={() => {
             setCelebratedTitle(null);
-            setScope('CLOSED');
+            setChosenTab('CLOSED');
           }}
         />
       )}
+    </View>
+  );
+}
+
+function Loading() {
+  return (
+    <View style={styles.loading}>
+      <ActivityIndicator color={colors.textAccent} />
     </View>
   );
 }
@@ -223,10 +292,6 @@ const styles = StyleSheet.create({
     ...textStyles.title18Bold,
     color: colors.textAccent,
   },
-  addLabel: {
-    ...textStyles.body14Bold,
-    color: colors.textPrimary,
-  },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: spacing[20],
@@ -244,9 +309,5 @@ const styles = StyleSheet.create({
   saveError: {
     ...textStyles.caption12Bold,
     color: colors.statusError,
-  },
-  closedDescription: {
-    ...textStyles.caption12Regular,
-    color: colors.textSecondary,
   },
 });

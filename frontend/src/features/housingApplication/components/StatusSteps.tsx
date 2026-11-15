@@ -49,8 +49,9 @@ const styles = StyleSheet.create({
     borderRadius: radius[2],
     backgroundColor: colors.border,
   },
+  // 지난 단계·지금 단계 이름은 남색(Figma 진행 단계 `982:1775`, 홈 카드와 같다, -795)
   stepBarReached: {
-    backgroundColor: colors.textPrimary,
+    backgroundColor: colors.textAccent,
   },
   stepLabel: {
     ...textStyles.caption11Medium,
@@ -60,6 +61,6 @@ const styles = StyleSheet.create({
   currentStepLabel: {
     ...textStyles.caption11Bold,
     textAlign: 'center',
-    color: colors.textPrimary,
+    color: colors.textAccent,
   },
 });

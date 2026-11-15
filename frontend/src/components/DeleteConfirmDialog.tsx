@@ -7,7 +7,8 @@ import { textStyles } from '@/theme/typography';
 
 interface DeleteConfirmDialogProps {
   title: string;
-  description: string;
+  /** 제목만으로 충분하면 생략한다(신청 전 목록에서 삭제, -795) */
+  description?: string;
   /** 설명 아래 작은 안내 한 줄. 신청 기록 삭제는 「마지막 기록이면 빈 목록이 보여요…」를 둔다 */
   note?: string;
   /** 확인 버튼 이름. 기본 「삭제」. 로그아웃 확인은 「로그아웃」 */
@@ -34,7 +35,7 @@ export function DeleteConfirmDialog({
       <View style={styles.centered} pointerEvents="box-none">
         <View style={styles.dialog}>
           <Text style={styles.title}>{title}</Text>
-          <Text style={styles.description}>{description}</Text>
+          {description && <Text style={styles.description}>{description}</Text>}
           {note && <Text style={styles.note}>{note}</Text>}
           <View style={styles.buttons}>
             <View style={styles.button}>

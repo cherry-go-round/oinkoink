@@ -21,10 +21,14 @@ jest.mock('@/api/config', () => ({ isMockApi: false }));
 jest.mock('@/hooks/useRefetchOnFocus', () => ({ useRefetchOnFocus: jest.fn() }));
 jest.mock('@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSheet', () => ({
   openApplicationDetail: jest.fn(),
-  useMultipleApplicationEvidenceSheet: () => ({ sheet: null, openEvidence: jest.fn() }),
+  useMultipleApplicationEvidenceSheet: () => ({
+    sheet: null,
+    openEvidence: jest.fn(),
+    openEvidenceFor: jest.fn(),
+  }),
 }));
 jest.mock('@/features/multipleApplication/hooks/useMultipleApplicationNotices', () => ({
-  useApplicationNoticeLines: () => new Map(),
+  useApplicationNoticeBars: () => new Map(),
 }));
 jest.mock('@/features/notification/hooks/useNotificationConsentSheet', () => ({
   useNotificationConsentSheet: () => ({
@@ -39,7 +43,16 @@ jest.mock('@/features/notification/components/NotificationConsentSheet', () => {
   }
   return { NotificationConsentSheet };
 });
-jest.mock('../hooks/useSavedHouses', () => ({ useSavedHouses: () => null }));
+// 신청 전(F6) 목록. 테스트마다 바꿔 넣는다.
+const mockSavedHouses = { items: [] as { noticeId: string; noticeTitle: string }[] };
+jest.mock('../hooks/useSavedHouses', () => ({
+  useSavedHouses: () => ({
+    isPending: false,
+    isLoadingError: false,
+    data: { asOf: '2026-11-15T09:00:00+09:00', items: mockSavedHouses.items },
+  }),
+  useSavedHouseRemoval: () => ({ mutate: jest.fn() }),
+}));
 // 카드는 제목만 그린다. 이 테스트는 목록이 남는지와 안내만 본다.
 jest.mock('../components/ActiveApplicationCard', () => {
   const { Text } = jest.requireActual('react-native');
@@ -56,8 +69,9 @@ jest.mock('../components/ClosedApplicationCard', () => {
   return { ClosedApplicationCard };
 });
 jest.mock('../components/SavedHouseCard', () => {
-  function SavedHouseCard() {
-    return null;
+  const { Text } = jest.requireActual('react-native');
+  function SavedHouseCard({ item }: { item: { noticeTitle: string } }) {
+    return <Text>{item.noticeTitle}</Text>;
   }
   return { SavedHouseCard };
 });
@@ -83,6 +97,7 @@ function createQueryClient() {
 describe('신청 관리 목록의 재조회 실패', () => {
   afterEach(() => {
     jest.clearAllMocks();
+    mockSavedHouses.items = [];
   });
 
   test('다시 받다 실패해도 받아 둔 목록을 그대로 보인다', async () => {
@@ -137,6 +152,56 @@ describe('신청 관리 목록의 재조회 실패', () => {
     try {
       await waitFor(() => expect(screen.getByText(NETWORK_ERROR_MESSAGE)).toBeTruthy());
       expect(screen.getByRole('button', { name: '다시 시도' })).toBeTruthy();
+    } finally {
+      rendered.unmount();
+      queryClient.clear();
+    }
+  }, 20000);
+});
+
+describe('신청 관리 세 탭(-795)', () => {
+  afterEach(() => {
+    jest.clearAllMocks();
+    mockSavedHouses.items = [];
+  });
+
+  test('진행 중 기록이 없고 신청 전이 있으면 신청 전 탭을 먼저 연다', async () => {
+    const queryClient = createQueryClient();
+    const empty = { ...findMockHousingApplications('ACTIVE'), items: [] };
+    jest.mocked(getHousingApplicationList).mockResolvedValue(empty);
+    mockSavedHouses.items = [{ noticeId: 'n-1', noticeTitle: '신청 전 공고' }];
+
+    const rendered = render(
+      <QueryClientProvider client={queryClient}>
+        <ApplicationListScreen />
+      </QueryClientProvider>,
+    );
+
+    try {
+      await waitFor(() => expect(screen.getByText('신청 전 공고')).toBeTruthy());
+      expect(screen.getByRole('tab', { name: '신청 전', selected: true })).toBeTruthy();
+    } finally {
+      rendered.unmount();
+      queryClient.clear();
+    }
+  }, 20000);
+
+  test('진행 중 기록이 있으면 진행 중 탭을 열고, 신청 전 카드는 섞지 않는다', async () => {
+    const queryClient = createQueryClient();
+    jest
+      .mocked(getHousingApplicationList)
+      .mockResolvedValue(withTitle(findMockHousingApplications('ACTIVE'), '진행 중 신청'));
+    mockSavedHouses.items = [{ noticeId: 'n-1', noticeTitle: '신청 전 공고' }];
+
+    const rendered = render(
+      <QueryClientProvider client={queryClient}>
+        <ApplicationListScreen />
+      </QueryClientProvider>,
+    );
+
+    try {
+      await waitFor(() => expect(screen.getByText('진행 중 신청')).toBeTruthy());
+      expect(screen.queryByText('신청 전 공고')).toBeNull();
     } finally {
       rendered.unmount();
       queryClient.clear();

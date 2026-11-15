@@ -3,6 +3,7 @@
 // 기본 시나리오(`ready`)의 A1~A4와 공고 요약·주택·일정(A14~A17) 응답은 mock 모드에서 src/api/mocks가 이 파일의 값을 그대로 돌려준다.
 
 import { areMockQuestionsAnswered } from '@/features/additionalQuestions/mocks';
+import { getTodayDateKey, shiftDate } from '@/utils/date';
 
 import type {
   AssessmentResponse,
@@ -37,6 +38,46 @@ const LH_APPLY_URL = 'https://apply.lh.or.kr';
 // 원문 뷰어 목 데이터(features/evidence/mocks.ts)의 제주 공고문 파일 id
 const JEJU_NOTICE_FILE_ID = 'DOC-b40127b8ea0f0d07';
 
+/**
+ * 신청 관리 「신청 전」 카드의 접수 상태별 모습을 보려고 둔 mock 공고(-795).
+ * 접수 전은 오늘부터 6일 뒤 시작, 마감은 지난주에 끝난 공고다.
+ */
+export const MOCK_SAVED_UPCOMING_NOTICE_ID = 'mock-saved-upcoming';
+export const MOCK_SAVED_CLOSED_NOTICE_ID = 'mock-saved-closed';
+
+function getMockSummaryOverride(
+  noticeId: string,
+): Pick<NoticeSummaryResponse, 'title' | 'receipt'> | null {
+  const today = getTodayDateKey();
+  if (noticeId === MOCK_SAVED_UPCOMING_NOTICE_ID) {
+    return {
+      title: '2026년 2차 행복주택',
+      receipt: {
+        status: 'UPCOMING',
+        dateStatus: 'FIXED',
+        start: { date: shiftDate(today, 6), time: '10:00' },
+        end: { date: shiftDate(today, 10), time: '17:00' },
+        rolling: false,
+        rounds: [],
+      },
+    };
+  }
+  if (noticeId === MOCK_SAVED_CLOSED_NOTICE_ID) {
+    return {
+      title: '하남 감일 행복주택',
+      receipt: {
+        status: 'CLOSED',
+        dateStatus: 'FIXED',
+        start: { date: shiftDate(today, -12), time: '10:00' },
+        end: { date: shiftDate(today, -8), time: '17:00' },
+        rolling: false,
+        rounds: [],
+      },
+    };
+  }
+  return null;
+}
+
 /** A14 공고 요약. 목록에 없는 id로 들어와도 화면을 볼 수 있게 제주 공고 내용을 쓴다. */
 export function findMockSummary(noticeId: string): NoticeSummaryResponse {
   return {
@@ -62,6 +103,7 @@ export function findMockSummary(noticeId: string): NoticeSummaryResponse {
     applyUrl: LH_APPLY_URL,
     noticeFileId: JEJU_NOTICE_FILE_ID,
     bookmarked: false,
+    ...getMockSummaryOverride(noticeId),
   };
 }
 
