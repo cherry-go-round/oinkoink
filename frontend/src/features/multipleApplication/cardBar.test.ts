@@ -33,7 +33,7 @@ describe('신청 관리 카드의 중복신청 안내 한 줄(-795)', () => {
 
   test('지금 제한은 한 줄이다', () => {
     const bar = getNoticeBar(createNotice({ label: 'CURRENT_RESTRICTION', wording: 'RESTRICTED' }));
-    expect(bar?.lines).toEqual(['지금은 다른 공고에 신청하면 안 돼요']);
+    expect(bar?.lines).toEqual(['지금은 다른 공고에 신청할 수 없어요']);
   });
 
   test('상태 확인은 카드에 두지 않는다', () => {

@@ -41,9 +41,9 @@ function getWarningLines(notice: MultipleApplicationNotice): string[] | null {
     case 'MAY_RESTRICT':
       return ['서류를 내면 다른 공고에', '신청하지 못할 수 있어요'];
     case 'RESTRICTED':
-      return ['지금은 다른 공고에 신청하면 안 돼요'];
+      return ['지금은 다른 공고에 신청할 수 없어요'];
     case 'MAY_BE_RESTRICTED':
-      return ['지금은 다른 공고 신청이 막힐 수 있어요'];
+      return ['지금은 다른 공고에', '신청하지 못할 수 있어요'];
     default:
       return null;
   }
