@@ -258,6 +258,7 @@ describe('금액 조건 칩 이름(-793)', () => {
     // 전주1산단 36A 「산업단지근로자, 신혼부부·한부모가족」: 둘 중 하나면 같은 금액
     ['TARGET=INDUSTRIAL_WORKER_NEWLYWED', '산업단지 근로자/신혼부부·한부모'],
     ['TARGET=NEWLYWED', '신혼부부'],
+    ['TARGET=ELDERLY_OTHER', '고령자(주거약자용 외)'],
     ['TARGET=YOUTH,INCOME=ABSENT', '청년 · 소득 없음'],
     ['TARGET=대학생,청년(소득無)', '대학생/청년(소득 없음)'],
     ['TARGET=청년(소득有)', '청년(소득 있음)'],
