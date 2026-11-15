@@ -29,7 +29,8 @@ interface PointsStepProps {
   hasRankStep: boolean;
   isLast: boolean;
   onInputPress: (item: PointsItem) => void;
-  onEvidencePress: (target: EvidenceTarget) => void;
+  /** 「공고문에서 확인하기 ›」. 공고문 파일이 없는 공고는 넘기지 않아 링크를 그리지 않는다(-813) */
+  onEvidencePress?: (target: EvidenceTarget) => void;
 }
 
 /** 선정 과정 가점 단계(Figma `760:1116` 3단계, `792:1195` D·F·I). 점수는 엔진 값을 그대로 쓴다. */
@@ -85,7 +86,8 @@ function PointsRowView({
 }: {
   row: PointsRow;
   onInputPress: (item: PointsItem) => void;
-  onEvidencePress: (target: EvidenceTarget) => void;
+  /** 「공고문에서 확인하기 ›」. 공고문 파일이 없는 공고는 넘기지 않아 링크를 그리지 않는다(-813) */
+  onEvidencePress?: (target: EvidenceTarget) => void;
 }) {
   const { leadItem: item } = row;
   const caption = row.isExclusive ? '하나만 인정' : undefined;
@@ -129,11 +131,11 @@ function PointsRowView({
             <Text style={styles.reason}>{getUndeterminedReason(row)}</Text>
           ) : null}
           <ProofDocuments names={row.proofDocumentNames} />
-          {item.evidenceCount > 0 ? (
+          {item.evidenceCount > 0 && onEvidencePress ? (
             <Pressable
               accessibilityRole="link"
               onPress={() =>
-                onEvidencePress({
+                onEvidencePress?.({
                   subjectType: 'POINTS_ITEM',
                   subjectId: item.itemId,
                   title: row.name,
@@ -142,7 +144,7 @@ function PointsRowView({
               }
               hitSlop={spacing[8]}
             >
-              <LinkLabel label="공고문에서 보기" style={styles.link} />
+              <LinkLabel label="공고문에서 확인하기" style={styles.link} />
             </Pressable>
           ) : null}
         </View>

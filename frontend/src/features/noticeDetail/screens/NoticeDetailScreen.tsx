@@ -86,11 +86,7 @@ export function NoticeDetailScreen({
   const rankingRequest = useRanking(selectedTrack?.assessmentId ?? null, scenario);
   const selectionMethods = useSelectionMethods(noticeId, scenario).data;
   const noticeInfoRequest = useNoticeInfo(noticeId);
-  const evidenceSheet = useNoticeEvidenceSheet(
-    noticeId,
-    selectedTrack?.assessmentId ?? null,
-    summary ? handleNoticeOpenPress : undefined,
-  );
+  const evidenceSheet = useNoticeEvidenceSheet(noticeId, selectedTrack?.assessmentId ?? null);
   const multipleApplication = useNoticeMultipleApplication(
     noticeId,
     evidenceSheet.openEvidenceSubject,
@@ -368,7 +364,10 @@ export function NoticeDetailScreen({
                   onTrackCardLayout={handleTrackCardLayout}
                   onTrackChangePress={detail.openChangeSheet}
                   onInputPress={questions.openLinkActionQuestions}
-                  onEvidencePress={evidenceSheet.openTargetEvidence}
+                  // 공고문 파일이 없는 공고는 「공고문에서 확인하기」를 두지 않는다(-813)
+                  onEvidencePress={
+                    summary?.noticeFileId ? evidenceSheet.openTargetEvidence : undefined
+                  }
                   onDirectCheckChange={saveDirectCheck}
                   onNoticeOpenPress={handleNoticeOpenPress}
                   onAnalysisRetryPress={detail.reloadAnalysis}

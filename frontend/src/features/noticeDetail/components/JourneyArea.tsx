@@ -38,7 +38,8 @@ interface JourneyAreaProps {
   identificationContent?: ReactNode;
   onConditionInputPress: (condition: EligibilityCondition) => void;
   onPointsInputPress: (item: PointsItem) => void;
-  onEvidencePress: (target: EvidenceTarget) => void;
+  /** 「공고문에서 확인하기 ›」. 공고문 파일이 없는 공고는 넘기지 않아 링크를 그리지 않는다(-813) */
+  onEvidencePress?: (target: EvidenceTarget) => void;
   /** 1단계 직접 확인 줄 「해당 없음」 체크·체크 풀기(-485) */
   onDirectCheckChange: (condition: EligibilityCondition, checked: boolean) => void;
   /** 근거가 없는 직접 확인 줄에서 공고 원문을 연다 */

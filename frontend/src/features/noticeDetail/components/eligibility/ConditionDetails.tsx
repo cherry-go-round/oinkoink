@@ -18,10 +18,11 @@ import type { EligibilityCondition } from '../../types';
 
 interface ConditionDetailsProps {
   condition: EligibilityCondition;
-  onEvidencePress: (target: EvidenceTarget) => void;
+  /** 「공고문에서 확인하기 ›」. 공고문 파일이 없는 공고는 넘기지 않아 링크를 그리지 않는다(-813) */
+  onEvidencePress?: (target: EvidenceTarget) => void;
 }
 
-/** 조건 줄을 펼쳤을 때: 공고 기준·내 정보·차이·사유 한 줄·공고문에서 보기(근거 시트). */
+/** 조건 줄을 펼쳤을 때: 공고 기준·내 정보·차이·사유 한 줄·공고문에서 확인하기(공고문을 바로 연다). */
 export function ConditionDetails({ condition, onEvidencePress }: ConditionDetailsProps) {
   const comparison = getComparisonText(getDisplayComparison(condition), condition.sourceLabel);
   const isDirectCheck = isDirectCheckCondition(condition);
@@ -46,11 +47,11 @@ export function ConditionDetails({ condition, onEvidencePress }: ConditionDetail
         </>
       )}
       {reason ? <Text style={styles.reason}>{reason}</Text> : null}
-      {condition.evidenceCount > 0 ? (
+      {condition.evidenceCount > 0 && onEvidencePress ? (
         <Pressable
           accessibilityRole="link"
           onPress={() =>
-            onEvidencePress({
+            onEvidencePress?.({
               subjectType: 'CONDITION',
               subjectId: condition.conditionId,
               title: getConditionName(condition),
@@ -60,7 +61,7 @@ export function ConditionDetails({ condition, onEvidencePress }: ConditionDetail
           }
           hitSlop={spacing[8]}
         >
-          <LinkLabel label="공고문에서 보기" style={styles.link} />
+          <LinkLabel label="공고문에서 확인하기" style={styles.link} />
         </Pressable>
       ) : null}
     </View>

@@ -1,5 +1,5 @@
 // Figma '01 Foundations'의 색 변수. 화면 코드는 색상 코드 대신 이 이름을 쓴다.
-// 연노랑은 원문 형광펜(highlight*)에만 쓴다. 연초록·연빨강(status*Bg)은 판정 결과에만 쓴다.
+// 연노랑(highlightYellow)은 강조 표시에만 쓴다. 연초록·연빨강(status*Bg)은 판정 결과에만 쓴다.
 export const colors = {
   textAccent: '#19244D', // color/text/accent · 행동·강조 남색
   actionPressed: '#101936', // 남색 버튼 눌림
@@ -55,10 +55,8 @@ export const colors = {
   // 카카오 로그인 버튼(카카오 디자인 가이드: 컨테이너 #FEE500, 레이블 #000000 85%). 이 버튼에만 쓴다.
   kakaoContainer: '#FEE500',
   kakaoLabel: 'rgba(0, 0, 0, 0.85)',
-  // 원문 뷰어 형광펜 3색. color/bg/highlight(노랑)이 기본이고, 형광펜 색 선택 팝오버(`700:909`)에서 바꾼다.
-  highlightYellow: '#FFE97A',
-  highlightOrange: '#FFB35C',
-  highlightGreen: '#9EEB7A',
+  documentDim: 'rgba(18, 23, 38, 0.55)', // 공고문 해당 부분 밖 가림(Figma 05-1 공고문 확정 `2734:19618`, -813)
+  highlightYellow: '#FFE97A', // 연노랑 강조(다음 할 일 카드)
 } as const;
 
 // Brand / Blush to Mist · 홈 상단 240px에만 쓰는 그라데이션(166°, 8%→88%).
@@ -108,6 +106,9 @@ export const menuShadow = '0px 4px 16px 0px rgba(15, 23, 41, 0.12)';
 export const bottomNavigationShadow = '0px -4px 8px 0px rgba(26, 36, 77, 0.08)';
 
 // 원문 뷰어 아래 근거 시트의 그림자(Figma 0 -4 16 rgba(0,0,0,0.12)).
+// 공고문 위에 띄운 「전체 보기」 알약 버튼(Figma 05-1 공고문 확정 `2734:19618`, -813)
+export const floatingChipShadow = '0px 2px 8px 0px rgba(26, 31, 51, 0.18)';
+
 export const sheetShadow = '0px -4px 16px 0px rgba(0, 0, 0, 0.12)';
 
 // 조건 줄의 작은 흰 [입력하기] 버튼 그림자(Figma 0 1 3 rgba(0,0,0,0.06)).

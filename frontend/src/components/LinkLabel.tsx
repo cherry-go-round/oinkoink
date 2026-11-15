@@ -16,7 +16,7 @@ interface LinkLabelProps {
 }
 
 /**
- * 「공고문에서 보기 ›」 같은 글자 링크. 화살표를 글자(›)로 쓰지 않고 Lucide 아이콘(14, 선 2.5)으로 붙인다.
+ * 「공고문에서 확인하기 ›」 같은 글자 링크. 화살표를 글자(›)로 쓰지 않고 Lucide 아이콘(14, 선 2.5)으로 붙인다.
  * 누르는 영역(Pressable)과 접근성 역할은 쓰는 쪽이 정한다.
  */
 export function LinkLabel({

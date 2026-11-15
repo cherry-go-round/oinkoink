@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Animated, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,9 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ErrorState } from '@/components/ErrorState';
 import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
-import { EvidenceSheet } from '@/features/evidence/components/EvidenceSheet';
-import { getDocumentRouteParams } from '@/features/evidence/routeParams';
-import type { EvidenceItem, EvidenceSubject } from '@/features/evidence/types';
+import { useEvidenceOpener } from '@/features/evidence/hooks/useEvidenceOpener';
 import { HouseLikeButton } from '@/features/houseLike/components/HouseLikeButton';
 import { useHouseLikes } from '@/features/houseLike/hooks/useHouseLikes';
 import { findHouseLike } from '@/features/houseLike/likeEntry';
@@ -153,21 +151,14 @@ export function HousingDetailScreen({
   });
   // 주택형을 바꾸면 금액 상자·평면도를 새로 나타나게 한다.
   const [groupOpacity] = useState(() => new Animated.Value(1));
-  // 근거 시트로 보는 임대조건. RN Modal은 다음 화면 위에 남으므로 원문 뷰어로 가기 전에 숨기고, 돌아오면 다시 보인다.
-  const [evidenceSubject, setEvidenceSubject] = useState<EvidenceSubject | null>(null);
-  const [isEvidenceSheetHidden, setIsEvidenceSheetHidden] = useState(false);
+  // 「공고문에서 확인하기」: 근거 시트 없이 공고문을 바로 연다(-813). 앱에서 못 여는 파일만 시트
+  const evidenceOpener = useEvidenceOpener();
   // 찜 하트 안내(-593)
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const hideToastMessage = useCallback(() => setToastMessage(null), []);
 
-  useFocusEffect(
-    useCallback(() => {
-      setIsEvidenceSheetHidden(false);
-    }, []),
-  );
-
   function handleEvidencePress(row: RentConditionRow) {
-    setEvidenceSubject({
+    void evidenceOpener.openEvidence({
       subjectType: 'RENT_CONDITION',
       subjectId: row.rentConditionId,
       title: `임대 조건 · ${getRentRowTitle(row)}`,
@@ -194,14 +185,6 @@ export function HousingDetailScreen({
     if (selectedGroup) {
       setSelectedCondition({ groupKey: selectedGroup.key, rowId });
     }
-  }
-
-  function handleEvidenceDocumentOpen(subject: EvidenceSubject, item: EvidenceItem) {
-    setIsEvidenceSheetHidden(true);
-    router.push({
-      pathname: '/documents/[documentId]',
-      params: { ...getDocumentRouteParams(subject, item) },
-    });
   }
 
   function handleBackPress() {
@@ -323,14 +306,7 @@ export function HousingDetailScreen({
       {toastMessage ? (
         <Toast message={toastMessage} bottomOffset={spacing[24]} onHide={hideToastMessage} />
       ) : null}
-      {evidenceSubject && !isEvidenceSheetHidden ? (
-        <EvidenceSheet
-          key={evidenceSubject.subjectId}
-          subject={evidenceSubject}
-          onOpenDocument={(item) => handleEvidenceDocumentOpen(evidenceSubject, item)}
-          onClose={() => setEvidenceSubject(null)}
-        />
-      ) : null}
+      {evidenceOpener.sheet}
     </SafeAreaView>
   );
 }

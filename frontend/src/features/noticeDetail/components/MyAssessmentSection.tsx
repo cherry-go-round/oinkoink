@@ -38,7 +38,8 @@ interface MyAssessmentSectionProps {
   onTrackCardLayout: (event: LayoutChangeEvent) => void;
   onTrackChangePress: () => void;
   onInputPress: (linkAction: LinkAction | null) => void;
-  onEvidencePress: (target: EvidenceTarget) => void;
+  /** 「공고문에서 확인하기 ›」. 공고문 파일이 없는 공고는 넘기지 않아 링크를 그리지 않는다(-813) */
+  onEvidencePress?: (target: EvidenceTarget) => void;
   onDirectCheckChange: (conditionId: string, checked: boolean) => void;
   onNoticeOpenPress: () => void;
   onAnalysisRetryPress: () => void;

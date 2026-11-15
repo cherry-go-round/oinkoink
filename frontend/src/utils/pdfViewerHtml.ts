@@ -1,10 +1,11 @@
 // 원문 뷰어(PdfViewer)가 WebView·iframe에 띄우는 HTML. pdf.js로 PDF를 그리고 형광펜을 얹는다.
 //
 // 앱 → 뷰어 메시지(PdfViewerCommand)
-//   open  : PDF 데이터와 처음 보여 줄 쪽·형광펜·색. 한 번만 보낸다.
-//   focus : 다른 근거로 바꿀 때. 그 쪽으로 이동하고 형광펜을 다시 칠한다.
-// 형광펜이 있으면 형광펜 너비가 화면을 거의 채우도록 쪽을 넓혀(최대 2.5배) 가운데로 보인다.
-//   color : 형광펜 색만 바꾼다.
+//   open      : PDF 데이터와 처음 보여 줄 쪽·해당 부분·가림 여부. 한 번만 보낸다.
+//   focus     : 다른 근거로 바꿀 때. 그 쪽으로 이동하고 해당 부분을 다시 잡는다.
+//   spotlight : 해당 부분 밖 가림을 켜고 끈다(-813). 끄면 아무 표시 없는 원본이다.
+// 해당 부분이 있으면 그 너비가 화면을 거의 채우도록 쪽을 넓혀(최대 2.5배) 가운데로 보이고, 밖을 어둡게 가린다.
+// 두 번 탭(웹은 더블클릭)하면 누른 자리를 2배로 확대하고, 다시 두 번 탭하면 처음 배율로 돌아간다.
 // 뷰어 → 앱 메시지(PdfViewerEvent)
 //   ready  : HTML이 준비돼 open을 받을 수 있다.
 //   loaded : PDF를 열었다. 전체 쪽 수.
@@ -22,12 +23,10 @@ export type PdfBox = readonly [number, number, number, number];
 
 export interface PdfHighlight {
   pageIndex: number;
-  /** 칠할 상자. 비어 있으면 그 쪽으로 이동만 한다. */
+  /** 해당 부분 상자. 비어 있으면 그 쪽으로 이동만 하고 가리지 않는다. */
   boxes: readonly PdfBox[];
-  /** 상자 안에서 이 문구를 찾으면 문구만 줄 단위로 칠한다. 못 찾으면 상자를 칠한다. */
+  /** 상자 안에서 이 문구를 찾으면 문구가 있는 줄만 해당 부분으로 잡는다. 못 찾으면 상자 전체다. */
   focusText: string | null;
-  /** 상자 왼쪽 위에 붙일 글자. 표 전체 상자일 때 'N행'. */
-  label: string | null;
 }
 
 export type PdfViewerCommand =
@@ -36,10 +35,10 @@ export type PdfViewerCommand =
       data: string | ArrayBuffer; // 앱은 base64 문자열, 웹은 ArrayBuffer
       pageIndex: number;
       highlight: PdfHighlight | null;
-      color: string;
+      isSpotlightOn: boolean;
     }
   | { type: 'focus'; pageIndex: number; highlight: PdfHighlight | null }
-  | { type: 'color'; color: string };
+  | { type: 'spotlight'; isOn: boolean };
 
 export type PdfViewerEvent =
   | { type: 'ready' }
@@ -49,8 +48,8 @@ export type PdfViewerEvent =
 
 export interface PdfViewerTheme {
   backgroundColor: string;
-  labelColor: string;
-  labelTextColor: string;
+  /** 해당 부분 밖을 덮는 색(rgba) */
+  dimColor: string;
 }
 
 /** 뷰어 → 앱 메시지를 읽는다. 다른 출처의 메시지면 null. */
@@ -82,18 +81,17 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
 <meta id="viewport" name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=4, user-scalable=yes" />
 <style>
   html, body { margin: 0; padding: 0; background: ${theme.backgroundColor}; }
-  body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-  #doc { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 24px; }
+  /* manipulation: 두 손가락 확대·스크롤은 두고 브라우저의 두 번 탭 확대만 막는다(두 번 탭은 아래에서 직접 처리) */
+  body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  #doc { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 8px 0 24px; }
   .page { position: relative; width: 100%; background: #fff; overflow: hidden; }
   .page canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .layer { position: absolute; inset: 0; pointer-events: none; }
-  .hl { position: absolute; background: var(--hl-color); opacity: 0.85; mix-blend-mode: multiply; border-radius: 1px; }
-  .hl-label { position: absolute; transform: translateY(-100%); padding: 1px 6px; border-radius: 4px 4px 0 0;
-    background: ${theme.labelColor}; color: ${theme.labelTextColor}; font: 600 11px/16px sans-serif; white-space: nowrap; }
+  /* 해당 부분만 비우고 나머지(쪽 바깥·쪽 사이·다른 쪽)를 위·아래·왼쪽·오른쪽 네 판으로 덮는다 */
+  .dim { position: absolute; display: none; z-index: 2; pointer-events: none; background: ${theme.dimColor}; }
 </style>
 </head>
 <body>
-<div id="doc"></div>
+<div id="doc"><div class="dim"></div><div class="dim"></div><div class="dim"></div><div class="dim"></div></div>
 <script>
 (function () {
   var CHANNEL = '${PDF_VIEWER_CHANNEL}';
@@ -102,9 +100,12 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
   // 형광펜으로 이동할 때 넓히는 배율. 형광펜 너비가 화면의 94%쯤 되게 하되 2.5배를 넘기지 않는다.
   var MAX_FOCUS_ZOOM = 2.5;
   var FOCUS_FILL = 0.94;
+  var MAX_TAP_ZOOM = 4;
+  var SPOT_PADDING = 4;
   var docEl = document.getElementById('doc');
+  var dimEls = Array.prototype.slice.call(document.querySelectorAll('.dim'));
   var viewportMeta = document.getElementById('viewport');
-  var state = { lib: null, pdf: null, pages: [], visible: new Set(), zoom: 1, layoutZoom: 1, highlight: null, currentPage: -1 };
+  var state = { lib: null, pdf: null, pages: [], visible: new Set(), zoom: 1, layoutZoom: 1, baseZoom: 1, highlight: null, spot: null, isSpotlightOn: true, currentPage: -1 };
 
   function send(message) {
     message.channel = CHANNEL;
@@ -123,7 +124,7 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
     if (!message || message.channel !== CHANNEL) return;
     if (message.type === 'open') openDocument(message);
     else if (message.type === 'focus') focusHighlight(message.pageIndex, message.highlight);
-    else if (message.type === 'color') setColor(message.color);
+    else if (message.type === 'spotlight') setSpotlight(message.isOn);
   }
   window.addEventListener('message', receive);
   document.addEventListener('message', receive); // Android WebView는 document로 온다
@@ -147,12 +148,45 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
     return new Uint8Array(data);
   }
 
-  function setColor(color) {
-    document.documentElement.style.setProperty('--hl-color', color);
+  function setSpotlight(isOn) {
+    state.isSpotlightOn = isOn;
+    placeSpot();
   }
 
+  // 해당 부분 상자를 #doc 기준 픽셀로 옮긴다. 쪽 너비가 바뀔 때마다(확대·화면 회전) 다시 부른다.
+  function placeSpot() {
+    if (!state.spot || !state.isSpotlightOn) {
+      dimEls.forEach(function (dim) { dim.style.display = 'none'; });
+      return;
+    }
+    var el = state.spot.page.el;
+    var box = state.spot.box;
+    var width = docEl.offsetWidth;
+    var height = docEl.scrollHeight;
+    var left = Math.max(0, el.offsetLeft + box[0] * el.offsetWidth - SPOT_PADDING);
+    var top = Math.max(0, el.offsetTop + box[1] * el.offsetHeight - SPOT_PADDING);
+    var right = Math.min(width, el.offsetLeft + box[2] * el.offsetWidth + SPOT_PADDING);
+    var bottom = Math.min(height, el.offsetTop + box[3] * el.offsetHeight + SPOT_PADDING);
+    // 위 · 아래 · 왼쪽 · 오른쪽 [x, y, 너비, 높이]
+    var rects = [
+      [0, 0, width, top],
+      [0, bottom, width, height - bottom],
+      [0, top, left, bottom - top],
+      [right, top, width - right, bottom - top],
+    ];
+    dimEls.forEach(function (dim, index) {
+      var rect = rects[index];
+      dim.style.left = rect[0] + 'px';
+      dim.style.top = rect[1] + 'px';
+      dim.style.width = Math.max(0, rect[2]) + 'px';
+      dim.style.height = Math.max(0, rect[3]) + 'px';
+      dim.style.display = 'block';
+    });
+  }
+  window.addEventListener('resize', placeSpot);
+
   function openDocument(message) {
-    setColor(message.color);
+    state.isSpotlightOn = message.isSpotlightOn;
     loadLibrary()
       .then(function (lib) {
         return lib.getDocument({ data: toBytes(message.data), cMapUrl: BASE + 'cmaps/', cMapPacked: true }).promise;
@@ -182,12 +216,9 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
       el.className = 'page';
       el.dataset.index = String(index);
       el.style.aspectRatio = viewport.width + ' / ' + viewport.height;
-      var layer = document.createElement('div');
-      layer.className = 'layer';
-      el.appendChild(layer);
       docEl.appendChild(el);
       observer.observe(el);
-      return { pdfPage: pdfPage, width: viewport.width, height: viewport.height, el: el, layer: layer, canvas: null, renderedScale: 0, task: null };
+      return { pdfPage: pdfPage, width: viewport.width, height: viewport.height, el: el, canvas: null, renderedScale: 0, task: null };
     });
   }
 
@@ -218,7 +249,7 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
       .then(function () {
         // 다 그린 뒤 바꿔 끼워 다시 그리는 동안 빈 화면이 보이지 않게 한다.
         if (page.canvas) page.canvas.remove();
-        page.el.insertBefore(canvas, page.layer);
+        page.el.appendChild(canvas);
         page.canvas = canvas;
         page.renderedScale = scale;
       })
@@ -277,10 +308,12 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
 
   function focusHighlight(pageIndex, highlight) {
     state.highlight = highlight;
-    state.pages.forEach(function (page) { page.layer.innerHTML = ''; });
+    state.spot = null;
+    placeSpot();
     var page = state.pages[pageIndex];
     if (!page) return Promise.resolve();
     if (!highlight || highlight.boxes.length === 0) {
+      state.baseZoom = 1;
       setLayoutZoom(1);
       scrollToBox(page, null);
       return Promise.resolve();
@@ -288,32 +321,13 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
     var findText = highlight.focusText ? findTextBoxes(page, highlight.focusText, unionBox(highlight.boxes)) : Promise.resolve([]);
     return findText.then(function (textBoxes) {
       if (state.highlight !== highlight) return; // 그새 다른 근거로 바뀜
-      var boxes = textBoxes.length > 0 ? textBoxes : highlight.boxes;
-      boxes.forEach(function (box) { addBox(page.layer, box); });
-      if (highlight.label && textBoxes.length === 0) addLabel(page.layer, highlight.boxes[0], highlight.label);
-      var union = unionBox(boxes);
-      setLayoutZoom(Math.min(MAX_FOCUS_ZOOM, Math.max(1, FOCUS_FILL / Math.max(union[2] - union[0], 0.01))));
+      var union = unionBox(textBoxes.length > 0 ? textBoxes : highlight.boxes);
+      state.baseZoom = Math.min(MAX_FOCUS_ZOOM, Math.max(1, FOCUS_FILL / Math.max(union[2] - union[0], 0.01)));
+      state.spot = { page: page, box: union };
+      setLayoutZoom(state.baseZoom);
+      placeSpot();
       scrollToBox(page, union);
     });
-  }
-
-  function addBox(layer, box) {
-    var el = document.createElement('div');
-    el.className = 'hl';
-    el.style.left = box[0] * 100 + '%';
-    el.style.top = box[1] * 100 + '%';
-    el.style.width = (box[2] - box[0]) * 100 + '%';
-    el.style.height = (box[3] - box[1]) * 100 + '%';
-    layer.appendChild(el);
-  }
-
-  function addLabel(layer, box, text) {
-    var el = document.createElement('div');
-    el.className = 'hl-label';
-    el.textContent = text;
-    el.style.left = box[0] * 100 + '%';
-    el.style.top = box[1] * 100 + '%';
-    layer.appendChild(el);
   }
 
   function unionBox(boxes) {
@@ -331,7 +345,40 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
       viewportMeta.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=' + (1 / zoom).toFixed(3) + ', maximum-scale=4, user-scalable=yes');
     }
     state.visible.forEach(renderPage); // 넓어진 너비에 맞춰 선명하게 다시 그린다
+    placeSpot();
   }
+
+  // 두 번 탭: 처음 배율이면 누른 자리를 가운데로 2배, 이미 키웠으면 처음 배율로 돌아간다(-813).
+  var lastTap = null;
+  var lastToggleAt = 0;
+  function toggleZoomAt(clientX, clientY) {
+    var now = Date.now();
+    if (now - lastToggleAt < 500) return; // 터치 뒤 따라오는 dblclick을 한 번 더 받지 않는다
+    lastToggleAt = now;
+    var isZoomed = state.layoutZoom > state.baseZoom + 0.01;
+    var fx = (window.scrollX + clientX) / docEl.offsetWidth;
+    var fy = (window.scrollY + clientY) / docEl.offsetHeight;
+    setLayoutZoom(isZoomed ? state.baseZoom : Math.min(MAX_TAP_ZOOM, state.baseZoom * 2));
+    var x = fx * docEl.offsetWidth - (isZoomed ? clientX : window.innerWidth / 2);
+    var y = fy * docEl.offsetHeight - (isZoomed ? clientY : window.innerHeight / 2);
+    window.scrollTo(Math.max(0, x), Math.max(0, y));
+    schedulePageCheck();
+  }
+  document.addEventListener('touchend', function (event) {
+    if (event.touches.length > 0 || event.changedTouches.length !== 1) return;
+    var touch = event.changedTouches[0];
+    var now = Date.now();
+    if (lastTap && now - lastTap.at < 300 && Math.abs(touch.clientX - lastTap.x) < 30 && Math.abs(touch.clientY - lastTap.y) < 30) {
+      lastTap = null;
+      event.preventDefault();
+      toggleZoomAt(touch.clientX, touch.clientY);
+      return;
+    }
+    lastTap = { at: now, x: touch.clientX, y: touch.clientY };
+  }, { passive: false });
+  document.addEventListener('dblclick', function (event) {
+    toggleZoomAt(event.clientX, event.clientY);
+  });
 
   // 형광펜이 시트에 가리지 않게 화면 위쪽 1/3쯤, 가로로는 가운데 오도록 스크롤한다.
   function scrollToBox(page, box) {

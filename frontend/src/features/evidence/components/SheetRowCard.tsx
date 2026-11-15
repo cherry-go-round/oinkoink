@@ -10,7 +10,7 @@ import type { EvidenceItem } from '../types';
 
 interface SheetRowCardProps {
   item: EvidenceItem;
-  /** '파일 내려받기'. 원본 파일을 A9 주소로 내려받는다 */
+  /** 「다운로드」(남색). 원본 파일을 A9 주소로 내려받는다(-813) */
   onDownloadPress: () => void;
 }
 
@@ -47,7 +47,7 @@ export function SheetRowCard({ item, onDownloadPress }: SheetRowCardProps) {
           </View>
         ))}
       </View>
-      <Button label="파일 내려받기" variant="light" size="medium" onPress={onDownloadPress} />
+      <Button label="다운로드" size="medium" onPress={onDownloadPress} />
     </View>
   );
 }

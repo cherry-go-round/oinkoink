@@ -54,7 +54,8 @@ const AGE_ITEM: EvidenceItem = {
   focusText: '① 19세 이상 39세 이하인 사람 (1986.10.03. ~ 2007.10.02. 출생자)',
 };
 
-// 가짜 값: 중복신청 제한 조항(A8 DUPLICATE_RESTRICTION, -333). 위치는 문장 단위라 좌표가 없다.
+// 가짜 값: 중복신청 제한 조항(A8 DUPLICATE_RESTRICTION, -333). 웹 목에서 가림·확대를 보려고 8쪽에 상자를 넣었다(-813, 실제 위치 아님).
+// 상자 안에서 focusText를 찾으면 그 줄만, 못 찾으면 상자 전체가 해당 부분이다.
 const DUPLICATE_RESTRICTION_ITEM: EvidenceItem = {
   evidenceId: 'C-mock-duplicate-01',
   role: 'BODY',
@@ -63,7 +64,7 @@ const DUPLICATE_RESTRICTION_ITEM: EvidenceItem = {
   sectionLabel: '유의사항',
   quote:
     '서류제출 대상자로 서류를 제출한 경우 예비입주자 순번 발표 시까지 동일 유형의 타 매입임대주택 공고에 신청할 수 없습니다.',
-  location: { precision: 'PAGE', pageIndex: 7 },
+  location: { precision: 'COORDS', pageIndex: 7, highlights: [[0.08, 0.56, 0.92, 0.62]] },
   openAction: 'PDF_VIEWER',
   focusText: '동일 유형의 타 매입임대주택 공고에 신청할 수 없습니다',
 };
@@ -74,13 +75,13 @@ function listEvidence(items: EvidenceItem[]): EvidenceList {
 
 /**
  * 근거 대상(`subjectType:subjectId`)별 mock 응답. Figma 섹션 `520:548`의 프레임과 맞춘 모양이다.
- * 키는 공고 상세 기본 시나리오(우선공급 청년)에서 「공고문에서 보기」가 보이는 자리로 골랐다.
+ * 키는 공고 상세 기본 시나리오(우선공급 청년)에서 「공고문에서 확인하기」가 보이는 자리로 골랐다.
  * 그래서 조건 이름과 근거 내용이 맞지 않을 수 있다(모양 확인용).
  * 표에 없는 대상은 기본 근거(`525:640` 연령 조항 1개, 좌표)를 돌려준다.
  */
 const MOCK_EVIDENCES: Record<string, EvidenceList> = {
   // `533:811` 근거 시트(근거 여러 개), `640:772` B 선택.
-  // 충족한 공통 조건은 지금 화면에 「공고문에서 보기」가 없어 열리지 않는다. 링크가 생기면 쓴다.
+  // 충족한 공통 조건은 지금 화면에 「공고문에서 확인하기」가 없어 열리지 않는다. 링크가 생기면 쓴다.
   'CONDITION:R-homeless': {
     ...listEvidence([
       {

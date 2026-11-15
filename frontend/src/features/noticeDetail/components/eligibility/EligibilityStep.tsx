@@ -26,7 +26,8 @@ interface EligibilityStepProps {
   /** 다음 단계가 있으면 false. 세로선을 이어 그린다 */
   isLast?: boolean;
   onInputPress: (condition: EligibilityCondition) => void;
-  onEvidencePress: (target: EvidenceTarget) => void;
+  /** 「공고문에서 확인하기 ›」. 공고문 파일이 없는 공고는 넘기지 않아 링크를 그리지 않는다(-813) */
+  onEvidencePress?: (target: EvidenceTarget) => void;
   /** 직접 확인 줄 「해당 없음」 체크·체크 풀기(-485) */
   onDirectCheckChange: (condition: EligibilityCondition, checked: boolean) => void;
   onNoticeOpen: () => void;

@@ -78,7 +78,7 @@ describe('RentAmountBox', () => {
     expect(screen.getAllByText('공고 미기재')).toHaveLength(2);
     expect(screen.queryByText('공고문에 금액이 없어요. 공급기관에 확인해 주세요.')).toBeNull();
     expect(screen.queryByText('보증금 전환')).toBeNull();
-    expect(screen.queryByText('공고문에서 보기')).toBeNull();
+    expect(screen.queryByText('공고문에서 확인하기')).toBeNull();
   });
 
   it.each<RentValueStatus>(['INDIVIDUAL_NOTICE', 'UNVERIFIED'])(
@@ -88,7 +88,7 @@ describe('RentAmountBox', () => {
 
       expect(screen.queryByText('보증금 전환')).toBeNull();
       expect(screen.queryByText('공급기관이 금액을 따로 알려 줘요.')).toBeNull();
-      expect(screen.getByText('공고문에서 보기')).toBeTruthy();
+      expect(screen.getByText('공고문에서 확인하기')).toBeTruthy();
     },
   );
 
@@ -98,7 +98,7 @@ describe('RentAmountBox', () => {
     expect(screen.getByText('5,340만 원')).toBeTruthy();
     expect(screen.queryByText('보증금 전환')).toBeNull();
     expect(screen.queryByText('공고문에서 확인해 주세요.')).toBeNull();
-    expect(screen.getByText('공고문에서 보기')).toBeTruthy();
+    expect(screen.getByText('공고문에서 확인하기')).toBeTruthy();
   });
 
   it('전환 규정이 없으면(NO_RULE) 보증금 전환 칸을 뺀다(-780)', () => {
