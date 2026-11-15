@@ -3,6 +3,7 @@ package com.oinkoink.domain.notice.document.infrastructure;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -132,6 +133,27 @@ public class JdbcNoticeEvidenceQueryRepository implements NoticeEvidenceQueryRep
             .param("ownerId", ownerId)
             .query((rs, _) -> rs.getString("source_clause_id"))
             .list();
+    }
+
+    @Override
+    public Map<String, Integer> countTableRows(long noticeVersionId, Collection<String> tableClauseIds) {
+        if (tableClauseIds.isEmpty()) {
+            return Map.of();
+        }
+        return jdbcClient.sql("""
+                select regexp_replace(c.source_clause_id, '-r[0-9]+$', '') as table_id,
+                    count(distinct c.source_clause_id) as row_count
+                from housing.source_evidence c
+                where c.notice_version_id = :noticeVersionId and c.source_clause_id ~ '-r[0-9]+$'
+                    and regexp_replace(c.source_clause_id, '-r[0-9]+$', '') in (:tableIds)
+                group by 1
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .param("tableIds", List.copyOf(tableClauseIds))
+            .query((rs, _) -> Map.entry(rs.getString("table_id"), rs.getInt("row_count")))
+            .list()
+            .stream()
+            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     private NoticeFile toFile(ResultSet rs) throws SQLException {

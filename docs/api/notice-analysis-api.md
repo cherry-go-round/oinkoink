@@ -2187,7 +2187,7 @@ A8은 **항상 현재 공고 버전**으로 찾는다(-352). 공고 데이터라
 ### BE 구현(-301)
 
 - 근거 조항은 `source_evidence`, 문서는 `notice_document`. 같은 조항은 한 번만
-- `items` 거르기와 순서(-464): 문서가 처음 나온 순서, 쪽 순서로 놓는다. 다른 근거가 남을 때 제목뿐인 조항을 빼고, 쪽이 넘어가며 갈린 같은 표 행은 내용이 많은 행만 남기며, 다른 근거에 통째로 들어 있는 조항을 뺀다(엑셀 행 제외). 저장된 근거는 그대로이고 `items`가 비는 일은 없다
+- `items` 거르기와 순서(-464): 문서가 처음 나온 순서, 쪽 순서로 놓는다. 다른 근거가 남을 때 제목뿐인 조항을 빼고, 쪽이 넘어가며 갈린 같은 표 행은 내용이 많은 행만 남기며, 다른 근거에 통째로 들어 있는 조항을 뺀다(엑셀 행 제외). 같은 표의 표 전체와 행이 함께 걸리면 표마다 하나로 고른다(-694): 표+일부 행이면 그 행만, 표+모든 행이면 표만, 모든 행만이면 표 하나. 저장된 근거는 그대로이고 `items`가 비는 일은 없다
 - 각 응답의 `evidenceCount`는 저장된 근거 수이고 근거 유무 표시에만 쓴다. 시트에 보이는 개수는 `items` 수라 다를 수 있다(-464)
 - A7: 판정 기록의 그 신청 구분에서 `CONDITION`·`POST_APPLY_CONDITION` → 조건(`rule_id` = `conditionId`, 계약·입주 단계면 `POST_APPLY_CONDITION`만)의 `evidence_clause_ids`, `RANK` → 순위의 `evidence_clause_ids`, `POINTS_ITEM` → 가점 항목(-275부터 `item_code` = A4 `itemId`)의 `evidence_clause_ids`. 근거는 기록의 공고 버전 조항이고, 그 버전이 지금 버전이 아니면 `isPreviousNotice: true`
 - A8: `TRACK` → `evidence_link`(`apply_track`), `SELECTION_METHOD` → 선정 방식 `evidence_clause_ids`, `RENT_CONDITION` → `evidence_link`(`rent_condition`). 그 대상이 지금 버전에 없으면 `404 SUBJECT_NOT_FOUND`

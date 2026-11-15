@@ -6,7 +6,9 @@ import static org.mockito.Mockito.when;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -68,6 +70,23 @@ class NoticeEvidenceLocationTest {
         assertThat(excel.openAction()).isEqualTo("EXTERNAL_LINK");
         assertThat(page.pageLabel()).isEqualTo("8");
         assertThat(page.location().precision()).isEqualTo("PAGE");
+    }
+
+    @Test
+    void tableWithSomeRowsShowsOnlyThoseRows() {
+        // -694: 표 5행 중 1행이 같은 근거로 함께 걸리면 그 행만 보인다
+        when(noticeQuery.findVersion(OLD_VERSION)).thenReturn(Optional.of(version(OLD_VERSION)));
+        when(noticeQuery.findCurrentVersion("N-1")).thenReturn(Optional.of(version(OLD_VERSION)));
+        when(evidenceQuery.countTableRows(OLD_VERSION, Set.of("C-0027")))
+            .thenReturn(Map.of("C-0027", 5));
+        NoticeFile pdf = new NoticeFile("DOC-1", "NOTICE", "PDF", null, "공고.pdf", "raw/a.pdf", null, "https://x");
+        when(evidenceQuery.findClauses(OLD_VERSION, List.of("C-0027-r003"))).thenReturn(List.of(
+            new EvidenceClause("C-0027-r003", pdf,
+                new Locator("PDF_TABLE_ROW", 4, null, null, 1, 3, "WORDS", null), List.of(), "주택형: 26A | 30호")));
+
+        EvidencesResponse response = service.createEvidences(OLD_VERSION, List.of("C-0027", "C-0027-r003"));
+
+        assertThat(response.items()).extracting(Item::evidenceId).containsExactly("C-0027-r003");
     }
 
     private static NoticeVersion version(long id) {
