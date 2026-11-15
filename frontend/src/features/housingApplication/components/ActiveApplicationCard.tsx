@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
@@ -24,6 +24,7 @@ import { MultipleApplicationNoticeBar } from '@/features/multipleApplication/com
 import { getFallbackFlow, getHouseText, getShownStatus } from '../cardText';
 import type { DocumentProgressSummary } from '../documentProgress';
 import { useDocumentProgress } from '../hooks/useDocumentProgress';
+import { isNextTaskOpenable } from '../nextTaskScreen';
 import type { ApplicationListItem } from '../types';
 import { AgencyLogo } from './AgencyLogo';
 import { StatusSteps } from './StatusSteps';
@@ -96,9 +97,27 @@ export function ActiveApplicationCard({
     router.push({ pathname: '/announcements/[id]', params: { id: noticeId } });
   }
 
-  // 다음 할 일 상자. 할 일 화면이 생기기 전까지는 할 일·서류·제출 기록이 있는 신청 상세로 간다(-804 전까지).
   function openDetail() {
     router.push(`/applications/${application.id}`);
+  }
+
+  function openTasks() {
+    router.push({
+      pathname: '/applications/[applicationId]/tasks',
+      params: { applicationId: application.id },
+    });
+  }
+
+  /**
+   * 다음 할 일 상자를 눌렀을 때. 할 일 화면을 여는 상태만 누를 수 있다(11/16 결정, -804).
+   * 기다리기 상태는 화면에서 할 수 있는 일이 상태 바꾸기뿐이라 null이고, 상자는 글자만 보인다.
+   * 상태 모름은 화면 대신 지금처럼 진행 단계 수정 팝오버를 연다.
+   */
+  function getNextTaskPress(): (() => void) | null {
+    if (isUnknown) {
+      return openMenu;
+    }
+    return isNextTaskOpenable(application.status) ? openTasks : null;
   }
 
   function openMenu() {
@@ -116,6 +135,8 @@ export function ActiveApplicationCard({
     setMenuAnchor(null);
     onTerminate(application.id, reason);
   }
+
+  const nextTaskPress = getNextTaskPress();
 
   return (
     // 카드 빈 곳을 누르면 공고 상세로 간다. 안에 「수정」 같은 버튼이 있어 카드 자체는 접근성 요소로 묶지 않고
@@ -170,12 +191,8 @@ export function ActiveApplicationCard({
       />
 
       {nextTask && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityHint={isUnknown ? '진행 단계 고르기' : '할 일 보기'}
-          onPress={isUnknown ? openMenu : openDetail}
-          style={styles.nextTask}
-        >
+        // 누를 수 없는 상태는 Pressable로 두면 웹에서 tabindex가 남아 키보드 초점이 빈 상자에 멈춘다.
+        <NextTaskBox onPress={nextTaskPress} hint={isUnknown ? '진행 단계 고르기' : '할 일 보기'}>
           <View style={styles.nextTaskHeader}>
             <Text style={styles.nextTaskHeaderLabel}>다음 할 일</Text>
             {nextTask.daysLeft !== null && (
@@ -190,7 +207,9 @@ export function ActiveApplicationCard({
             ) : (
               <Text style={styles.nextTaskTitle}>{nextTask.title}</Text>
             )}
-            {!isUnknown && <Icon name="chevron-right" size={18} color={colors.iconInactive} />}
+            {!isUnknown && nextTaskPress !== null && (
+              <Icon name="chevron-right" size={18} color={colors.iconInactive} />
+            )}
           </View>
           {isUnknown && (
             <Text style={styles.dueLine}>현재 단계를 알려 주면 다음 할 일을 안내해요</Text>
@@ -203,7 +222,7 @@ export function ActiveApplicationCard({
               {documentParts?.count && <Text style={styles.dueCount}>{documentParts.count}</Text>}
             </Text>
           )}
-        </Pressable>
+        </NextTaskBox>
       )}
 
       {noticeBar !== null && (
@@ -224,6 +243,34 @@ export function ActiveApplicationCard({
           onClose={() => setMenuAnchor(null)}
         />
       )}
+    </Pressable>
+  );
+}
+
+/**
+ * 다음 할 일 회색 상자. 누를 곳이 있으면 버튼, 없으면 글자만 보이는 칸이다(11/16 결정, -804).
+ * 누를 수 없을 때 Pressable을 그대로 두면 웹에서 tabindex가 남아 키보드 초점이 빈 상자에 멈춘다.
+ */
+function NextTaskBox({
+  onPress,
+  hint,
+  children,
+}: {
+  onPress: (() => void) | null;
+  hint: string;
+  children: ReactNode;
+}) {
+  if (onPress === null) {
+    return <View style={styles.nextTask}>{children}</View>;
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={hint}
+      onPress={onPress}
+      style={styles.nextTask}
+    >
+      {children}
     </Pressable>
   );
 }
