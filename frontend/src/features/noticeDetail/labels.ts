@@ -1,6 +1,7 @@
 // 판정 코드를 화면 문구로 바꾼다. API는 코드만 주고 문장은 FE가 만든다(명세 v0.3).
 
 import { AGENCY_LABELS } from '@/features/notice/labels';
+import { ADDITIONAL_FIELDS } from '@/features/profile/additionalFields';
 import type { AgencyCode, ReceiptStatus } from '@/features/notice/types';
 import { formatDotDate, getDayDiff, type DateKey } from '@/utils/date';
 
@@ -113,13 +114,21 @@ export function getAutoTransferText(
   return transferTrack ? `떨어지면 ${getTrackName(transferTrack)}으로 함께 신청돼요` : null;
 }
 
-// 코드 값 → 화면 표기.
+// 코드 값 → 화면 표기. 프로필 질문 선택지에 없는 칸의 코드만 둔다(-808)
 const VALUE_LABELS: Record<string, string> = {
   UNIVERSITY: '대학 재학',
   UNIVERSITY_LEAVE: '대학 휴학',
   EMPLOYED: '직장인',
   JOB_SEEKING: '구직 중',
+  JOB_SEEKER: '구직 중',
+  FOREIGNER: '외국인',
+  OVERSEAS_KOREAN: '재외국민',
+  NONE: '해당 없음',
 };
+
+/** 영문 대문자 코드(`JUNIOR_COLLEGE`). 이름을 못 찾으면 코드 대신 이 말을 보인다 */
+const CODE_VALUE = /^[A-Z][A-Z0-9_]*$/;
+const UNKNOWN_CODE_VALUE = '기타';
 
 // 조건 항목 코드 → 화면 이름(명세 A3 itemCode 목록).
 const ITEM_CODE_LABELS: Record<string, string> = {
@@ -539,7 +548,19 @@ function formatValue(value: ComparisonValue, comparison: Comparison): string {
     }
     return value ? '예' : '아니요';
   }
-  return VALUE_LABELS[value] ?? value;
+  return getCodeValueLabel(value, comparison.field);
+}
+
+/**
+ * 판정 비교 값 코드의 이름(-808). 그 칸의 프로필 질문 선택지 이름(`JUNIOR_COLLEGE` → 「전문대학」)을 먼저 쓰고, 없으면
+ * 화면 표, 그래도 없으면 코드 대신 「기타」다(화면에 영문 코드를 보이지 않는다). 코드가 아닌 값(「경기도」)은 그대로다.
+ */
+function getCodeValueLabel(value: string, field: string): string {
+  const option = ADDITIONAL_FIELDS[field]?.options?.find((item) => item.code === value);
+  if (option) {
+    return option.label;
+  }
+  return VALUE_LABELS[value] ?? (CODE_VALUE.test(value) ? UNKNOWN_CODE_VALUE : value);
 }
 
 function formatNumber(value: number, unit: Comparison['threshold']['unit']): string {
