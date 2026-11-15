@@ -1348,7 +1348,7 @@ export function listRentRowNotes(row: RentConditionRow): string[] {
   return sourceText !== null && !amountTexts.includes(sourceText) ? [sourceText] : [];
 }
 
-/** 추출 조건 키 한 조각(`GROUP=GA`)의 칩 이름. 값은 추출이 자유롭게 지어 알려진 것만 바꾼다(-793). */
+/** 추출 조건 키 한 조각(`GROUP=GA`)의 칩 이름. 값은 추출이 자유롭게 지어 알려진 것만 바꾼다(-793·-807). */
 const RENT_CONDITION_LABELS: Record<string, string> = {
   'GROUP=GA': '「가」군',
   'GROUP=가': '「가」군',
@@ -1359,12 +1359,51 @@ const RENT_CONDITION_LABELS: Record<string, string> = {
   'INCOME=NONE': '소득 없음',
   'INCOME=LE50': '소득 50% 이하',
   'INCOME=GT50_LE100': '소득 50% 초과 100% 이하',
+  'INCOME=RECIPIENT': '수급자',
+  'INCOME=OTHER': '그 외',
+  'HOUSING_BENEFIT=Y': '주거급여수급자',
+  'HOUSING_BENEFIT=N': '주거급여 비수급자',
 };
 
 /**
+ * 공급 대상(`TARGET=…`) 값의 이름(-807). 서로 다른 계층을 한 금액으로 묶은 값은 「/」로 잇는다
+ * (전주1산단 36A 「산업단지근로자, 신혼부부·한부모가족」 한 줄). 「·」는 「신혼부부·한부모」처럼 한 계층 이름 안에만 쓴다.
+ */
+const RENT_TARGET_LABELS: Record<string, string> = {
+  ELDERLY: '고령자',
+  YOUTH: '청년',
+  STUDENT: '대학생',
+  NEWLYWED: '신혼부부',
+  HOUSING_BENEFIT: '주거급여수급자',
+  INDUSTRIAL_WORKER: '산업단지 근로자',
+  YOUTH_INCOME: '청년(소득 있음)',
+  STUDENT_YOUTH_NOINCOME: '대학생/청년(소득 없음)',
+  INDUSTRIAL_WORKER_NEWLYWED: '산업단지 근로자/신혼부부·한부모',
+  // 한글 원값도 줄임말은 같은 이름으로 맞춘다(동탄 958)
+  산단근로자: '산업단지 근로자',
+};
+
+/** 표에 없는 영문 값을 읽을 때 쓰는 말. 한 단어라도 모르면 영문을 보이지 않고 「기타 조건」이다(-807) */
+const RENT_CONDITION_WORDS: Record<string, string> = {
+  ELDERLY: '고령자',
+  YOUTH: '청년',
+  STUDENT: '대학생',
+  NEWLYWED: '신혼부부',
+  INCOME: '소득',
+  NOINCOME: '소득 없음',
+  RECIPIENT: '수급자',
+  INDUSTRIAL: '산업단지',
+  WORKER: '근로자',
+};
+
+const UNKNOWN_RENT_CONDITION = '기타 조건';
+
+/**
  * 같은 주택형에서 금액을 가르는 조건 키(A17 `condition.key`)의 칩 이름(-793).
- * 알려진 키는 사람 말로, `RANK=2,3`은 「2·3순위」, `BAND=1`은 「1구간」, 그 밖은 `=` 뒤 값(밑줄은 띄어쓰기)이다.
- * 조건이 여럿이면(`CHANNEL=ONLINE,RANK=1`) 「 · 」로 잇는다. 전원 대상(null·'ALL')은 '전체'.
+ * 알려진 키는 사람 말로, `RANK=2,3`은 「2·3순위」, `BAND=1`·`INCOME_TIER=1`·`TIER=1`은 「1구간」, `HOUSEHOLD=3`은
+ * 「3인 가구」다. 공급 대상(`TARGET`)은 계층 이름이고, 한글 원값은 쉼표를 「/」로, 「有·無」를 「있음·없음」으로 바꾼다.
+ * 그 밖은 `=` 뒤 값을 흔한 말로 읽고, 영문이 남으면 「기타 조건」이다(화면에 영문 코드를 보이지 않는다, -807).
+ * 조건이 여럿이면(`HOUSING_BENEFIT=Y,HOUSEHOLD=3`) 「 · 」로 잇는다. 전원 대상(null·'ALL')은 '전체'.
  */
 export function getRentConditionLabel(key: string | null): string {
   if (key === null || key === 'ALL') {
@@ -1386,16 +1425,43 @@ function getRentConditionPartLabel(part: string): string {
   if (known) {
     return known;
   }
-  const [name, value = ''] = part.split('=');
+  const [rawName, rawValue = ''] = part.split('=');
+  const name = rawName.trim();
+  const value = rawValue.trim();
   const values = value.split(',').map((item) => item.trim());
-  if (name.trim() === 'RANK') {
+  if (name === 'RANK') {
     return `${values.join('·')}순위`;
   }
-  if (name.trim() === 'BAND') {
+  if (name === 'BAND' || name === 'INCOME_TIER' || name === 'TIER') {
     return `${values.join('·')}구간`;
   }
-  const text = (value || name).replaceAll('_', ' ').trim();
-  return text || part;
+  if (name === 'HOUSEHOLD' && /^\d+$/.test(value)) {
+    return `${value}인 가구`;
+  }
+  if (name === 'CHANNEL' && SCHEDULE_CHANNEL_GROUPS[value]) {
+    return SCHEDULE_CHANNEL_GROUP_LABELS[SCHEDULE_CHANNEL_GROUPS[value]];
+  }
+  if (name === 'TARGET' && RENT_TARGET_LABELS[value]) {
+    return RENT_TARGET_LABELS[value];
+  }
+  return readRentConditionValue(value || name);
+}
+
+/** 표에 없는 값. 한글 원값은 쉼표를 「/」로, 「有·無」를 「있음·없음」으로 맞추고, 영문은 흔한 말로 읽는다 */
+function readRentConditionValue(text: string): string {
+  const korean = text
+    .replaceAll(',', '/')
+    .replaceAll('有', ' 있음')
+    .replaceAll('無', ' 없음')
+    .trim();
+  if (!/[A-Za-z]/.test(korean)) {
+    return korean || UNKNOWN_RENT_CONDITION;
+  }
+  const words = text.split(/[_\s]+/).filter((word) => word !== '');
+  const read = words.map((word) => RENT_CONDITION_WORDS[word.toUpperCase()]);
+  return read.every((word) => word !== undefined) && read.length > 0
+    ? read.join(' ')
+    : UNKNOWN_RENT_CONDITION;
 }
 
 /** 임대조건 행 이름. 단지형은 주택형, 호별형은 주택(동·호), 그 밖은 '공통' */

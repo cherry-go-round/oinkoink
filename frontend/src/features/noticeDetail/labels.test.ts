@@ -237,19 +237,48 @@ describe('보증금 전환(A18)', () => {
 });
 
 describe('금액 조건 칩 이름(-793)', () => {
-  it('알려진 조건 키는 사람 말로, 모르는 키는 값을 그대로 보인다', () => {
+  it('알려진 조건 키는 사람 말로 보인다', () => {
     expect(getRentConditionLabel('GROUP=GA')).toBe('「가」군');
     expect(getRentConditionLabel('GROUP=나')).toBe('「나」군');
     expect(getRentConditionLabel('INCOME=GT50_LE100')).toBe('소득 50% 초과 100% 이하');
     expect(getRentConditionLabel('RANK=2,3')).toBe('2·3순위');
     expect(getRentConditionLabel('BAND=1')).toBe('1구간');
-    expect(getRentConditionLabel('TARGET=산단근로자')).toBe('산단근로자');
-    expect(getRentConditionLabel('TARGET=INDUSTRIAL_WORKER_NEWLYWED')).toBe(
-      'INDUSTRIAL WORKER NEWLYWED',
-    );
-    expect(getRentConditionLabel('CHANNEL=ONLINE,RANK=1')).toBe('ONLINE · 1순위');
+    expect(getRentConditionLabel('CHANNEL=ONLINE,RANK=1')).toBe('인터넷 · 1순위');
     expect(getRentConditionLabel(null)).toBe('전체');
     expect(getRentConditionLabel('ALL')).toBe('전체');
+  });
+
+  // 11/15 서버 현재 공고의 조건 키(-807). 화면에 영문 코드를 보이지 않는다
+  it.each([
+    ['TARGET=ELDERLY', '고령자'],
+    ['TARGET=HOUSING_BENEFIT', '주거급여수급자'],
+    ['TARGET=YOUTH_INCOME', '청년(소득 있음)'],
+    ['TARGET=STUDENT_YOUTH_NOINCOME', '대학생/청년(소득 없음)'],
+    ['TARGET=INDUSTRIAL_WORKER', '산업단지 근로자'],
+    // 전주1산단 36A 「산업단지근로자, 신혼부부·한부모가족」: 둘 중 하나면 같은 금액
+    ['TARGET=INDUSTRIAL_WORKER_NEWLYWED', '산업단지 근로자/신혼부부·한부모'],
+    ['TARGET=NEWLYWED', '신혼부부'],
+    ['TARGET=YOUTH,INCOME=ABSENT', '청년 · 소득 없음'],
+    ['TARGET=대학생,청년(소득無)', '대학생/청년(소득 없음)'],
+    ['TARGET=청년(소득有)', '청년(소득 있음)'],
+    ['TARGET=고령자', '고령자'],
+    ['TARGET=산단근로자', '산업단지 근로자'],
+    ['HOUSING_BENEFIT=Y,HOUSEHOLD=3', '주거급여수급자 · 3인 가구'],
+    ['HOUSING_BENEFIT=N', '주거급여 비수급자'],
+    ['INCOME=RECIPIENT', '수급자'],
+    ['INCOME=OTHER', '그 외'],
+    ['HOUSEHOLD=1', '1인 가구'],
+    ['INCOME_TIER=2', '2구간'],
+    ['TIER=6', '6구간'],
+  ])('%s → %s', (key, label) => {
+    expect(getRentConditionLabel(key)).toBe(label);
+  });
+
+  it('표에 없는 영문 값은 아는 말로 읽고, 모르는 말이 있으면 「기타 조건」이다', () => {
+    expect(getRentConditionLabel('TARGET=YOUTH_NOINCOME')).toBe('청년 소득 없음');
+    expect(getRentConditionLabel('TARGET=SINGLE_PARENT')).toBe('기타 조건');
+    expect(getRentConditionLabel('SUPPLY=Y')).toBe('기타 조건');
+    expect(getRentConditionLabel('FLOOR=고층')).toBe('고층');
   });
 });
 
