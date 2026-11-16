@@ -10,8 +10,18 @@ describe('calculatePyeong', () => {
 });
 
 describe('getHouseTypeAreaLabel', () => {
-  it('㎡ 단위면 이름 그대로다', () => {
-    expect(getHouseTypeAreaLabel('26A', 'm2', 26.37)).toBe('26A');
+  it('㎡ 단위면 앞 숫자를 소수 없는 ㎡로 바꾸고 뒤 글자는 둔다(-844)', () => {
+    expect(getHouseTypeAreaLabel('074.8500', 'm2')).toBe('74㎡');
+    expect(getHouseTypeAreaLabel('059.0000A', 'm2')).toBe('59㎡A');
+    expect(getHouseTypeAreaLabel('26A', 'm2', 26.37)).toBe('26㎡A');
+    expect(getHouseTypeAreaLabel('59.9A', 'm2')).toBe('59㎡A');
+    expect(getHouseTypeAreaLabel('전용 84㎡', 'm2')).toBe('84㎡');
+    expect(getHouseTypeAreaLabel('21A/A-1 (주거약자)', 'm2')).toBe('21㎡A/A-1 (주거약자)');
+  });
+
+  it('㎡ 단위에서도 앞 숫자가 없는 이름은 그대로다', () => {
+    expect(getHouseTypeAreaLabel('공통', 'm2')).toBe('공통');
+    expect(getHouseTypeAreaLabel('101동 203호', 'm2', 59)).toBe('101동 203호');
   });
 
   it('평 단위면 앞 숫자를 평으로 바꾸고 뒤 글자는 둔다', () => {
@@ -21,6 +31,11 @@ describe('getHouseTypeAreaLabel', () => {
     expect(getHouseTypeAreaLabel('36', 'pyeong')).toBe('11평');
     expect(getHouseTypeAreaLabel('59.9A', 'pyeong')).toBe('18평A');
     expect(getHouseTypeAreaLabel('21A/A-1 (주거약자)', 'pyeong')).toBe('6평A/A-1 (주거약자)');
+  });
+
+  it('평 단위도 소수 없는 정수다(-844)', () => {
+    expect(getHouseTypeAreaLabel('074.8500', 'pyeong')).toBe('23평');
+    expect(getHouseTypeAreaLabel('084.9800A', 'pyeong', 84.98)).toBe('26평A');
   });
 
   it('㎡ 글자가 붙은 이름은 ㎡까지 바꾼다', () => {

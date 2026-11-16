@@ -16,9 +16,9 @@ function createPlan(houseType: string | null): FloorPlanItem {
 
 describe('getFloorPlanViewerTitle', () => {
   it('평면도마다 원문 주택형이 달라도 고른 탭 이름으로 같은 제목을 쓴다', () => {
-    expect(getFloorPlanViewerTitle(createPlan('21A/A-1 (주거약자)'), '21A')).toBe('21A 평면도');
+    expect(getFloorPlanViewerTitle(createPlan('21A/A-1 (주거약자)'), '21A')).toBe('21㎡A 평면도');
     expect(getFloorPlanViewerTitle(createPlan('21A/21A-1 (고령자-주거약자용)'), '21A')).toBe(
-      '21A 평면도',
+      '21㎡A 평면도',
     );
   });
 
@@ -32,6 +32,6 @@ describe('getFloorPlanViewerTitle', () => {
   });
 
   it('탭 이름을 모르면 그 평면도의 주택형을 쓴다', () => {
-    expect(getFloorPlanViewerTitle(createPlan('36A'), null)).toBe('36A 평면도');
+    expect(getFloorPlanViewerTitle(createPlan('36A'), null)).toBe('36㎡A 평면도');
   });
 });
