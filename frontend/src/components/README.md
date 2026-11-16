@@ -8,16 +8,16 @@
 
 ## 바텀시트
 
-바텀시트는 새 라이브러리 없이 공통 틀 `components/SheetModal`로 만든다. 뒤 어두운 막(`colors.overlay`)은 서서히 어두워지고 시트만 아래에서 올라온다(`Modal animationType="slide"`는 막까지 같이 올라와 쓰지 않는다). 시트 모양은 `sheetStyle`로 각 시트가 정하고, 시트 안 닫기 버튼은 `children`으로 넘겨받는 `close`를 불러 닫힘 애니메이션을 보인다. 예: 근거 시트(`features/evidence/components/EvidenceSheet`), 신청 유형 시트(`features/noticeDetail/components/TrackSelectSheet`). 내용이 많아 화면 전체를 덮는 것은 `transparent` 없이 전체 화면 `Modal`로 띄운다. 공고 목록 필터 시트는 아래에서 올라오고(`slide`), 관심 지역 선택(`components/InterestRegionSheet`)은 꽉 찬 페이지라 페이드(`fade`)로 바뀐다. 시트는 열 때마다 새로 그려 닫으면 고르던 값을 버리고, 확정 버튼을 눌러야 화면에 반영한다. 입력칸이 있는 시트는 `avoidsKeyboard`를 켜서 키보드 위로 올린다. 키보드 위치는 앱 루트의 `KeyboardProvider`(`react-native-keyboard-controller`)가 알려 주며, Modal 창의 키보드까지 따라가려면 앱 시작부터 켜 둬야 한다. 예: 추가 질문 시트, 자녀 추가 시트(`BottomSheet`의 `avoidsKeyboard`). 통근 장소 추가 시트는 `hooks/useKeyboardHeight`로 따로 띄운다(-746).
+바텀시트는 새 라이브러리 없이 공통 틀 `components/SheetModal`로 만든다. 뒤 어두운 막(`colors.overlay`)은 서서히 어두워지고 시트만 아래에서 올라온다(`Modal animationType="slide"`는 막까지 같이 올라와 쓰지 않는다). 시트 모양은 `sheetStyle`로 각 시트가 정하고, 시트 안 닫기 버튼은 `children`으로 넘겨받는 `close`를 불러 닫힘 애니메이션을 보인다. 예: 근거 시트(`features/evidence/components/EvidenceSheet`), 신청 유형 시트(`features/noticeDetail/components/TrackSelectSheet`). 내용이 많아 화면 전체를 덮는 것은 `transparent` 없이 전체 화면 `Modal`로 띄운다. 공고 목록 필터 시트는 아래에서 올라오고(`slide`), 관심 지역 선택(`components/InterestRegionSheet`)과 시·군·구 하나를 고르는 지역 선택(`form/RegionSelectScreen`)은 꽉 찬 페이지라 페이드(`fade`)로 바뀐다. 두 화면은 왼쪽 시·도·오른쪽 시·군·구 두 칸(`components/RegionColumns`)을 같이 쓴다. 시트는 열 때마다 새로 그려 닫으면 고르던 값을 버리고, 확정 버튼을 눌러야 화면에 반영한다. 입력칸이 있는 시트는 `avoidsKeyboard`를 켜서 키보드 위로 올린다. 키보드 위치는 앱 루트의 `KeyboardProvider`(`react-native-keyboard-controller`)가 알려 주며, Modal 창의 키보드까지 따라가려면 앱 시작부터 켜 둬야 한다. 예: 추가 질문 시트, 자녀 추가 시트(`BottomSheet`의 `avoidsKeyboard`). 통근 장소 추가 시트는 `hooks/useKeyboardHeight`로 따로 띄운다(-746).
 
-손잡이·제목이 있는 기본 시트는 `components/BottomSheet`다(Figma `ON 4-1-1a`). `SheetModal` 위에 손잡이(`colors.sheetHandleStatic`)·제목·아래 여백을 붙인 것으로, 지역 고르기(`form/RegionField`)·자녀 추가·내 정보 저장 확인 시트가 쓴다.
+손잡이·제목이 있는 기본 시트는 `components/BottomSheet`다(Figma `ON 4-1-1a`). `SheetModal` 위에 손잡이(`colors.sheetHandleStatic`)·제목·아래 여백을 붙인 것으로, 자녀 추가·내 정보 저장 확인 시트가 쓴다.
 
 ## 입력 칸 (`form/`, S15P31A303-719)
 
 온보딩·내 정보 수정·추가 질문·로그인·신청 기록 등록이 같이 쓰는 입력 칸이다. 처음엔 온보딩 화면에서 만들었다(Figma ON 화면). 날짜·금액 표기는 `utils/dateInput`·`utils/amount`를 쓴다.
 
 - `FieldBox`·`fieldTextStyle`: 회색 테두리 입력 칸 틀. 아이디·비밀번호 칸도 이것으로 그린다.
-- `DateField`(`YYYY.MM.DD`), `AmountField`(만원 단위 표기), `CountField`(숫자), `RegionField`(누르면 지역 시트): `FieldBox` 위에 만든 칸.
+- `DateField`(`YYYY.MM.DD`), `AmountField`(만원 단위 표기), `CountField`(숫자), `RegionField`(누르면 지역 선택 전체 화면): `FieldBox` 위에 만든 칸.
 - `Checkbox`·`CheckLine`: 체크박스 네모와 체크박스 한 줄(Figma Selection Control `4:32`).
 - `OptionRow`: 큰 선택 줄(Figma Choice Row, 56px).
 - `YesNoCards`: 마스코트가 있는 예/아니오 카드 두 장.

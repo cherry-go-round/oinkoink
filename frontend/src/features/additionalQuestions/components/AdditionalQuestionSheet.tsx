@@ -42,7 +42,7 @@ export function AdditionalQuestionSheet({ sheet }: AdditionalQuestionSheetProps)
   }
 
   const question = getCurrentQuestion(queue);
-  const eyebrow = getSheetEyebrow(question, queue.position, queue.questions.length);
+  const eyebrow = getSheetEyebrow(queue.position, queue.questions.length);
 
   return (
     <SheetModal
@@ -66,7 +66,7 @@ export function AdditionalQuestionSheet({ sheet }: AdditionalQuestionSheetProps)
 
 interface QuestionContentProps {
   question: AdditionalQuestion;
-  eyebrow: string;
+  eyebrow: string | null;
   sheet: QuestionSheetState;
   onClose: () => void;
 }

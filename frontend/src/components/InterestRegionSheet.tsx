@@ -3,12 +3,12 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
-import { ChoiceRow } from '@/components/ChoiceRow';
 import { Icon } from '@/components/Icon';
+import { RegionColumns } from '@/components/RegionColumns';
 import { RemovableChip } from '@/components/RemovableChip';
 import { SearchField } from '@/components/SearchField';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
+import { sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import {
   getRegionLabel,
@@ -107,49 +107,24 @@ export function InterestRegionSheet({
             </ScrollView>
           )}
 
-          <View style={styles.lists}>
-            <ScrollView style={styles.provinceList} contentContainerStyle={styles.listContent}>
-              {regionOptions.map(({ province }) => {
-                const isActive = trimmedQuery === '' && province === activeProvince;
-                return (
-                  <Pressable
-                    key={province}
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected: isActive }}
-                    onPress={() => {
-                      setActiveProvince(province);
-                      setQuery('');
-                    }}
-                    style={[styles.province, isActive && styles.activeProvince]}
-                  >
-                    <Text style={isActive ? styles.activeProvinceLabel : styles.provinceLabel}>
-                      {province}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-
-            <ScrollView style={styles.districtList} contentContainerStyle={styles.listContent}>
-              {visibleRegions.length === 0 ? (
-                <Text style={styles.emptyResult}>검색 결과가 없어요</Text>
-              ) : (
-                visibleRegions.map((region) => (
-                  <ChoiceRow
-                    key={getRegionLabel(region)}
-                    variant="menu"
-                    label={
-                      trimmedQuery === '' && region.district !== null
-                        ? region.district
-                        : getRegionLabel(region)
-                    }
-                    isSelected={selectedRegions.some((item) => isSameRegion(item, region))}
-                    onPress={() => handleRegionPress(region)}
-                  />
-                ))
-              )}
-            </ScrollView>
-          </View>
+          <RegionColumns
+            provinces={regionOptions.map(({ province }) => province)}
+            activeProvince={trimmedQuery === '' ? activeProvince : null}
+            onProvincePress={(province) => {
+              setActiveProvince(province);
+              setQuery('');
+            }}
+            rows={visibleRegions.map((region) => ({
+              key: getRegionLabel(region),
+              label:
+                trimmedQuery === '' && region.district !== null
+                  ? region.district
+                  : getRegionLabel(region),
+              isSelected: selectedRegions.some((item) => isSameRegion(item, region)),
+              onPress: () => handleRegionPress(region),
+            }))}
+            emptyLabel="검색 결과가 없어요"
+          />
         </View>
 
         <View style={[styles.footer, { paddingBottom: spacing[12] + insets.bottom }]}>
@@ -190,7 +165,7 @@ function filterRegionsByQuery(regionOptions: RegionOption[], query: string): Int
   );
 }
 
-// Figma 「관심 지역 선택 · 전체 화면」(`2012:1301`). 두 칸의 줄 높이(44)·간격(2)·위아래 여백(6)을 맞춰 줄이 나란히 온다.
+// Figma 「관심 지역 선택 · 전체 화면」(`2012:1301`). 두 칸은 `RegionColumns`가 그린다.
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -230,49 +205,6 @@ const styles = StyleSheet.create({
   },
   chips: {
     gap: spacing[8],
-  },
-  lists: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: spacing[12],
-  },
-  listContent: {
-    gap: fineSpacing[2],
-    paddingVertical: fineSpacing[6],
-  },
-  provinceList: {
-    flexGrow: 0,
-    width: sizes.provinceListWidth,
-    paddingHorizontal: fineSpacing[6],
-    borderRadius: radius[16],
-    backgroundColor: colors.bgSubtle,
-  },
-  // 긴 시·도 이름(전남광주통합특별시)은 두 줄이 되므로 높이를 고정하지 않는다
-  province: {
-    justifyContent: 'center',
-    minHeight: sizes.choiceRowHeight,
-    paddingHorizontal: spacing[12],
-    borderRadius: radius[10],
-  },
-  activeProvince: {
-    backgroundColor: colors.surface,
-  },
-  provinceLabel: {
-    ...textStyles.body14Medium,
-    color: colors.textSecondary,
-  },
-  activeProvinceLabel: {
-    ...textStyles.body14Bold,
-    color: colors.textAccent,
-  },
-  districtList: {
-    flex: 1,
-  },
-  emptyResult: {
-    ...textStyles.body14Regular,
-    paddingVertical: spacing[16],
-    textAlign: 'center',
-    color: colors.textSecondary,
   },
   footer: {
     gap: spacing[8],

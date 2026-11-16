@@ -21,7 +21,7 @@ const PERIOD_ORDER_MESSAGE = '종료일은 시작일 이후로 입력해 주세�
 interface PeriodQuestionProps {
   question: AdditionalQuestion;
   list: PeriodList;
-  eyebrow: string;
+  eyebrow: string | null;
   errorMessage: string | null;
   isSaving: boolean;
   onSubmit: (answers: SaveAnswerRequest['answers']) => void;
@@ -136,7 +136,7 @@ export function PeriodQuestion({
 interface PeriodFormProps {
   question: AdditionalQuestion;
   list: PeriodList;
-  eyebrow: string;
+  eyebrow: string | null;
   index: number | null;
   item: ListItem | null;
   onSave: (item: ListItem) => void;
