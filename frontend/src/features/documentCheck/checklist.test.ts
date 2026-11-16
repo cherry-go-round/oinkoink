@@ -7,6 +7,7 @@ import {
   groupConditionalDocuments,
   OTHER_CONDITION_GROUP,
   replaceTargetStates,
+  sortDocumentsForList,
   splitDocumentsByDecision,
   summarizeDocument,
 } from './checklist';
@@ -77,9 +78,33 @@ describe('summarizeDocument', () => {
 });
 
 describe('getDocumentSubText·getGroupLabel·getCopiesLabel', () => {
-  it('여러 사람이면 대상 이름, 한 사람이면 필요 이유', () => {
-    expect(getDocumentSubText(document({ targets: PARENTS }))).toBe('부모 1·부모 2');
-    expect(getDocumentSubText(document())).toBe('공고에서 제출하도록 한 서류예요.');
+  it('일반 문장 대신 출처를 쓰고, 여러 사람이면 대상 이름을 앞에 붙인다(-840)', () => {
+    expect(getDocumentSubText(document())).toBe('주민센터·정부24 발급');
+    expect(getDocumentSubText(document({ targets: PARENTS }))).toBe(
+      '부모 1·부모 2 · 주민센터·정부24 발급',
+    );
+  });
+
+  it('공고 원문 조건이 있으면 그 조건을 쓴다', () => {
+    expect(
+      getDocumentSubText(document({ reasonText: '해당자만 제출: 배우자가 외국인인 경우' })),
+    ).toBe('해당자만 제출: 배우자가 외국인인 경우');
+  });
+
+  it('마이데이터만 있으면 마이데이터라고 쓴다', () => {
+    expect(getDocumentSubText(document({ acquireTypes: ['MYMY'] }))).toBe('마이데이터');
+  });
+
+  it('한 목록은 마이데이터로 대체한 서류를 맨 아래로 보낸다', () => {
+    const replaced = document({
+      requirementId: 'DR-M',
+      targets: [target({ state: 'REPLACED_BY_MYMY' })],
+    });
+    const plain = document({ requirementId: 'DR-P' });
+    expect(sortDocumentsForList([replaced, plain]).map((item) => item.requirementId)).toEqual([
+      'DR-P',
+      'DR-M',
+    ]);
   });
 
   it('묶음 이름을 만들고 모르는 코드는 「그 밖의 서류」', () => {

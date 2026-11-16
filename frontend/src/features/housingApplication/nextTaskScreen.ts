@@ -28,11 +28,14 @@ export interface NowTaskChip {
   tone: 'deadline' | 'muted';
 }
 
+/** 칩·기한 줄이 보는 기한. B17 `due`와 공고 행동 `tasks[].due`가 같은 모양이다(일정 이름만 다르다). */
+type DueLike = Pick<NextSchedule, 'dateStatus' | 'point' | 'date' | 'time'>;
+
 /**
  * 강조 상자 오른쪽 칩. 마감이면 「마감 D-7」·「마감 D-day」,
  * 마감이 지났으면 날짜만, 날짜가 없으면 「일정 미정」·「개별 안내」다.
  */
-export function getNowTaskChip(due: NextSchedule | null, today: DateKey): NowTaskChip | null {
+export function getNowTaskChip(due: DueLike | null, today: DateKey): NowTaskChip | null {
   if (due === null) {
     return null;
   }
@@ -67,36 +70,8 @@ export function getNowTaskDueText(due: NextSchedule | null): string | null {
   return due.point === 'END' ? `${dateTime} 마감` : `${dateTime} ${due.sourceLabel}`;
 }
 
-/**
- * 강조 상자 안에 지금 할 일을 여러 줄로 보이는 안내(시안 C 당첨·E 물색형).
- * 한 상태에서 할 일이 여러 개라 상자가 그걸 다 담고, 그래서 이후 할 일 타임라인을 따로 두지 않는다.
- */
-const MULTI_STEP_GUIDES: ReadonlySet<NextTaskGuideCode> = new Set([
-  'SELECT_HOUSE_AND_CONTRACT',
-  'SEARCH_HOUSE',
-]);
-
-export function showsTaskSteps(guide: NextTaskGuideCode): boolean {
-  return MULTI_STEP_GUIDES.has(guide);
-}
-
-/** 이후 할 일 타임라인을 그리는지. 상자가 할 일을 다 담는 안내는 그리지 않는다. */
-export function showsUpcomingList(guide: NextTaskGuideCode): boolean {
-  return !MULTI_STEP_GUIDES.has(guide);
-}
-
-/** 할 일 화면 상자 아래 안내. 신청 상세 카드와 문장이 달라 여기 따로 둔다(시안 C). */
-const SCREEN_NOTES: Partial<Record<NextTaskGuideCode, string>> = {
-  SELECT_HOUSE_AND_CONTRACT: '계약하면 진행 단계를 「계약 완료」로 바꿔 주세요.',
-  SEARCH_HOUSE: '할 일을 마쳐도 진행 단계는 그대로예요. 계약하면 진행 단계를 바꿔 주세요.',
-};
-
-export function getNowTaskNote(guide: NextTaskGuideCode): string | null {
-  return SCREEN_NOTES[guide] ?? null;
-}
-
 /** 할 일 한 건의 기한. 공고 행동의 due는 일정 이름이 없어 날짜·시각만 쓴다. */
-function getTaskDueText(due: NextTask['due']): string | null {
+export function getTaskDueText(due: NextTask['due']): string | null {
   if (due === null || due.dateStatus !== 'FIXED' || due.date === null) {
     return null;
   }
@@ -105,26 +80,80 @@ function getTaskDueText(due: NextTask['due']): string | null {
   return due.point === 'END' ? `${dateTime} 마감` : dateTime;
 }
 
-/** 상자 안 할 일 줄 아래 글자. 기한과 방법을 잇고, 검증하지 못한 행동은 원문을 보라고 안내한다. */
-export function getTaskStepText(task: NextTask): string | null {
-  if (!task.verified) {
-    return '공고문에서 확인';
+const METHOD_LABELS: Partial<Record<string, string>> = {
+  DOC_SUBMIT: '제출 방법',
+  HOUSE_SELECT: '선택 방법',
+};
+
+/**
+ * 상자의 방법 줄. 마감 줄에 붙이면 원문이 길어 줄이 늘어나서(실서버) 따로 한 줄로 둔다(11/16).
+ * 검증하지 못한 행동은 방법을 내리지 않아 null이다.
+ */
+export function getMethodLine(task: NextTask | undefined): string | null {
+  if (!task?.methodText) {
+    return null;
   }
-  return (
-    [getTaskDueText(task.due), task.methodText]
-      .filter((part): part is string => !!part)
-      .join(' · ') || null
-  );
+  return `${METHOD_LABELS[task.actionKind ?? ''] ?? '방법'} · ${task.methodText}`;
 }
 
-/** 「이후 할 일」 줄. 지금 할 일을 뺀 나머지 공고 행동이다. */
-export function getUpcomingTasks(tasks: readonly NextTask[]): NextTask[] {
-  return tasks.filter((task) => !task.current);
+/** 확정 날짜가 오늘보다 앞이면 지난 일이다. 날짜가 없으면 아직 남은 일로 본다. */
+function isPast(due: NextTask['due'], today: DateKey): boolean {
+  return due?.dateStatus === 'FIXED' && due.date !== null && getDayDiff(today, due.date) < 0;
+}
+
+/**
+ * 「지금 할 일」 상자에 둘 공고 행동 하나(11/16 결정: 상자에는 한 가지만).
+ * B17은 당첨이면 동호 선택·계약을, 물색형이면 주택 물색·권리분석·계약을 모두 지금 할 일로 내린다.
+ * 당첨은 기한이 안 지난 것 중 가장 앞(12.20이 지나면 계약이 올라온다), 물색형은 주택 물색을 고른다.
+ * 그 밖의 안내는 안내 제목 한 줄이라 null이다.
+ */
+export function pickNowTask(
+  guide: NextTaskGuideCode,
+  tasks: readonly NextTask[],
+  today: DateKey,
+): NextTask | null {
+  const current = tasks.filter((task) => task.current);
+  if (guide === 'SELECT_HOUSE_AND_CONTRACT') {
+    return current.find((task) => !isPast(task.due, today)) ?? current[current.length - 1] ?? null;
+  }
+  if (guide === 'SEARCH_HOUSE') {
+    return current.find((task) => task.actionKind === 'HOUSE_SEARCH') ?? current[0] ?? null;
+  }
+  return null;
+}
+
+/** 서류 제출 단계가 이미 지난 안내. 이후 할 일에 서류 제출을 다시 적지 않는다. */
+const AFTER_DOCUMENT_GUIDES: ReadonlySet<NextTaskGuideCode> = new Set([
+  'SELECT_HOUSE_AND_CONTRACT',
+  'WAIT_RESERVE_TURN',
+  'SEARCH_HOUSE',
+]);
+
+/**
+ * 「이후 할 일」 줄. 상자에 둔 할 일 뒤의 지금 할 일과 나머지 공고 행동이다.
+ * 끝났거나(`completed`) 기한이 지난 행동, 이미 지난 서류 제출 단계는 뺀다.
+ */
+export function getUpcomingTasks(
+  guide: NextTaskGuideCode,
+  tasks: readonly NextTask[],
+  nowTask: NextTask | null,
+  today: DateKey,
+): NextTask[] {
+  const current = tasks.filter((task) => task.current);
+  const laterCurrent = nowTask === null ? [] : current.slice(current.indexOf(nowTask) + 1);
+  const others = tasks.filter(
+    (task) =>
+      !task.current &&
+      task.completed !== true &&
+      !isPast(task.due, today) &&
+      !(AFTER_DOCUMENT_GUIDES.has(guide) && task.actionKind === 'DOC_SUBMIT'),
+  );
+  return [...laterCurrent, ...others];
 }
 
 /**
  * 「이후 할 일」 줄 아래 작은 글자. 검증하지 못한 공고 행동은 null이고,
- * 그 자리에 컴포넌트가 「공고 원문에서 확인 · 공고 원문 보기 ›」를 그린다.
+ * 그 자리에 컴포넌트가 「공고문에서 확인하기 ›」를 그린다.
  */
 export function getUpcomingTaskDueText(task: NextTask): string | null {
   if (!task.verified) {

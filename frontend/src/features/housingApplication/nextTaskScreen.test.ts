@@ -1,13 +1,12 @@
 import {
+  getMethodLine,
   getNowTaskChip,
   getNowTaskDueText,
-  getNowTaskNote,
-  getTaskStepText,
+  getTaskDueText,
   getUpcomingTaskDueText,
   getUpcomingTasks,
   isNextTaskOpenable,
-  showsTaskSteps,
-  showsUpcomingList,
+  pickNowTask,
 } from './nextTaskScreen';
 import type { NextSchedule, NextTask } from './types';
 
@@ -112,43 +111,62 @@ describe('강조 상자 기한 줄', () => {
   });
 });
 
-describe('상자 안 할 일 줄', () => {
-  test('당첨·물색형은 상자가 할 일을 담고 타임라인을 두지 않는다', () => {
-    expect(showsTaskSteps('SELECT_HOUSE_AND_CONTRACT')).toBe(true);
-    expect(showsTaskSteps('SEARCH_HOUSE')).toBe(true);
-    expect(showsUpcomingList('SELECT_HOUSE_AND_CONTRACT')).toBe(false);
-    expect(showsUpcomingList('SEARCH_HOUSE')).toBe(false);
+describe('상자의 할 일 하나(11/16 결정)', () => {
+  const houseSelect = createTask({
+    taskKey: 'house',
+    actionKind: 'HOUSE_SELECT',
+    title: '동호 선택',
+    current: true,
+    due: { dateStatus: 'FIXED', point: 'END', date: '2026-12-20', time: null },
+  });
+  const contract = createTask({
+    taskKey: 'contract',
+    actionKind: 'CONTRACT_NOTICE',
+    title: '계약',
+    current: true,
+    due: { dateStatus: 'FIXED', point: 'START', date: '2027-01-10', time: null },
   });
 
-  test('서류 제출은 한 줄만 쓰고 타임라인을 둔다', () => {
-    expect(showsTaskSteps('SUBMIT_DOCUMENTS')).toBe(false);
-    expect(showsUpcomingList('SUBMIT_DOCUMENTS')).toBe(true);
+  test('당첨은 기한이 안 지난 것 중 가장 앞(동호 선택)을 고른다', () => {
+    expect(pickNowTask('SELECT_HOUSE_AND_CONTRACT', [houseSelect, contract], TODAY)).toBe(
+      houseSelect,
+    );
   });
 
-  test('기한과 방법을 가운뎃점으로 잇는다', () => {
-    const task = createTask({
-      verified: true,
-      methodText: 'LH청약플러스에서 선택',
-      due: { dateStatus: 'FIXED', point: 'END', date: '2026-12-20', time: null },
+  test('동호 선택 기한이 지나면 계약이 지금 할 일이 된다', () => {
+    expect(pickNowTask('SELECT_HOUSE_AND_CONTRACT', [houseSelect, contract], '2026-12-21')).toBe(
+      contract,
+    );
+  });
+
+  test('물색형은 주택 물색을 고른다', () => {
+    const search = createTask({ taskKey: 'search', actionKind: 'HOUSE_SEARCH', current: true });
+    const rights = createTask({
+      taskKey: 'rights',
+      actionKind: 'RIGHTS_ANALYSIS_REQUEST',
+      current: true,
     });
-    expect(getTaskStepText(task)).toBe('12.20 (일) 마감 · LH청약플러스에서 선택');
+    expect(pickNowTask('SEARCH_HOUSE', [rights, search], TODAY)).toBe(search);
   });
 
-  test('검증하지 못한 행동은 공고문에서 확인이다', () => {
-    expect(getTaskStepText(createTask({ verified: false, methodText: '방문' }))).toBe(
-      '공고문에서 확인',
+  test('서류 제출처럼 안내 제목 한 줄인 상태는 고르지 않는다', () => {
+    expect(pickNowTask('SUBMIT_DOCUMENTS', [createTask({ current: true })], TODAY)).toBeNull();
+  });
+
+  test('공고 행동 기한은 날짜와 시각만 쓴다', () => {
+    expect(getTaskDueText(houseSelect.due)).toBe('12.20 (일) 마감');
+    expect(getTaskDueText(null)).toBeNull();
+  });
+
+  test('방법은 마감 줄과 따로 한 줄로 쓴다', () => {
+    expect(getMethodLine(createTask({ methodText: '청약플러스 온라인 제출' }))).toBe(
+      '제출 방법 · 청약플러스 온라인 제출',
     );
-  });
-
-  test('기한도 방법도 없으면 줄이 없다', () => {
-    expect(getTaskStepText(createTask({ verified: true }))).toBeNull();
-  });
-
-  test('당첨은 계약 완료로 바꾸라고 안내한다', () => {
-    expect(getNowTaskNote('SELECT_HOUSE_AND_CONTRACT')).toBe(
-      '계약하면 진행 단계를 「계약 완료」로 바꿔 주세요.',
+    expect(getMethodLine({ ...houseSelect, methodText: 'LH청약플러스' })).toBe(
+      '선택 방법 · LH청약플러스',
     );
-    expect(getNowTaskNote('SUBMIT_DOCUMENTS')).toBeNull();
+    expect(getMethodLine(createTask())).toBeNull();
+    expect(getMethodLine(undefined)).toBeNull();
   });
 });
 
@@ -156,10 +174,45 @@ describe('이후 할 일', () => {
   test('지금 할 일은 빼고 나머지만 보인다', () => {
     const tasks = [
       createTask({ taskKey: 'a', current: true }),
-      createTask({ taskKey: 'b' }),
-      createTask({ taskKey: 'c' }),
+      createTask({ taskKey: 'b', actionKind: 'HOUSE_SELECT' }),
+      createTask({ taskKey: 'c', actionKind: 'CONTRACT_NOTICE' }),
     ];
-    expect(getUpcomingTasks(tasks).map((task) => task.taskKey)).toEqual(['b', 'c']);
+    expect(
+      getUpcomingTasks('SUBMIT_DOCUMENTS', tasks, null, TODAY).map((task) => task.taskKey),
+    ).toEqual(['b', 'c']);
+  });
+
+  test('당첨은 상자에 고른 것 뒤의 지금 할 일을 먼저 두고, 지난 서류 제출은 뺀다', () => {
+    const houseSelect = createTask({ taskKey: 'house', actionKind: 'HOUSE_SELECT', current: true });
+    const contract = createTask({
+      taskKey: 'contract',
+      actionKind: 'CONTRACT_NOTICE',
+      current: true,
+    });
+    const docSubmit = createTask({ taskKey: 'doc', actionKind: 'DOC_SUBMIT' });
+    expect(
+      getUpcomingTasks(
+        'SELECT_HOUSE_AND_CONTRACT',
+        [houseSelect, contract, docSubmit],
+        houseSelect,
+        TODAY,
+      ).map((task) => task.taskKey),
+    ).toEqual(['contract']);
+  });
+
+  test('끝났거나 기한이 지난 행동은 뺀다', () => {
+    const tasks = [
+      createTask({ taskKey: 'done', actionKind: 'OTHER', completed: true }),
+      createTask({
+        taskKey: 'past',
+        actionKind: 'OTHER',
+        due: { dateStatus: 'FIXED', point: 'END', date: '2026-10-01', time: null },
+      }),
+      createTask({ taskKey: 'later', actionKind: 'CONTRACT_NOTICE' }),
+    ];
+    expect(
+      getUpcomingTasks('SUBMIT_DOCUMENTS', tasks, null, TODAY).map((task) => task.taskKey),
+    ).toEqual(['later']);
   });
 
   test('검증한 날짜는 「11.14 (토) 예정」이다', () => {
