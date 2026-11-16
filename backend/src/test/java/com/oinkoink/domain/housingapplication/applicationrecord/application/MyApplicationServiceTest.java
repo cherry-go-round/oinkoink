@@ -22,6 +22,7 @@ import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.
 import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.MyApplicationListResponse.Item;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.status.DocumentSubmissionQueryRepository;
+import com.oinkoink.domain.notice.detail.application.NoticeActionQueryRepository;
 import com.oinkoink.domain.notice.schedule.application.ActiveApplicationNoticeQueryRepository;
 import com.oinkoink.support.TestClocks;
 import com.oinkoink.support.TestcontainersConfiguration;
@@ -52,6 +53,9 @@ class MyApplicationServiceTest {
     private CurrentHousesService currentHousesService;
 
     @Autowired
+    private NoticeActionQueryRepository noticeActions;
+
+    @Autowired
     private ActiveApplicationNoticeQueryRepository activeNotices;
 
     private MyApplicationService service;
@@ -60,7 +64,7 @@ class MyApplicationServiceTest {
     void setUp() {
         Clock today = TestClocks.fixedAt(Instant.parse("2026-11-04T00:30:00Z"));
         service = new MyApplicationService(cards, submissions, linkedNoticeService, recordAssessmentService,
-            targetQueryRepository, currentHousesService, today);
+            targetQueryRepository, currentHousesService, noticeActions, today);
     }
 
     @Test
@@ -98,6 +102,8 @@ class MyApplicationServiceTest {
         assertThat(next.dateStatus()).isEqualTo("FIXED");
         assertThat(next.date()).isEqualTo(LocalDate.of(2026, 12, 14));
         assertThat(next.time()).isEqualTo("16:00");
+        // 서류제출 대상에서 심사 서류 「제출했어요」를 남겼으므로 결과 발표를 기다린다(B17과 같음)
+        assertThat(card.nextTaskGuide()).isEqualTo("WAIT_RESULT_ANNOUNCE");
     }
 
     @Test
@@ -129,6 +135,7 @@ class MyApplicationServiceTest {
         assertThat(manual.statusFlow()).isNull();
         assertThat(manual.status()).isEqualTo("CONTRACTED");
         assertThat(manual.nextSchedule()).isNull();
+        assertThat(manual.nextTaskGuide()).isEqualTo("CONTRACTED");
 
         Item notSelected = item("990105");
         assertThat(notSelected.completed()).isTrue();
@@ -136,11 +143,13 @@ class MyApplicationServiceTest {
         assertThat(notSelected.terminationReason()).isEqualTo("NOT_SELECTED");
         assertThat(notSelected.assessment()).isNull();
         assertThat(notSelected.nextSchedule()).isNull();
+        assertThat(notSelected.nextTaskGuide()).isEqualTo("CLOSED");
 
         Item contracted = item("990106");
         assertThat(contracted.completed()).isTrue();
         assertThat(contracted.status()).isEqualTo("CONTRACTED");
         assertThat(contracted.terminationReason()).isNull();
+        assertThat(contracted.nextTaskGuide()).isEqualTo("CLOSED");
     }
 
     @Test

@@ -193,7 +193,7 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 
 - B17을 더했다. 07-6의 상태 안내 코드·기한과, 공고 행동·직접 추가 할 일을 한 목록으로 내린다. 저장하지 않고 조회할 때마다 계산한다. 경로는 `GET /api/me/housing-applications/{applicationId}/next-tasks`
 - 07-6 「전체 일정」은 새 API 없이 A16을 쓴다(A16 「07-6 전체 일정」). 「신청 관리 호출 구성」에 B17·A16 줄을 더했다
-- B17 `due`는 B2 `nextSchedule`과 같은 후보 규칙에 제출 기록을 더 본다. 그래서 「제출했어요」 뒤와 당첨 먼저 공고의 당첨 뒤에는 B2와 다를 수 있다(B17 「`due` 규칙」). B2를 맞출지는 -252 담당과 정한다
+- B17 `due`는 B2 `nextSchedule`과 같은 후보 규칙에 제출 기록을 더 본다. 그래서 「제출했어요」 뒤와 당첨 먼저 공고의 당첨 뒤에는 B2와 다를 수 있다(B17 「`due` 규칙」). 안내 코드는 11/16(-837)에 B2 `nextTaskGuide`로 맞췄고, 기한은 그대로 다를 수 있다
 - 화면 문장은 FE가 만든다. B17은 안내 코드 `guide`와 값만 내린다
 
 ### 11/10 SH·GH 단지 위치 (-507)
@@ -547,6 +547,12 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 사유 코드 표(`reasonCode`)에 `MEMBER_UNLISTED`(시스템 쪽)를 더했다. 세대범위에 들 수 있는 사람의 정보가 앱에 없을 때다(따로 등재된 배우자의 등본 사람 등). 전에는 사용자가 「모름」을 고르지 않았는데도 `USER_UNKNOWN`으로 나와 「확인 후 입력해 주세요」를 보였다
 - 화면 문구는 「판정에 들어가는 가족 중 앱에 정보가 없는 사람이 있어요」다. 이 코드를 모르는 화면은 기본 문구(「공고문 또는 기관 확인이 필요해요」)를 쓴다
 - 예비신혼부부(온보딩 3-1-1 「아직 혼인신고 전이에요」)는 예비배우자 등본의 다른 사람을 세대에 넣지 않는다(엔진 0.8.2)
+
+### 11/16 B2 다음 할 일 안내 코드 (-837)
+
+- B2 `items[]`에 `nextTaskGuide`를 더했다. 같은 기록의 B17 `guide`와 같은 값이다. 진행 중 카드의 「다음 할 일」이 상태만 보고 정해져 할 일 화면(B17)과 어긋나던 두 경우(서류제출 대상의 「제출했어요」 뒤, 당첨 먼저 공고의 당첨 뒤 서류 제출 전)를 맞춘다
+- B2 `nextSchedule`은 그대로다. 제출 기록을 보지 않아 위 두 경우에 B17 `due`와 다를 수 있다
+- FE는 `nextTaskGuide`가 없는 응답(배포 전 서버)이면 지금처럼 `status`로 문구를 정한다
 
 ### 11/13 운영자가 숨긴 공고 (-762)
 
@@ -4725,6 +4731,7 @@ GET /me/housing-applications
         "date": "2026-11-10",
         "time": null
       },
+      "nextTaskGuide": "SUBMIT_DOCUMENTS",
       "house": null
     }
   ]
@@ -4747,6 +4754,7 @@ GET /me/housing-applications
 | `priorityCategory` | `DB` | 회원이 등록할 때 고른 선정순위(B10) `{answerState, rank}`. `answerState`는 `ANSWERED`·`UNKNOWN`·`NOT_PROVIDED`, `rank`는 `ANSWERED`일 때만 있다. 직접 입력이면 `null`. 예상 순위(`assessment.rank`)와 다르다. 칸별 답이 없는 기록(-310 전에 만든 기록)도 `null`이다 |
 | `assessment` | `AI·BE` | B1과 같다. 종료 기록·공고 미연결·신청 구분 미기록이면 `null` |
 | `nextSchedule` | `DB/BE` | 지금 신청 상태 다음의 공고 일정 하나(아래 규칙). `dateStatus`는 날짜 상태 `FIXED` · `TBD` · `INDIVIDUAL_NOTICE`, 확정이 아니면 `date`·`time`이 `null`. `time`은 `HH:mm`. 「다음 행동」(신청 상태별 할 일 안내)과 다르다. 종료 기록·공고 미연결이면 `null` |
+| `nextTaskGuide` | `BE` | 카드 「다음 할 일」의 안내 코드(-837). 같은 기록의 B17 `guide`와 같은 값·같은 규칙이다(제출 기록·공고 절차·공고 행동을 본다). 값은 B17 「상태별 안내」의 코드(`WAIT_DOC_TARGET_ANNOUNCE` · `WAIT_RESULT_ANNOUNCE` · `SUBMIT_DOCUMENTS` · `SELECT_HOUSE_AND_CONTRACT` · `WAIT_RESERVE_TURN` · `SEARCH_HOUSE` · `CONTRACTED` · `REGISTER_STATUS` · `CLOSED`). 종료 기록은 `CLOSED`. `nextSchedule`과 달리 제출 기록을 보므로, 날짜 줄과 안내가 가리키는 일이 다를 수 있다 |
 | `house` | `DB/BE` | 「주택 바로보기 ›」의 주택 `{recruitUnitId, houseType}`(-535). 등록(B10) 때 그 공고의 저장한 주택(F4)을 기록에 옮겨 적은 것이고, 지금 차수의 모집단위 id로 바꿔 준다. 주택 이름은 싣지 않는다(FE가 A15로 연다). 저장한 주택 없이 등록했거나, 직접 입력이거나, 지금 공고에 그 주택이 없으면 `null` → 버튼을 숨긴다. 진행 중·종료 모두 같다 |
 
 ### `nextSchedule` 규칙
@@ -6149,7 +6157,8 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
 
 - `guide`가 `SUBMIT_DOCUMENTS`이면 서류 제출(`DOC_SUBMIT`)을 먼저 본다. 당첨 먼저 공고의 당첨 기록이 여기에 해당한다
 - `REVIEW` 제출 기록이 있으면 서류 제출을 건너뛰고 다음 발표일을 고른다
-- 그래서 위 두 경우에는 B2 `nextSchedule`과 다를 수 있다. B2는 제출 기록을 보지 않는다
+- 그래서 위 두 경우에는 B2 `nextSchedule`과 다를 수 있다. B2 `nextSchedule`은 제출 기록을 보지 않는다
+- 안내 코드는 B2 `nextTaskGuide`가 `guide`와 같은 값을 내린다(-837). 기한은 맞추지 않았다
 
 ### 오류
 
@@ -6168,7 +6177,7 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
 | 확인 사항 | 담당 |
 | --- | --- |
 | `guide` 코드로 문장 만들기, 첫 할 일을 「바로 다음 할 일」로 보이기, `verified: false` 처리 | `FE`(-324) |
-| B2 `nextSchedule`도 제출 기록을 볼지 | `BE`(-252) |
+| B2 `nextSchedule`도 제출 기록을 볼지 | 안내 코드만 B2 `nextTaskGuide`로 맞춤(-837). `nextSchedule`은 그대로 |
 | 공고 할 일 완료 체크 저장(`PROCEDURE`) 담당 티켓 | 미정 |
 
 ---

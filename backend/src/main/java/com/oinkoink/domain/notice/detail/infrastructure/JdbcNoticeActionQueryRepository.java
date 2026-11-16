@@ -3,7 +3,9 @@ package com.oinkoink.domain.notice.detail.infrastructure;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -47,6 +49,35 @@ public class JdbcNoticeActionQueryRepository implements NoticeActionQueryReposit
             .param("ruleRevision", ruleRevision)
             .query((rs, _) -> toAction(rs))
             .list();
+    }
+
+    @Override
+    public Map<Long, List<NoticeAction>> findActions(Map<Long, Integer> ruleRevisions) {
+        if (ruleRevisions.isEmpty()) {
+            return Map.of();
+        }
+        // 버전마다 차수가 달라 버전으로 읽은 뒤 그 버전의 차수 행만 남긴다
+        Map<Long, List<NoticeAction>> actions = new LinkedHashMap<>();
+        jdbcClient.sql("""
+                select a.notice_version_id, a.rule_revision,
+                       a.source_notice_action_id, a.action_kind, c.source_apply_track_id,
+                       s.source_schedule_item_id, a.method_text, a.source_label,
+                       coalesce(a.payload_json->>'validation_status', 'UNRESOLVED') as validation_status,
+                       (a.payload_json->'failure_reasons')::text as failure_reasons
+                from housing.procedure_guidance a
+                left join housing.housing_application_category c on c.apply_track_id = a.apply_track_id
+                left join housing.notice_schedule s on s.schedule_item_id = a.deadline_schedule_item_id
+                where a.notice_version_id in (:noticeVersionIds)
+                order by a.notice_version_id, (a.payload_json->>'source_order')::int nulls last, a.notice_action_id
+                """)
+            .param("noticeVersionIds", ruleRevisions.keySet())
+            .query(rs -> {
+                long versionId = rs.getLong("notice_version_id");
+                if (Integer.valueOf(rs.getInt("rule_revision")).equals(ruleRevisions.get(versionId))) {
+                    actions.computeIfAbsent(versionId, _ -> new ArrayList<>()).add(toAction(rs));
+                }
+            });
+        return actions;
     }
 
     private NoticeAction toAction(ResultSet rs) throws SQLException {
