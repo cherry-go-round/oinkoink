@@ -16,7 +16,7 @@ const CLOSED_BADGES: Record<ClosedReason, { label: string; tone: BadgeTone }> = 
   OTHER: { label: '종료', tone: 'neutral' },
 };
 
-/** 종료 배지. 사유가 없으면 계약 완료로 끝난 기록이다. 종료 카드와 과거 신청 상세가 같이 쓴다. */
+/** 종료 배지. 사유가 없으면 계약 완료로 끝난 기록이다. */
 export function getClosedBadge(reason: ClosedReason | null): { label: string; tone: BadgeTone } {
   return reason ? CLOSED_BADGES[reason] : { label: '계약 완료', tone: 'success' };
 }
@@ -28,25 +28,32 @@ interface ClosedApplicationCardProps {
 /**
  * 신청 관리 종료 카드(Figma 08 세 탭 확정 `2555:3653`, -795). 공고명·결과 배지 / 주택·유형 줄. ⋮는 두지 않는다(11/15 A안).
  * 「…로 기록」 줄과 계약 완료 진행 막대는 넣지 않는다(11/08).
- * 확정 시안은 카드를 누르면 공고 상세로 가고 진행 단계 바꾸기·삭제는 공고 상세 상태 칩에서 한다. 칩이 생기기 전까지는
- * 그 일을 할 수 있는 과거 신청 상세로 보낸다(-803 전까지).
+ * 카드를 누르면 공고 상세로 가고, 진행 단계 바꾸기·삭제는 공고 상세 기록 칩에서 한다(Figma 08 종료 탭 확정 주석 ①, -803).
+ * 공고를 연결하지 않은 직접 입력 기록은 갈 공고가 없어 눌러도 아무 일이 없고 눌림 표시도 없다(-821).
  */
 export function ClosedApplicationCard({ application }: ClosedApplicationCardProps) {
   const badge = getClosedBadge(application.closedReason);
 
-  function openDetail() {
-    router.push(`/applications/${application.id}`);
-  }
+  const noticeId = application.noticeId;
+  const openNotice =
+    noticeId === null
+      ? undefined
+      : () => router.push({ pathname: '/announcements/[id]', params: { id: noticeId } });
 
-  // 카드 어디를 눌러도 과거 신청 상세로 간다. 진행 중 카드와 같이 공고명을 링크로 둔다.
+  // 카드 어디를 눌러도 공고 상세로 간다. 진행 중 카드와 같이 공고명을 링크로 둔다.
   return (
-    <Pressable accessible={false} onPress={openDetail} style={styles.container}>
+    <Pressable
+      accessible={false}
+      disabled={openNotice === undefined}
+      onPress={openNotice}
+      style={styles.container}
+    >
       <View style={styles.titleRow}>
         <AgencyLogo agency={application.agency} />
         <Text
-          accessibilityRole="link"
-          accessibilityHint="과거 신청 상세로 이동"
-          onPress={openDetail}
+          accessibilityRole={openNotice ? 'link' : undefined}
+          accessibilityHint={openNotice ? '공고 상세로 이동' : undefined}
+          onPress={openNotice}
           style={styles.title}
           numberOfLines={1}
         >

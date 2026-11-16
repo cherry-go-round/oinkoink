@@ -24,7 +24,7 @@ const EMPTY_TOP = 200;
 
 /**
  * 받은 알림 목록(FUT-01, Figma 10 알림 「FUT-01 알림 목록 · 확정 (11/12)」, -732). 홈 상단 종 아이콘에서 들어온다.
- * 이 기기에서 받은 알림만 최신순으로 보인다. 줄을 누르면 푸시를 눌렀을 때와 같은 화면(신청 상세)으로 간다.
+ * 이 기기에서 받은 알림만 최신순으로 보인다. 줄을 누르면 푸시를 눌렀을 때와 같은 화면(할 일 화면·홈)으로 간다.
  */
 export function NotificationListScreen() {
   const insets = useSafeAreaInsets();

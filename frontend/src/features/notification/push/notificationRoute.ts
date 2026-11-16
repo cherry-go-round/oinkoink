@@ -1,4 +1,6 @@
-// 푸시 `data`를 열 화면 주소로 바꾼다(FUT-01). 정책상 세 종류 모두 신청 기록 상세로 간다(docs/notification-policy.md).
+// 푸시 `data`를 열 화면 주소로 바꾼다(FUT-01, docs/notification-policy.md).
+// 신청 상세는 -821에서 없앴다: 서류 마감은 할 일 화면 「서류」 탭, 신청 마감은 할 일 화면,
+// 상태 확인은 상태 확인 팝업(07-5)이 뜨는 홈으로 간다.
 
 import type { PushNotificationData } from '../types';
 
@@ -24,5 +26,9 @@ export function getNotificationPath(data: PushNotificationData | null | undefine
   ) {
     return null;
   }
-  return `/applications/${encodeURIComponent(String(applicationId))}`;
+  if (data.type === 'STATUS_CONFIRMATION') {
+    return '/';
+  }
+  const tasksPath = `/applications/${encodeURIComponent(String(applicationId))}/tasks`;
+  return data.type === 'DOCUMENT_DEADLINE' ? `${tasksPath}?tab=documents` : tasksPath;
 }

@@ -161,7 +161,7 @@ export function ManualConfirmStep({
   return (
     <StepLayout
       title="등록 내용을 확인해 주세요"
-      description="언제든지 신청 상세에서 수정할 수 있어요."
+      description="진행 단계는 언제든지 신청 관리에서 바꿀 수 있어요."
       buttonLabel="등록하기"
       isButtonDisabled={isRegistering}
       onButtonPress={onRegisterPress}

@@ -51,10 +51,10 @@ export function useMultipleApplicationEvidenceSheet(): {
   return { openEvidence, openDocumentFor, sheet };
 }
 
-/** 상태 등록·결과 등록: 그 기록의 07-6으로 간다(07-6의 상태 수정 카드에서 바꾼다). */
-export function openApplicationDetail(line: MultipleApplicationNoticeLine) {
-  router.push({
-    pathname: '/applications/[applicationId]',
-    params: { applicationId: line.applicationId },
-  });
+/**
+ * 상태 등록·결과 등록: 신청 관리 진행 중 탭으로 가서 그 기록 카드의 「수정」에서 바꾼다.
+ * 신청 상세(07-6)는 -821에서 없앴다. 공고 상세 기록 칩(-803)이 생기면 그쪽으로 바꿀 수 있다.
+ */
+export function openApplicationStatusEdit() {
+  router.navigate({ pathname: '/applications', params: { tab: 'ACTIVE' } });
 }

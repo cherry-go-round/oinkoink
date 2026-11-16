@@ -5,7 +5,7 @@ import type { ApplicationListTab } from './types';
 const LIST_TABS: ApplicationListTab[] = ['BEFORE', 'ACTIVE', 'CLOSED'];
 
 /**
- * 주소로 받은 탭. `?tab=BEFORE|ACTIVE|CLOSED`, 예전 주소 `?scope=CLOSED`(과거 신청 상세의 종료·삭제 뒤)도 받는다.
+ * 주소로 받은 탭. `?tab=BEFORE|ACTIVE|CLOSED`, 예전 주소 `?scope=CLOSED`도 받는다.
  * 없으면 null → 기록을 받은 뒤 처음 탭을 고른다.
  */
 export function parseListTab(

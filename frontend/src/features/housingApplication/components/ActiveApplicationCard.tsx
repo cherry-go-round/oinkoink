@@ -7,7 +7,6 @@ import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
 import { ProgressEditMenu, type MenuAnchor } from '@/components/ProgressEditMenu';
 import { useChangeFade } from '@/hooks/useChangeFade';
-import { LinkLabel } from '@/components/LinkLabel';
 import { cardShadow, colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -68,7 +67,7 @@ function getDocumentParts(documentProgress: DocumentProgressSummary): {
 /**
  * 신청 관리 진행 중 카드(Figma 08 세 탭 확정 `2555:3612`, -795). 홈 「내 공고」도 같은 카드를 쓴다(-820).
  * 공고명·상태 배지 / 주택·유형 줄 / 진행 단계 + 「수정 ⌄」 / 다음 할 일 상자 / 중복신청 안내 한 줄.
- * 카드 빈 곳은 그 공고 상세로 간다. 공고를 연결하지 않은 직접 입력 기록은 공고가 없어 신청 상세로 가고,
+ * 카드 빈 곳은 그 공고 상세로 간다. 공고를 연결하지 않은 직접 입력 기록은 할 일이 있을 때만 할 일 화면으로 가고,
  * 진행 막대 대신 현재 상태 한 줄을 보인다.
  */
 export function ActiveApplicationCard({
@@ -106,18 +105,6 @@ export function ActiveApplicationCard({
   const documentParts = documentProgress ? getDocumentParts(documentProgress) : null;
   const noticeId = application.noticeId;
 
-  function openNotice() {
-    if (noticeId === null) {
-      openDetail();
-      return;
-    }
-    router.push({ pathname: '/announcements/[id]', params: { id: noticeId } });
-  }
-
-  function openDetail() {
-    router.push(`/applications/${application.id}`);
-  }
-
   function openTasks() {
     router.push({
       pathname: '/applications/[applicationId]/tasks',
@@ -154,17 +141,36 @@ export function ActiveApplicationCard({
   }
 
   const nextTaskPress = getNextTaskPress();
+  // 카드를 눌렀을 때. 공고가 있으면 공고 상세로 간다. 공고를 연결하지 않은 직접 입력 기록은 공고 상세가 없어,
+  // 할 일 화면을 여는 상태(다음 할 일 상자와 같은 기준)면 할 일 화면으로 가고, 기다리기·상태 모름이면 누를 수 없다(-821).
+  const cardPress =
+    noticeId !== null
+      ? () => router.push({ pathname: '/announcements/[id]', params: { id: noticeId } })
+      : !isUnknown && isNextTaskOpenable(application.status)
+        ? openTasks
+        : undefined;
 
   return (
     // 카드 빈 곳을 누르면 공고 상세로 간다. 안에 「수정」 같은 버튼이 있어 카드 자체는 접근성 요소로 묶지 않고
     // (묶으면 안쪽 버튼을 화면 낭독기가 못 찾고, 웹에서는 button 안에 button이 된다) 공고명을 링크로 둔다.
-    <Pressable accessible={false} onPress={openNotice} style={styles.container}>
+    <Pressable
+      accessible={false}
+      disabled={cardPress === undefined}
+      onPress={cardPress}
+      style={styles.container}
+    >
       <View style={styles.titleRow}>
         <AgencyLogo agency={application.agency} />
         <Text
-          accessibilityRole="link"
-          accessibilityHint={noticeId === null ? '신청 상세로 이동' : '공고 상세로 이동'}
-          onPress={openNotice}
+          accessibilityRole={cardPress ? 'link' : undefined}
+          accessibilityHint={
+            cardPress === undefined
+              ? undefined
+              : noticeId === null
+                ? '할 일 화면으로 이동'
+                : '공고 상세로 이동'
+          }
+          onPress={cardPress}
           style={styles.title}
           numberOfLines={1}
         >
@@ -212,7 +218,6 @@ export function ActiveApplicationCard({
       />
 
       {nextTask && (
-        // 누를 수 없는 상태는 Pressable로 두면 웹에서 tabindex가 남아 키보드 초점이 빈 상자에 멈춘다.
         <NextTaskBox onPress={nextTaskPress} hint={isUnknown ? '진행 단계 고르기' : '할 일 보기'}>
           <View style={styles.nextTaskHeader}>
             <Text style={styles.nextTaskHeaderLabel}>다음 할 일</Text>
@@ -223,14 +228,17 @@ export function ActiveApplicationCard({
             )}
           </View>
           <View style={styles.nextTaskTitleRow}>
-            {isUnknown ? (
-              <LinkLabel label={nextTask.title} style={styles.unknownActionTitle} />
-            ) : (
-              <Animated.Text style={[styles.nextTaskTitle, { opacity: nextTaskOpacity }]}>
-                {nextTask.title}
-              </Animated.Text>
-            )}
-            {!isUnknown && nextTaskPress !== null && (
+            {/* 상태 모름(「진행 단계 알려 주기」)도 다른 할 일처럼 화살표를 오른쪽 끝에 둔다(Figma 5.2/신청 카드 「열기 화살표」, 11/16). */}
+            <Animated.Text
+              style={[
+                styles.nextTaskTitle,
+                isUnknown && styles.unknownActionTitle,
+                { opacity: nextTaskOpacity },
+              ]}
+            >
+              {nextTask.title}
+            </Animated.Text>
+            {nextTaskPress !== null && (
               <Icon name="chevron-right" size={18} color={colors.iconInactive} />
             )}
           </View>
@@ -272,8 +280,11 @@ export function ActiveApplicationCard({
 
 /**
  * 다음 할 일 회색 상자. 누를 곳이 있으면 버튼, 없으면 글자만 보이는 칸이다(11/16 결정, -804).
- * 누를 수 없을 때 Pressable을 그대로 두면 웹에서 tabindex가 남아 키보드 초점이 빈 상자에 멈춘다.
+ * 누를 수 없는 상자는 눌러도 아무 데도 가지 않는다. 카드의 공고 상세 이동이 상자까지 번지지 않게
+ * 누름을 받아 버린다(11/16 사용자 결정, -821). 초점·화면 낭독기에는 잡히지 않게 해 웹에서 tabindex도 남기지 않는다.
  */
+function ignorePress() {}
+
 function NextTaskBox({
   onPress,
   hint,
@@ -284,7 +295,11 @@ function NextTaskBox({
   children: ReactNode;
 }) {
   if (onPress === null) {
-    return <View style={styles.nextTask}>{children}</View>;
+    return (
+      <Pressable accessible={false} focusable={false} onPress={ignorePress} style={styles.nextTask}>
+        {children}
+      </Pressable>
+    );
   }
   return (
     <Pressable
@@ -389,7 +404,6 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   unknownActionTitle: {
-    ...textStyles.body16Bold,
     color: colors.textAccent,
   },
   dueLine: {
