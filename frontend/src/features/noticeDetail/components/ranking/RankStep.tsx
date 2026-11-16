@@ -25,6 +25,8 @@ interface RankStepProps {
   rank: RankingResponse['rank'];
   /** A3의 순위 조건(scope RANK) */
   rankConditions: EligibilityCondition[];
+  /** A3의 공통 조건(scope COMMON). 줄로 그리지는 않고, 순위가 미정인 이유를 찾는 데만 쓴다(-847) */
+  commonConditions: EligibilityCondition[];
   isLast: boolean;
   onInputPress: (condition: EligibilityCondition) => void;
   /** 「공고문에서 확인하기 ›」. 공고문 파일이 없는 공고는 넘기지 않아 링크를 그리지 않는다(-813) */
@@ -39,11 +41,12 @@ export function RankStep({
   number,
   rank,
   rankConditions,
+  commonConditions,
   isLast,
   onInputPress,
   onEvidencePress,
 }: RankStepProps) {
-  const copy = getRankStepCopy(rank, rankConditions);
+  const copy = getRankStepCopy(rank, rankConditions, commonConditions);
   // 내 순위와 확인 중인 더 높은 순위의 조건만 보여 준다.
   const pendingRanks = rank.pendingHigherRanks.map((pending) => pending.rank);
   const visibleConditions = rankConditions.filter(

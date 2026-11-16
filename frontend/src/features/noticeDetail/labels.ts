@@ -757,14 +757,25 @@ export interface RankStepCopy {
   description: string | null;
 }
 
+// 아직 결론이 안 난 조건의 빠진 칸. 직접 확인 줄은 앱에서 입력할 칸이 없어 뺀다.
+function listOpenMissingFields(conditions: EligibilityCondition[]): MissingField[] {
+  return conditions
+    .filter(
+      (condition) => TODO_RESULTS.includes(condition.result) && !isDirectCheckCondition(condition),
+    )
+    .flatMap((condition) => condition.missingFields);
+}
+
 /**
  * 2단계 순위의 점·결과·설명(Figma `760:1116`·`792:1195` B·G·H).
  * 순위 조건 입력이 남았으면 연파랑, 없으면 남색 ✓.
  * 1~n순위 막대는 진행도처럼 읽혀 없앴다(-479, 11/06). 몇 순위까지 있는지는 조건 줄의 '<n>순위 · '로 보인다.
+ * 순위 묶음은 공통 조건까지 합쳐 결론을 내므로 순위가 미정인 이유를 공통 조건에서 찾을 수 있다(-847).
  */
 export function getRankStepCopy(
   rank: RankingResponse['rank'],
   rankConditions: EligibilityCondition[],
+  commonConditions: EligibilityCondition[] = [],
 ): RankStepCopy {
   const hasRankTodo = rankConditions.some((condition) => TODO_RESULTS.includes(condition.result));
 
@@ -791,7 +802,10 @@ export function getRankStepCopy(
     };
   }
   // UNDETERMINED. LOTTERY·NO_RANK_STEP은 순위 단계를 만들지 않아 여기 오지 않는다.
-  const missingFields = rankConditions.flatMap((condition) => condition.missingFields);
+  // 순위 조건을 먼저 보고, 순위 조건이 다 정해졌으면 순위를 막고 있는 공통 조건의 빠진 칸을 쓴다.
+  const rankMissingFields = rankConditions.flatMap((condition) => condition.missingFields);
+  const missingFields =
+    rankMissingFields.length > 0 ? rankMissingFields : listOpenMissingFields(commonConditions);
   return {
     state: 'need',
     result: '순위를 아직 몰라요',
