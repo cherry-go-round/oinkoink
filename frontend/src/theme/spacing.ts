@@ -151,6 +151,7 @@ export const sizes = {
   stepDotIcon: 12,
   stepLine: 2,
   rowExpandIcon: 16,
+  proofDot: 3, // 가점 증빙 서류 줄 앞의 가운데점(Figma `2957:500`, -849)
   gaugeHeight: 8,
   scheduleMarker: 20, // 일정 타임라인 단계 점 자리(Figma 11/13 `385:246`, -764)
   scheduleMarkerDot: 10, // 진행 중·예정 단계의 작은 점
