@@ -1,4 +1,4 @@
-// 주택 상세 면적 단위 ㎡ ↔ 평(-748). 주택형 이름(26A)은 ㎡ 기준이라 평으로 볼 때 앞 숫자만 평으로 바꾼다.
+// 주택 상세 면적 단위 ㎡ ↔ 평(-748). 주택형 이름(26A)은 ㎡ 기준이라 앞 숫자만 고른 단위의 정수로 바꾼다(-844).
 
 export type AreaUnit = 'm2' | 'pyeong';
 
@@ -17,24 +17,26 @@ export function calculatePyeong(squareMeters: number): number {
 }
 
 /**
- * 주택형 이름을 고른 단위로 보인다. ㎡면 그대로, 평이면 앞 숫자를 「n평」으로 바꾼다(26A → 8평A, 전용 84㎡ → 25평).
- * 평은 전용면적(A17 `exclusiveAreaM2`)이 있으면 그 값으로, 없으면 이름 앞 숫자로 센다. 앞 숫자가 없는 이름(공통·호별
- * 주택 이름)은 그대로다.
+ * 주택형 이름을 고른 단위로 보인다. 앞 숫자를 소수 없는 「n㎡」·「n평」으로 바꾸고 뒤 글자는 둔다(-844).
+ * ㎡는 이름 앞 숫자의 소수를 버린다(074.8500 → 74㎡, 059.0000A → 59㎡A. 주택형을 부르는 이름과 같게).
+ * 평은 전용면적(A17 `exclusiveAreaM2`)이 있으면 그 값으로, 없으면 이름 앞 숫자로 세어 반올림한다(26A → 8평A,
+ * 전용 84㎡ → 25평). 앞 숫자가 없는 이름(공통·호별 주택 이름)은 그대로다.
  */
 export function getHouseTypeAreaLabel(
   houseType: string,
   unit: AreaUnit,
   exclusiveAreaM2: number | null = null,
 ): string {
-  if (unit === 'm2') {
-    return houseType;
-  }
   const match = LEADING_AREA_PATTERN.exec(houseType);
   if (!match) {
     return houseType;
   }
+  const rest = houseType.slice(match[0].length);
+  if (unit === 'm2') {
+    return `${Math.trunc(Number(match[2]))}㎡${rest}`;
+  }
   const squareMeters = exclusiveAreaM2 ?? Number(match[2]);
-  return `${calculatePyeong(squareMeters)}평${houseType.slice(match[0].length)}`;
+  return `${calculatePyeong(squareMeters)}평${rest}`;
 }
 
 /**
