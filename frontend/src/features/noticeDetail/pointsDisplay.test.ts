@@ -22,8 +22,9 @@ function getRowName(item: PointsItem): string {
   return createPointsRows([item])[0].name;
 }
 
-function getChipTexts(item: PointsItem): string[] {
-  return createPointsRows([item])[0].chips.map((chip) => chip.text);
+/** 배점 표 한 줄을 '구간 점수' 한 줄로 합친 것 */
+function getTierTexts(item: PointsItem): string[] {
+  return createPointsRows([item])[0].tiers.map((tier) => `${tier.label} ${tier.pointsText}`);
 }
 
 describe('항목 줄 이름', () => {
@@ -54,7 +55,7 @@ describe('항목 줄 이름', () => {
   });
 });
 
-describe('구간 칩', () => {
+describe('배점 구간', () => {
   it('공주 거주·청약 구간에서 공통 앞말을 뗀다', () => {
     const residence = createItem({
       itemCode: 'POINTS_RESIDENCE',
@@ -72,12 +73,12 @@ describe('구간 칩', () => {
       ],
     });
 
-    expect(getChipTexts(residence)).toEqual([
+    expect(getTierTexts(residence)).toEqual([
       '1년 이상 3년 미만 1점',
       '3년 이상 5년 미만 2점',
       '5년 이상 3점',
     ]);
-    expect(getChipTexts(subscription)).toEqual(['6~12회 1점', '61회 이상 6점']);
+    expect(getTierTexts(subscription)).toEqual(['6~12회 1점', '61회 이상 6점']);
   });
 
   it('제주·SH 구간의 끝 표시를 뗀다', () => {
@@ -96,8 +97,8 @@ describe('구간 칩', () => {
       ],
     });
 
-    expect(getChipTexts(jeju)).toEqual(['24회 이상 3점', '6회 이상 12회 미만 1점']);
-    expect(getChipTexts(sh)).toEqual(['24회 이상 3점', '6~23회 1점']);
+    expect(getTierTexts(jeju)).toEqual(['24회 이상 3점', '6회 이상 12회 미만 1점']);
+    expect(getTierTexts(sh)).toEqual(['24회 이상 3점', '6~23회 1점']);
   });
 
   it('공통이어도 기준 숫자는 남긴다', () => {
@@ -109,7 +110,7 @@ describe('구간 칩', () => {
       ],
     });
 
-    expect(getChipTexts(item)).toEqual(['3년 이상 3점', '3년 미만 1점']);
+    expect(getTierTexts(item)).toEqual(['3년 이상 3점', '3년 미만 1점']);
   });
 
   it('떼면 말이 끊기는 구간은 원문을 둔다', () => {
@@ -121,7 +122,7 @@ describe('구간 칩', () => {
       ],
     });
 
-    expect(getChipTexts(item)).toEqual([
+    expect(getTierTexts(item)).toEqual([
       '수급자 등 여부(가. 수급자) 3점',
       '수급자 등 여부(나. 지원대상 한부모 가족) 3점',
     ]);
@@ -136,7 +137,7 @@ describe('구간 칩', () => {
       ],
     });
 
-    expect(getChipTexts(item)).toEqual([
+    expect(getTierTexts(item)).toEqual([
       '해당 자치구 3년 이상 거주 3점',
       '해당 자치구 3년 미만 거주 1점',
     ]);
@@ -152,7 +153,7 @@ describe('구간 칩', () => {
       ],
     });
 
-    expect(getChipTexts(item)).toEqual(['1년 이내 계약 −5점', '1년 초과 3년 이내 계약 −3점']);
+    expect(getTierTexts(item)).toEqual(['1년 이내 계약 −5점', '1년 초과 3년 이내 계약 −3점']);
   });
 
   it('구간이 하나이고 이름과 같으면 해당하면으로 쓴다', () => {
@@ -165,8 +166,8 @@ describe('구간 칩', () => {
       tiers: [{ label: '부모·자녀간 육아 지원세대(동일단지)', points: 3 }],
     });
 
-    expect(getChipTexts(same)).toEqual(['해당하면 3점']);
-    expect(getChipTexts(other)).toEqual(['부모·자녀간 육아 지원세대(동일단지) 3점']);
+    expect(getTierTexts(same)).toEqual(['해당하면 3점']);
+    expect(getTierTexts(other)).toEqual(['부모·자녀간 육아 지원세대(동일단지) 3점']);
   });
 
   it('받은 점수의 구간이 하나면 강조한다', () => {
@@ -180,7 +181,7 @@ describe('구간 칩', () => {
       ],
     });
 
-    expect(createPointsRows([item])[0].chips.map((chip) => chip.isActive)).toEqual([false, true]);
+    expect(createPointsRows([item])[0].tiers.map((tier) => tier.isActive)).toEqual([false, true]);
   });
 
   it('같은 점수 구간이 둘이면 강조하지 않는다', () => {
@@ -194,11 +195,70 @@ describe('구간 칩', () => {
       ],
     });
 
-    expect(createPointsRows([item])[0].chips.map((chip) => chip.isActive)).toEqual([false, false]);
+    expect(createPointsRows([item])[0].tiers.map((tier) => tier.isActive)).toEqual([false, false]);
   });
 
-  it('구간이 없는 응답은 칩 없이 그린다', () => {
-    expect(getChipTexts(createItem({ itemCode: 'POINTS_RESIDENCE' }))).toEqual([]);
+  it('구간이 없는 응답은 표 없이 그린다', () => {
+    expect(getTierTexts(createItem({ itemCode: 'POINTS_RESIDENCE' }))).toEqual([]);
+  });
+});
+
+describe('접은 줄의 내 구간', () => {
+  function getActiveLabel(item: PointsItem): string | null {
+    return createPointsRows([item])[0].activeTierLabel;
+  }
+
+  it('구간이 하나로 정해지면 그 이름을 쓴다', () => {
+    const item = createItem({
+      itemCode: 'POINTS_RESIDENCE',
+      state: 'SCORED',
+      points: 2,
+      tiers: [
+        { label: '거주 1년', points: 1 },
+        { label: '거주 3년', points: 2 },
+      ],
+    });
+
+    expect(getActiveLabel(item)).toBe('3년');
+  });
+
+  it('같은 점수 구간이 둘이면 비운다', () => {
+    const item = createItem({
+      itemCode: 'POINTS_WELFARE',
+      state: 'SCORED',
+      points: 3,
+      tiers: [
+        { label: '수급자', points: 3 },
+        { label: '한부모 가족', points: 3 },
+      ],
+    });
+
+    expect(getActiveLabel(item)).toBeNull();
+  });
+
+  it('아직 점수를 못 받았으면 비운다', () => {
+    const item = createItem({
+      itemCode: 'POINTS_RESIDENCE',
+      state: 'UNDETERMINED',
+      tiers: [
+        { label: '거주 1년', points: 1 },
+        { label: '거주 3년', points: 2 },
+      ],
+    });
+
+    expect(getActiveLabel(item)).toBeNull();
+  });
+
+  it('구간 이름이 항목 이름과 같으면 비운다', () => {
+    const item = createItem({
+      itemCode: 'POINTS_DISABLED',
+      state: 'SCORED',
+      points: 3,
+      tiers: [{ label: '장애인', points: 3 }],
+    });
+
+    expect(getTierTexts(item)).toEqual(['해당하면 3점']);
+    expect(getActiveLabel(item)).toBeNull();
   });
 });
 
@@ -224,7 +284,10 @@ describe('하나만 인정 묶음', () => {
 
     expect(rows.map((row) => row.name)).toEqual(['거주 기간', '가구 유형']);
     expect(rows[1].isExclusive).toBe(true);
-    expect(rows[1].chips.map((chip) => chip.text)).toEqual(['신혼부부 3점', '한부모가족 3점']);
+    expect(rows[1].tiers.map((tier) => `${tier.label} ${tier.pointsText}`)).toEqual([
+      '신혼부부 3점',
+      '한부모가족 3점',
+    ]);
     expect(rows[1].proofDocumentNames).toEqual(['혼인관계증명서', '한부모가족 증명서']);
   });
 
@@ -234,7 +297,7 @@ describe('하나만 인정 묶음', () => {
     const [row] = createPointsRows([newlywed, scored]);
 
     expect(row.leadItem.itemCode).toBe('POINTS_SINGLE_PARENT');
-    expect(row.chips.map((chip) => chip.isActive)).toEqual([false, true]);
+    expect(row.tiers.map((tier) => tier.isActive)).toEqual([false, true]);
   });
 
   it('묶음에 항목이 하나면 보통 줄이다', () => {

@@ -97,36 +97,55 @@ function removeCommonWords(labels: string[]): string[] {
   );
 }
 
-export interface PointsChip {
+/** 배점 표의 한 줄. 왼쪽이 구간 이름, 오른쪽이 점수다. */
+export interface PointsTier {
   key: string;
-  text: string;
+  label: string;
+  pointsText: string;
   isActive: boolean;
 }
 
-/** 항목 하나의 구간 칩. 내 구간을 하나로 정할 수 없으면 강조하지 않는다. */
-function createItemChips(item: PointsItem): PointsChip[] {
+/**
+ * 구간이 하나뿐이라 이름과 같은 말일 때 쓰는 대체 이름.
+ * 「장애인 — 장애인 3점」처럼 같은 말이 겹치지 않게 한다. 접은 줄의 캡션으로는 쓰지 않는다.
+ */
+const SINGLE_TIER_LABEL = '해당하면';
+
+/** 항목 하나의 배점 구간. 내 구간을 하나로 정할 수 없으면 강조하지 않는다. */
+function createItemTiers(item: PointsItem): PointsTier[] {
   const tiers = item.tiers ?? [];
   const labels = removeCommonWords(tiers.map((tier) => cleanTierLabel(tier.label)));
   const name = getPointsItemName(item);
   const activeCount =
     item.state === 'SCORED' ? tiers.filter((tier) => tier.points === item.points).length : 0;
-  return tiers.map((tier, index) => {
-    const label = tiers.length === 1 && labels[index] === name ? '해당하면' : labels[index];
-    return {
-      key: `${item.itemId}-${index}`,
-      text: `${label} ${formatTierPoints(tier.points)}`,
-      isActive: activeCount === 1 && tier.points === item.points,
-    };
-  });
+  return tiers.map((tier, index) => ({
+    key: `${item.itemId}-${index}`,
+    label: tiers.length === 1 && labels[index] === name ? SINGLE_TIER_LABEL : labels[index],
+    pointsText: formatTierPoints(tier.points),
+    isActive: activeCount === 1 && tier.points === item.points,
+  }));
 }
 
-/** 하나만 인정 묶음의 칩. 칩마다 항목 하나다. 구간을 모르면 항목 최대점을 쓴다. */
-function createGroupChips(items: PointsItem[]): PointsChip[] {
+/** 하나만 인정 묶음의 표. 줄마다 항목 하나다. 구간을 모르면 항목 최대점을 쓴다. */
+function createGroupTiers(items: PointsItem[]): PointsTier[] {
   return items.map((item) => ({
     key: item.itemId,
-    text: `${getPointsItemName(item)} ${formatTierPoints(item.tiers?.[0]?.points ?? item.maxPoints)}`,
+    label: getPointsItemName(item),
+    pointsText: formatTierPoints(item.tiers?.[0]?.points ?? item.maxPoints),
     isActive: item.state === 'SCORED',
   }));
+}
+
+/**
+ * 접은 줄에서 이름 아래 보여 줄 내 구간. 강조할 구간이 없으면 null이다.
+ * 대체 이름(`해당하면`)은 그 자리에서 알려 주는 것이 없어 쓰지 않는다.
+ */
+function getActiveTierLabel(tiers: PointsTier[]): string | null {
+  const active = tiers.find((tier) => tier.isActive);
+  if (!active || active.label === SINGLE_TIER_LABEL) {
+    return null;
+  }
+  return active.label;
 }
 
 /** 가점 목록의 한 줄. 보통 항목 하나이고, 하나만 인정 묶음이면 항목 여럿이다. */
@@ -136,7 +155,10 @@ export interface PointsRow {
   isExclusive: boolean;
   /** 줄의 점수·버튼·근거를 정하는 항목. 점수를 받은 항목, 입력할 항목, 확인할 항목 순이다 */
   leadItem: PointsItem;
-  chips: PointsChip[];
+  /** 펼쳤을 때 보여 줄 배점 표. 구간을 모르는 응답이면 비어 있다 */
+  tiers: PointsTier[];
+  /** 접은 줄의 캡션으로 쓸 내 구간. 하나로 못 정하면 null */
+  activeTierLabel: string | null;
   proofDocumentNames: string[];
 }
 
@@ -157,12 +179,14 @@ function getGroupName(items: PointsItem[], exclusiveGroup: string): string {
 }
 
 function createItemRow(item: PointsItem): PointsRow {
+  const tiers = createItemTiers(item);
   return {
     key: item.itemId,
     name: getPointsItemName(item),
     isExclusive: false,
     leadItem: item,
-    chips: createItemChips(item),
+    tiers,
+    activeTierLabel: getActiveTierLabel(tiers),
     proofDocumentNames: item.proofDocumentNames,
   };
 }
@@ -186,12 +210,14 @@ export function createPointsRows(items: readonly PointsItem[]): PointsRow[] {
       rows.push(createItemRow(item));
       return;
     }
+    const groupTiers = createGroupTiers(members);
     rows.push({
       key: `group-${group}`,
       name: getGroupName(members, group),
       isExclusive: true,
       leadItem: findLeadItem(members),
-      chips: createGroupChips(members),
+      tiers: groupTiers,
+      activeTierLabel: getActiveTierLabel(groupTiers),
       proofDocumentNames: [...new Set(members.flatMap((member) => member.proofDocumentNames))],
     });
   });
