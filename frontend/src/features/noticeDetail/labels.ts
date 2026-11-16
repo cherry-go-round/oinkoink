@@ -3,7 +3,13 @@
 import { AGENCY_LABELS } from '@/features/notice/labels';
 import { ADDITIONAL_FIELDS } from '@/features/profile/additionalFields';
 import type { AgencyCode, ReceiptStatus } from '@/features/notice/types';
-import { formatDotDate, getDayDiff, type DateKey } from '@/utils/date';
+import {
+  formatDotDate,
+  formatMonthDotDay,
+  getDayDiff,
+  getWeekday,
+  type DateKey,
+} from '@/utils/date';
 
 import { BOOLEAN_FIELD_COPY, FIELD_LABELS } from './conditionFields';
 import type { DirectCheckProgress, DirectCheckState } from './directChecks';
@@ -978,7 +984,27 @@ export function listScheduleChannelTabs(events: readonly ScheduleEvent[]): Sched
   return tabs.length > 1 ? tabs : [];
 }
 
-/** 탭에 보일 일정: 그 무리의 일정과 신청 방법 구분이 없는 공통 일정. 원래 순서를 지킨다. group이 null이면 전부 */
+const ONLINE_NAME_PATTERN = /전자|인터넷|온라인|모바일/;
+const OFFLINE_NAME_PATTERN = /현장|방문/;
+
+/**
+ * 신청 방법 구분이 빠진 일정의 무리를 이름으로 짐작한다(-836). 「계약체결 전자계약」은 인터넷,
+ * 「계약체결 현장계약」은 현장·방문(LH 동탄·화성). 두 쪽 말이 다 있거나 없으면 빈 목록(공통)
+ */
+function inferScheduleChannelGroupsFromName(event: ScheduleEvent): ScheduleChannelGroup[] {
+  const name = event.sourceLabel ?? '';
+  const isOnline = ONLINE_NAME_PATTERN.test(name);
+  const isOffline = OFFLINE_NAME_PATTERN.test(name);
+  if (isOnline === isOffline) {
+    return [];
+  }
+  return isOnline ? ['ONLINE'] : ['OFFLINE'];
+}
+
+/**
+ * 탭에 보일 일정: 그 무리의 일정과 신청 방법 구분이 없는 공통 일정. 원래 순서를 지킨다. group이 null이면 전부.
+ * 구분이 빠진 일정은 이름으로 무리를 짐작해 거른다(탭이 있을 때만, 탭을 새로 만들지는 않는다).
+ */
 export function filterScheduleEventsByChannel(
   events: readonly ScheduleEvent[],
   group: ScheduleChannelGroup | null,
@@ -987,7 +1013,9 @@ export function filterScheduleEventsByChannel(
     return [...events];
   }
   return events.filter((event) => {
-    const groups = listScheduleChannelGroups(event);
+    const explicitGroups = listScheduleChannelGroups(event);
+    const groups =
+      explicitGroups.length > 0 ? explicitGroups : inferScheduleChannelGroupsFromName(event);
     return groups.length === 0 || groups.includes(group);
   });
 }
@@ -1051,6 +1079,298 @@ export function listScheduleConditionLabels(
   const rank = getRankLabel(listAppliesIfValues(event, 'RANK'));
   const income = getIncomeLabel(listAppliesIfValues(event, 'INCOME'));
   return [...channelLabels, ...(rank ? [rank] : []), ...(income ? [income] : [])];
+}
+
+// ── 순위·소득별 접수일 묶기(-836) ──
+
+/** 묶은 접수 단계의 줄 하나. 배지는 순위만 적는다 */
+export interface ScheduleApplyRow {
+  key: string;
+  /** 예: '1순위'·'1·2·3순위'. 순위 조건이 없으면 null(배지 없음) */
+  rankLabel: string | null;
+  /** 예: '11.16(월) 10:00 ~ 16:00' */
+  dateText: string;
+  /** 오늘 접수하는 줄. 날짜를 남색 굵게 보인다 */
+  isToday: boolean;
+}
+
+/** 소득 구간 하나의 줄 무리. 소득 조건이 없는 줄은 `incomeLabel`이 null(작은 제목 없음) */
+export interface ScheduleApplySection {
+  incomeLabel: string | null;
+  rows: ScheduleApplyRow[];
+}
+
+/** 타임라인 단계. 일정 한 건이거나, 순위·소득별로 날짜가 다른 접수 일정을 묶은 것 */
+export type ScheduleStep =
+  | { kind: 'event'; key: string; event: ScheduleEvent; state: ScheduleStepState }
+  | {
+      kind: 'applyGroup';
+      key: string;
+      name: string;
+      state: ScheduleStepState;
+      sections: ScheduleApplySection[];
+    };
+
+const WEEKDAY_SHORT_LABELS = ['일', '월', '화', '수', '목', '금', '토'];
+
+/** 순위나 소득 구간으로 나뉜 접수 일정 */
+function isSplitApplyEvent(event: ScheduleEvent): boolean {
+  return (
+    event.event === 'APPLY' &&
+    (listAppliesIfValues(event, 'RANK').length > 0 ||
+      listAppliesIfValues(event, 'INCOME').length > 0)
+  );
+}
+
+function getEventLastDate(event: ScheduleEvent): DateKey | null {
+  return event.end?.date ?? event.start?.date ?? null;
+}
+
+/** 예: '11.16(월) 10:00'. 시각이 없으면 '11.16(월)' */
+function formatShortDateTime(date: DateKey, time: string | null): string {
+  const day = `${formatMonthDotDay(date)}(${WEEKDAY_SHORT_LABELS[getWeekday(date)]})`;
+  return time ? `${day} ${time}` : day;
+}
+
+/** 묶은 줄의 날짜(Figma `2839:33`). 같은 날 끝나면 끝 시각만 적는다. 확정이 아니면 일정 날짜 줄과 같다 */
+function getScheduleRowDateText(event: ScheduleEvent): string {
+  if (event.dateStatus !== 'FIXED' || !event.start) {
+    return getScheduleDateText(event);
+  }
+  const start = formatShortDateTime(event.start.date, event.start.time ?? null);
+  if (!event.end) {
+    if (event.timeQualifier === 'AFTER') {
+      return `${start} 이후`;
+    }
+    return event.timeQualifier === 'BEFORE' ? `${start}까지` : start;
+  }
+  const endTime = event.end.time ?? null;
+  const end =
+    event.end.date === event.start.date ? endTime : formatShortDateTime(event.end.date, endTime);
+  return end ? `${start} ~ ${end}` : start;
+}
+
+/** 묶은 줄들의 첫날~끝날을 모두 덮는, 순위·소득 조건 없는 접수 일정(예: 「인터넷 청약접수 11.16~11.19」) */
+function findApplyPeriodEvent(
+  events: readonly ScheduleEvent[],
+  splitEvents: readonly ScheduleEvent[],
+): ScheduleEvent | undefined {
+  const fixedSplits = splitEvents.filter((event) => event.dateStatus === 'FIXED' && event.start);
+  if (fixedSplits.length === 0) {
+    return undefined;
+  }
+  const firstDate = fixedSplits
+    .map((event) => event.start!.date)
+    .reduce((first, date) => (getDayDiff(first, date) < 0 ? date : first));
+  const lastDate = fixedSplits
+    .map((event) => getEventLastDate(event)!)
+    .reduce((last, date) => (getDayDiff(last, date) > 0 ? date : last));
+  const recruitGroupId = splitEvents[0].recruitGroup?.id ?? null;
+  return events.find((event) => {
+    const periodLast = getEventLastDate(event);
+    return (
+      event.event === 'APPLY' &&
+      !isSplitApplyEvent(event) &&
+      (event.recruitGroup?.id ?? null) === recruitGroupId &&
+      event.dateStatus === 'FIXED' &&
+      event.start !== null &&
+      periodLast !== null &&
+      getDayDiff(event.start.date, firstDate) >= 0 &&
+      getDayDiff(lastDate, periodLast) >= 0
+    );
+  });
+}
+
+/**
+ * 소득 구간이 처음 나온 순서로 무리를 나누고, 무리 안은 원문 순서. 줄 key는 전체 일정에서의 자리로 만든다.
+ * 순위·날짜가 똑같은 줄은 한 번만 둔다. 현장·방문 탭에 현장접수·방문접수가 같은 날 같은 시각으로 따로 오면
+ * (GH 안성공도 참아름) 같은 줄이 두 번 보이기 때문이다.
+ */
+function listApplySections(
+  events: readonly ScheduleEvent[],
+  splitEvents: readonly ScheduleEvent[],
+  today: DateKey,
+): ScheduleApplySection[] {
+  const sections: ScheduleApplySection[] = [];
+  splitEvents.forEach((event) => {
+    const incomeLabel = getIncomeLabel(listAppliesIfValues(event, 'INCOME'));
+    const rankLabel = getRankLabel(listAppliesIfValues(event, 'RANK'));
+    const dateText = getScheduleRowDateText(event);
+    let section = sections.find((item) => item.incomeLabel === incomeLabel);
+    if (!section) {
+      section = { incomeLabel, rows: [] };
+      sections.push(section);
+    }
+    if (section.rows.some((row) => row.rankLabel === rankLabel && row.dateText === dateText)) {
+      return;
+    }
+    section.rows.push({
+      key: `${event.event}-${events.indexOf(event)}`,
+      rankLabel,
+      dateText,
+      isToday: getScheduleStepState(event, today) === 'current',
+    });
+  });
+  return sections;
+}
+
+/** 묶은 단계 상태. 줄이나 전체 기간 가운데 하나라도 오늘이면 진행 중, 줄이 모두 지났으면 지남 */
+function getApplyGroupState(
+  splitEvents: readonly ScheduleEvent[],
+  periodEvent: ScheduleEvent | undefined,
+  today: DateKey,
+): ScheduleStepState {
+  const states = splitEvents.map((event) => getScheduleStepState(event, today));
+  if (
+    states.includes('current') ||
+    (periodEvent && getScheduleStepState(periodEvent, today) === 'current')
+  ) {
+    return 'current';
+  }
+  return states.every((state) => state === 'done') ? 'done' : 'upcoming';
+}
+
+/** 묶은 접수 단계의 기본 제목. 전체 기간 일정이 없을 때 쓴다(원문 「신청접수 인터넷 청약 1순위」 같은 첫 줄 이름 대신) */
+const APPLY_GROUP_DEFAULT_NAME = '신청접수';
+
+function getApplyGroupName(splitEvents: readonly ScheduleEvent[], periodEvent?: ScheduleEvent) {
+  if (periodEvent) {
+    return getScheduleEventName(periodEvent);
+  }
+  const recruitGroup = splitEvents[0].recruitGroup;
+  return recruitGroup
+    ? `${recruitGroup.name} · ${APPLY_GROUP_DEFAULT_NAME}`
+    : APPLY_GROUP_DEFAULT_NAME;
+}
+
+/** 단계 시작일. 묶은 단계는 가장 이른 줄의 날짜. 확정 날짜가 없으면 null */
+function getStepStartDate(step: ScheduleStep, groupStarts: Map<string, DateKey | null>) {
+  return step.kind === 'event'
+    ? (step.event.start?.date ?? null)
+    : (groupStarts.get(step.key) ?? null);
+}
+
+/** 일정 종류의 보통 순서. 날짜 없는 단계를 놓을 자리를 정할 때 쓴다. 모르는 코드·기타는 null */
+const SCHEDULE_STAGE_ORDER: Partial<Record<string, number>> = {
+  APPLY: 1,
+  APPLICATION_DELETE_DEADLINE: 2,
+  DOC_TARGET_ANNOUNCE: 3,
+  DOC_SUBMIT: 4,
+  WINNER_ANNOUNCE: 5,
+  CONTRACT: 6,
+  HOUSE_SEARCH_DEADLINE: 7,
+  MOVE_IN: 8,
+};
+
+function getStepStage(step: ScheduleStep): number | null {
+  return step.kind === 'applyGroup'
+    ? (SCHEDULE_STAGE_ORDER.APPLY ?? null)
+    : (SCHEDULE_STAGE_ORDER[step.event.event] ?? null);
+}
+
+/**
+ * 날짜순으로 놓는다. 원문이 순위별 접수를 당첨자 발표 뒤에 적어도(GH 다산메트로) 접수가 앞에 온다.
+ * 날짜가 없는 단계(「추후 개별안내」 등)는 일정 종류 순서로 자리를 찾는다. 예: 계약은 당첨자 발표 뒤(GH 안성).
+ * 종류를 모르면 원문에서 바로 앞 단계 뒤에 붙어 다닌다.
+ */
+function sortScheduleStepsByDate(
+  steps: ScheduleStep[],
+  groupStarts: Map<string, DateKey | null>,
+): ScheduleStep[] {
+  const dated = steps.flatMap((step) => {
+    const date = getStepStartDate(step, groupStarts);
+    return date ? [{ date, stage: getStepStage(step) }] : [];
+  });
+  /** 종류 순서가 같거나 앞선 날짜 있는 단계 가운데 가장 늦은 날짜 */
+  const findStageAnchor = (stage: number): DateKey | null =>
+    dated
+      .filter((item) => item.stage !== null && item.stage <= stage)
+      .map((item) => item.date)
+      .reduce<DateKey | null>(
+        (last, date) => (last === null || getDayDiff(last, date) > 0 ? date : last),
+        null,
+      );
+
+  let previous: DateKey | null = null;
+  const keyed = steps.map((step, index) => {
+    const date = getStepStartDate(step, groupStarts);
+    const stage = getStepStage(step);
+    const anchor = date ?? (stage !== null ? findStageAnchor(stage) : null) ?? previous;
+    previous = anchor;
+    return { step, index, stage, isAnchored: date === null, date: anchor };
+  });
+  keyed.sort((a, b) => {
+    if (a.date !== b.date) {
+      if (!a.date) {
+        return -1;
+      }
+      if (!b.date) {
+        return 1;
+      }
+      return getDayDiff(b.date, a.date);
+    }
+    if (a.isAnchored !== b.isAnchored) {
+      return a.isAnchored ? 1 : -1;
+    }
+    if (a.stage !== null && b.stage !== null && a.stage !== b.stage) {
+      return a.stage - b.stage;
+    }
+    return a.index - b.index;
+  });
+  return keyed.map((item) => item.step);
+}
+
+/**
+ * 일정 탭 타임라인 단계(Figma 05-3 일정 `2839:33`, -836). 모집공고일은 빼고(시안에 없음) 날짜순으로 놓는다.
+ * 순위·소득별로 날짜가 다른 접수 일정이 같은 모집 구분에 둘 이상이면 한 단계로 묶는다. 그 기간을 덮는 조건 없는
+ * 접수 일정(예: 「인터넷 청약접수」)이 있으면 그 이름을 단계 제목으로 쓰고 따로 그리지 않는다. 없으면 「신청접수」.
+ */
+export function listScheduleSteps(
+  allEvents: readonly ScheduleEvent[],
+  today: DateKey,
+): ScheduleStep[] {
+  const events = allEvents.filter((event) => event.event !== 'NOTICE');
+  const splitsByRecruitGroup = new Map<string | null, ScheduleEvent[]>();
+  for (const event of events.filter(isSplitApplyEvent)) {
+    const groupId = event.recruitGroup?.id ?? null;
+    splitsByRecruitGroup.set(groupId, [...(splitsByRecruitGroup.get(groupId) ?? []), event]);
+  }
+  const groupedSplits = [...splitsByRecruitGroup.values()].filter((group) => group.length >= 2);
+  const periodEvents = new Map(
+    groupedSplits.map((splitEvents) => [splitEvents, findApplyPeriodEvent(events, splitEvents)]),
+  );
+
+  const steps: ScheduleStep[] = [];
+  const groupStarts = new Map<string, DateKey | null>();
+  events.forEach((event, index) => {
+    const key = `${event.event}-${index}`;
+    const splitEvents = groupedSplits.find((group) => group.includes(event));
+    if (splitEvents) {
+      if (splitEvents[0] === event) {
+        const periodEvent = periodEvents.get(splitEvents);
+        const starts = splitEvents.flatMap((item) => (item.start ? [item.start.date] : []));
+        groupStarts.set(
+          key,
+          starts.length > 0
+            ? starts.reduce((first, date) => (getDayDiff(first, date) < 0 ? date : first))
+            : null,
+        );
+        steps.push({
+          kind: 'applyGroup',
+          key,
+          name: getApplyGroupName(splitEvents, periodEvent),
+          state: getApplyGroupState(splitEvents, periodEvent, today),
+          sections: listApplySections(events, splitEvents, today),
+        });
+      }
+      return;
+    }
+    if ([...periodEvents.values()].includes(event)) {
+      return;
+    }
+    steps.push({ kind: 'event', key, event, state: getScheduleStepState(event, today) });
+  });
+  return sortScheduleStepsByDate(steps, groupStarts);
 }
 
 // ── 공고 정보 탭(-347) ──

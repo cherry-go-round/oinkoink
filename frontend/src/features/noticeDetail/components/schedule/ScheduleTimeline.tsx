@@ -10,8 +10,9 @@ import type { DateKey } from '@/utils/date';
 import {
   getScheduleDateText,
   getScheduleEventName,
-  getScheduleStepState,
   listScheduleConditionLabels,
+  listScheduleSteps,
+  type ScheduleApplySection,
   type ScheduleStepState,
 } from '../../labels';
 import type { ScheduleEvent } from '../../types';
@@ -31,45 +32,93 @@ interface ScheduleTimelineProps {
  * 지남·진행 중 단계는 제목이 남색이고, 예정 단계는 제목·날짜가 회색이며 보조 설명 줄을 두지 않는다.
  * 「진행 중」 배지와 「마감 D-n」 줄은 두지 않는다. 점·제목 색이 지금 단계를 말하고, 날짜 줄만 남긴다(-764).
  * 단계 이름은 공고 원문 표기다. 신청 방법·순위·소득 구간으로 갈린 일정은 이름 옆에 배지를 붙인다(-617).
+ * 순위·소득별로 날짜가 다른 접수 일정은 한 단계로 묶어 소득 구간 작은 제목 아래 순위 줄로 보인다(-836, `2839:33`).
  */
 export function ScheduleTimeline({ events, today, hasChannelTabs = false }: ScheduleTimelineProps) {
+  const steps = listScheduleSteps(events, today);
   return (
     <View>
-      {events.map((event, index) => {
-        const state = getScheduleStepState(event, today);
-        const isUpcoming = state === 'upcoming';
-        const isLast = index === events.length - 1;
-        const conditionLabels = listScheduleConditionLabels(event, hasChannelTabs);
+      {steps.map((step, index) => {
+        const isUpcoming = step.state === 'upcoming';
+        const isLast = index === steps.length - 1;
 
         return (
-          <View key={`${event.event}-${index}`} style={styles.step}>
+          <View key={step.key} style={styles.step}>
             <View style={styles.rail}>
-              <StepMarker state={state} />
+              <StepMarker state={step.state} />
               {isLast ? null : (
-                <View style={[styles.connector, state === 'done' && styles.connectorDone]} />
+                <View style={[styles.connector, step.state === 'done' && styles.connectorDone]} />
               )}
             </View>
             <View style={[styles.content, !isLast && styles.contentGap]}>
-              <View style={styles.nameRow}>
-                <Text
-                  style={[styles.label, isUpcoming ? styles.labelUpcoming : styles.labelActive]}
-                >
-                  {getScheduleEventName(event)}
-                </Text>
-                {conditionLabels.map((label) => (
-                  <Badge key={label} label={label} tone="neutral" />
-                ))}
-              </View>
-              <Text style={[styles.dateText, isUpcoming && styles.dateTextUpcoming]}>
-                {getScheduleDateText(event)}
-              </Text>
-              {event.condition && !isUpcoming ? (
-                <Text style={styles.noteText}>{event.condition}</Text>
-              ) : null}
+              {step.kind === 'applyGroup' ? (
+                <>
+                  <Text
+                    style={[styles.label, isUpcoming ? styles.labelUpcoming : styles.labelActive]}
+                  >
+                    {step.name}
+                  </Text>
+                  <ApplySections sections={step.sections} isUpcoming={isUpcoming} />
+                </>
+              ) : (
+                <>
+                  <View style={styles.nameRow}>
+                    <Text
+                      style={[styles.label, isUpcoming ? styles.labelUpcoming : styles.labelActive]}
+                    >
+                      {getScheduleEventName(step.event)}
+                    </Text>
+                    {listScheduleConditionLabels(step.event, hasChannelTabs).map((label) => (
+                      <Badge key={label} label={label} tone="neutral" />
+                    ))}
+                  </View>
+                  <Text style={[styles.dateText, isUpcoming && styles.dateTextUpcoming]}>
+                    {getScheduleDateText(step.event)}
+                  </Text>
+                  {step.event.condition && !isUpcoming ? (
+                    <Text style={styles.noteText}>{step.event.condition}</Text>
+                  ) : null}
+                </>
+              )}
             </View>
           </View>
         );
       })}
+    </View>
+  );
+}
+
+/** 묶은 접수 단계의 줄. 소득 구간 작은 제목 아래 [순위 배지] + 날짜, 오늘 줄만 날짜가 남색 굵게(-836). */
+function ApplySections({
+  sections,
+  isUpcoming,
+}: {
+  sections: ScheduleApplySection[];
+  isUpcoming: boolean;
+}) {
+  return (
+    <View style={styles.applySections}>
+      {sections.map((section) => (
+        <View key={section.incomeLabel ?? 'none'} style={styles.applySection}>
+          {section.incomeLabel ? (
+            <Text style={styles.incomeLabel}>{section.incomeLabel}</Text>
+          ) : null}
+          {section.rows.map((row) => (
+            <View key={row.key} style={styles.applyRow}>
+              {row.rankLabel ? <Badge label={row.rankLabel} tone="neutral" /> : null}
+              <Text
+                style={[
+                  styles.dateText,
+                  isUpcoming && styles.dateTextUpcoming,
+                  row.isToday && styles.dateTextToday,
+                ]}
+              >
+                {row.dateText}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }
@@ -177,8 +226,29 @@ const styles = StyleSheet.create({
   dateTextUpcoming: {
     color: colors.textMuted,
   },
+  dateTextToday: {
+    ...textStyles.caption12Bold,
+    color: colors.textAccent,
+  },
   noteText: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
+  },
+  // 묶은 접수 단계(Figma `2839:85`): 무리 사이 12, 작은 제목·줄 사이 6, 제목과 첫 무리 사이 4+4
+  applySections: {
+    gap: spacing[12],
+    paddingTop: spacing[4],
+  },
+  applySection: {
+    gap: fineSpacing[6],
+  },
+  incomeLabel: {
+    ...textStyles.caption12Medium,
+    color: colors.textSecondary,
+  },
+  applyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[8],
   },
 });
