@@ -14,6 +14,7 @@ import {
   createInitialAnswers,
   findDuplicateRecords,
   isItemsStepSkipped,
+  listItemFields,
   type RecordStep,
   updateAnswer,
 } from '../flow';
@@ -48,6 +49,8 @@ export function useApplicationRecordFlow(
   const [statusChoice, setStatusChoice] = useState<RecordStatusChoice | null>(null);
   const [manualInput, setManualInput] = useState(EMPTY_MANUAL_INPUT);
   const [isDuplicateAccepted, setIsDuplicateAccepted] = useState(false);
+  // ②에서 지금 보이는 칸. 비어 있으면 물을 칸의 첫 칸이다.
+  const [chosenItemField, setChosenItemField] = useState<RecordField | null>(null);
 
   const noticeId = fixedNoticeId ?? pickedNotice?.noticeId ?? null;
   const isLinkedStep = step === 'items' || step === 'status' || step === 'confirm';
@@ -59,7 +62,17 @@ export function useApplicationRecordFlow(
   });
   const form = formQuery.data ?? null;
   const answers = changedAnswers ?? (form ? createInitialAnswers(form) : null);
-  const isItemsSkipped = form ? isItemsStepSkipped(form) : false;
+  // 물을 칸이 없거나(모두 숨김) 모두 하나뿐이라 자동으로 채워지면 ②를 건너뛴다.
+  const isItemsSkipped = form
+    ? isItemsStepSkipped(form) || listItemFields(form, createInitialAnswers(form)).length === 0
+    : false;
+  // ②는 칸 하나를 한 화면에 묻는다(-842). 앞 칸 답에 따라 뒤 칸이 생기거나 빠져서 매번 다시 센다.
+  const itemFields = form && answers ? listItemFields(form, answers) : [];
+  const itemField =
+    chosenItemField && itemFields.includes(chosenItemField)
+      ? chosenItemField
+      : (itemFields[0] ?? null);
+  const itemFieldIndex = itemField ? itemFields.indexOf(itemField) : 0;
   // ②를 건너뛰는 공고는 ② 자리에 ③을 보인다.
   const visibleStep: RecordStep = step === 'items' && isItemsSkipped ? 'status' : step;
 
@@ -95,6 +108,7 @@ export function useApplicationRecordFlow(
     setChangedAnswers(null);
     setStatusChoice(null);
     setIsDuplicateAccepted(false);
+    setChosenItemField(null);
   }
 
   function changeAnswer<F extends RecordField>(field: F, answer: RecordAnswers[F]) {
@@ -104,13 +118,40 @@ export function useApplicationRecordFlow(
     }
   }
 
+  /** ② 다음 칸으로. 마지막 칸이면 ③으로 간다. 방금 바꾼 답을 넘기면 그 답으로 다음 칸을 센다. */
+  function goToNextItem(nextAnswers: RecordAnswers | null = answers) {
+    if (!form || !nextAnswers || !itemField) {
+      setStep('status');
+      return;
+    }
+    const fields = listItemFields(form, nextAnswers);
+    const nextField = fields[fields.indexOf(itemField) + 1];
+    if (nextField) {
+      setChosenItemField(nextField);
+    } else {
+      setStep('status');
+    }
+  }
+
+  /** 「기억나지 않아요」처럼 고르면 바로 다음 칸으로 가는 답. */
+  function answerAndGoNext<F extends RecordField>(field: F, answer: RecordAnswers[F]) {
+    if (form && answers) {
+      const nextAnswers = updateAnswer(form, answers, field, answer);
+      setChangedAnswers(nextAnswers);
+      setIsDuplicateAccepted(false);
+      goToNextItem(nextAnswers);
+    }
+  }
+
   function goBack() {
     switch (visibleStep) {
       case 'search':
         onExit();
         break;
       case 'items':
-        if (isNoticeFixed) {
+        if (itemFieldIndex > 0) {
+          setChosenItemField(itemFields[itemFieldIndex - 1]);
+        } else if (isNoticeFixed) {
           onExit();
         } else {
           setStep('search');
@@ -118,6 +159,8 @@ export function useApplicationRecordFlow(
         break;
       case 'status':
         if (!isItemsSkipped) {
+          // ②의 마지막 칸으로 돌아간다.
+          setChosenItemField(itemFields[itemFields.length - 1] ?? null);
           setStep('items');
         } else if (isNoticeFixed) {
           onExit();
@@ -170,6 +213,10 @@ export function useApplicationRecordFlow(
     form,
     answers,
     changeAnswer,
+    itemField,
+    itemFieldIndex,
+    goToNextItem,
+    answerAndGoNext,
     statusChoice,
     setStatusChoice,
     manualInput,

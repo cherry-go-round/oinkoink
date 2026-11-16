@@ -160,6 +160,26 @@ export function canLeaveItemsStep(form: ApplicationFormResponse, answers: Record
   );
 }
 
+/**
+ * ②에서 한 화면씩 물을 칸(-842, Figma 08 「공고 상세에서 진입 · 확정」). 보이는 칸 중 지금 고를 수 있는 칸만 묻고,
+ * 선택지가 하나뿐이라 자동으로 채운 칸은 묻지 않는다. 앞 칸 답에 따라 뒤 칸이 생기거나 빠진다.
+ */
+export function listItemFields(
+  form: ApplicationFormResponse,
+  answers: RecordAnswers,
+): RecordField[] {
+  return FIELD_ORDER.filter((field) => {
+    const answer = answers[field];
+    const isAutoFilled = answer.answerState === 'ANSWERED' && answer.basis === 'AUTO';
+    return isFieldShown(form, field) && isFieldEnabled(form, answers, field) && !isAutoFilled;
+  });
+}
+
+/** ② 한 칸 화면의 「다음」. 값이나 「기억나지 않아요」를 골라야 켜진다. */
+export function isFieldAnswered(answers: RecordAnswers, field: RecordField): boolean {
+  return !isNotProvided(answers[field]);
+}
+
 /** 세 칸 모두 물을 필요가 없으면 ②를 건너뛴다. */
 export function isItemsStepSkipped(form: ApplicationFormResponse): boolean {
   return FIELD_ORDER.every((field) => !isFieldShown(form, field));

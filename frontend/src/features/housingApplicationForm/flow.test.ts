@@ -5,8 +5,10 @@ import {
   findDuplicateRecords,
   getRecordStatusFields,
   getStepProgress,
+  isFieldAnswered,
   isFieldEnabled,
   isItemsStepSkipped,
+  listItemFields,
   isValidNoticeUrl,
   listPriorityOptions,
   listProgressOptions,
@@ -127,6 +129,38 @@ describe('②의 「다음」과 건너뛰기', () => {
   it('공고 고정 진입은 ①이 없어 1/3부터 시작한다', () => {
     expect(getStepProgress('items', true, false)).toEqual({ current: 1, total: 3 });
     expect(getStepProgress('confirm', false, false)).toEqual({ current: 4, total: 4 });
+  });
+
+  it('칸 하나씩 묻는 화면(-842): 자동으로 채운 칸은 묻지 않고, 앞 칸을 고르면 뒤 칸이 생긴다', () => {
+    const seoulInitial = createInitialAnswers(seoulForm);
+    expect(listItemFields(seoulForm, seoulInitial)).toEqual(['applicantType']);
+
+    const youth = updateAnswer(seoulForm, seoulInitial, 'applicantType', {
+      answerState: 'ANSWERED',
+      value: 'YOUTH',
+      basis: 'USER',
+    });
+    expect(listItemFields(seoulForm, youth)).toEqual(['applicantType', 'supplyClass']);
+
+    const newlywed = updateAnswer(seoulForm, seoulInitial, 'applicantType', {
+      answerState: 'ANSWERED',
+      value: 'NEWLYWED',
+      basis: 'USER',
+    });
+    expect(listItemFields(seoulForm, newlywed)).not.toContain('supplyClass');
+
+    expect(listItemFields(jejuForm, createInitialAnswers(jejuForm))).not.toContain('supplyClass');
+  });
+
+  it('칸 하나 화면의 「다음」은 값이나 「기억나지 않아요」를 골라야 켜진다', () => {
+    const initial = createInitialAnswers(seoulForm);
+    expect(isFieldAnswered(initial, 'applicantType')).toBe(false);
+    expect(
+      isFieldAnswered(
+        updateAnswer(seoulForm, initial, 'applicantType', { answerState: 'UNKNOWN' }),
+        'applicantType',
+      ),
+    ).toBe(true);
   });
 
   it('신청 구분이 없는 공고는 값을 만들지 않는다', () => {
