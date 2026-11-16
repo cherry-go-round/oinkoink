@@ -33,13 +33,10 @@ interface EligibilityStepProps {
   onNoticeOpen: () => void;
 }
 
-// 할 일 먼저, 그다음 막힌 조건, 해당 없음. 충족한 조건은 맨 아래 한 줄로 접는다.
-const ROW_ORDER: EligibilityCondition['result'][] = [
-  'NEEDS_REVIEW',
-  'NEEDS_INPUT',
-  'NOT_MET',
-  'NOT_APPLICABLE',
-];
+// 할 일 먼저, 그다음 막힌 조건. 충족한 조건은 맨 아래 한 줄로 접는다.
+// 「해당 없음」(NOT_APPLICABLE)은 이 유형에 적용되지 않는 조건이라 그리지 않는다(-850).
+// 신청에 지장이 없다는 점에서 충족과 같은데 충족만 접혀 있어 둘의 처리가 어긋나 있었다.
+const ROW_ORDER: EligibilityCondition['result'][] = ['NEEDS_REVIEW', 'NEEDS_INPUT', 'NOT_MET'];
 
 /**
  * 선정 과정 1단계 신청 자격(Figma `760:1116`·`760:1597`·`784:1166`).
@@ -90,7 +87,6 @@ export function EligibilityStep({
                 <ConditionRow
                   key={condition.conditionId}
                   name={getConditionName(condition)}
-                  isMuted={condition.result === 'NOT_APPLICABLE'}
                   trailing={<Badge {...getConditionBadge(condition)} />}
                   details={
                     <ConditionDetails condition={condition} onEvidencePress={onEvidencePress} />
