@@ -144,13 +144,15 @@ const styles = StyleSheet.create({
     transformOrigin: 'left',
     backgroundColor: colors.textAccent,
   },
+  // -849에서 배지를 Caption/12로 올렸는데 이 라벨은 Badge가 아니라 안 따라왔다. 진행 단계를
+  // 전하는 자리라 같이 올린다(-851).
   stepLabel: {
-    ...textStyles.caption11Medium,
+    ...textStyles.caption12Medium,
     textAlign: 'center',
     color: colors.textSecondary,
   },
   currentStepLabel: {
-    ...textStyles.caption11Bold,
+    ...textStyles.caption12Bold,
     textAlign: 'center',
     color: colors.textAccent,
   },
