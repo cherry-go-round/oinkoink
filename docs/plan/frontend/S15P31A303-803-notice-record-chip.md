@@ -50,6 +50,7 @@
 - `frontend/src/features/housingApplication/hooks/useHousingApplications.ts`: `useApplicationStatusEditor`에 선택 옵션 `onSaveError` 하나. 공고 상세가 저장 실패를 토스트로 알리려고 더했다. 목록·상세는 그대로 `hasSaveError`를 쓴다(-821 변경 파일에 없음)
 - `frontend/src/components/Badge.tsx`: 톤별 색 표를 `BADGE_TONE_COLORS`로 export. 칩이 신청 관리 배지와 같은 색을 쓴다
 - `frontend/src/theme/spacing.ts`: `recordChipHeight: 32`
+- `frontend/src/features/housingApplicationForm/screens/ApplicationRecordScreen.tsx`: 공고를 고정해 들어온 등록은 마치면 공고 상세로 돌아간다(신청 관리로 가지 않게, 사용자 의견)
 
 웹 목
 

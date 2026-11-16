@@ -39,8 +39,25 @@ function exitFlow() {
 function goToApplications() {
   // 돌아간 신청 관리 탭에서 알림 동의 시트를 띄운다. 이미 보였으면 거기서 거른다(FUT-01).
   setIsConsentSheetPending(true);
-  // TODO(S15P31A303-208): 등록 뒤 07-6 신청 상세로 보낸다.
   router.replace('/applications');
+}
+
+/**
+ * 등록을 마친 뒤. 공고를 고정해 들어왔으면(공고 상세 칩·주택 탭) 그 공고 상세로 돌아가 칩이 진행 단계로 바뀐 것을 보인다(-803).
+ * 공고를 고르며 들어왔으면 신청 관리로 간다.
+ */
+function exitAfterRegistered(noticeId: string | null) {
+  if (noticeId === null) {
+    goToApplications();
+    return;
+  }
+  // 알림 동의 시트는 다음에 신청 관리 탭을 열 때 띄운다(FUT-01).
+  setIsConsentSheetPending(true);
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace({ pathname: '/announcements/[id]', params: { id: noticeId } });
+  }
 }
 
 /**
@@ -49,7 +66,9 @@ function goToApplications() {
  */
 export function ApplicationRecordScreen() {
   const { noticeId } = useLocalSearchParams<{ noticeId?: string }>();
-  const flow = useApplicationRecordFlow(noticeId ?? null, exitFlow, goToApplications);
+  const flow = useApplicationRecordFlow(noticeId ?? null, exitFlow, () =>
+    exitAfterRegistered(noticeId ?? null),
+  );
 
   // Android 뒤로 가기도 이전 단계로 간다. 등록 시 최신 goBack을 부르도록 ref로 둔다.
   const goBackRef = useRef(flow.goBack);

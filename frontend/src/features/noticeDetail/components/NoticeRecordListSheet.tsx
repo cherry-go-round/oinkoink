@@ -51,11 +51,10 @@ export function NoticeRecordListSheet({
       <View style={styles.handle} />
       <Text style={styles.title}>{`이 공고의 신청 기록 ${applications.length}건`}</Text>
       <ScrollView>
-        {applications.map((application, index) => (
+        {applications.map((application) => (
           <RecordRow
             key={application.id}
             application={application}
-            hasDivider={index > 0}
             isMenuOpen={openMenu?.application.id === application.id}
             onChipPress={(anchor) => setOpenMenu({ application, anchor })}
           />
@@ -76,13 +75,12 @@ export function NoticeRecordListSheet({
 
 interface RecordRowProps {
   application: ApplicationListItem;
-  hasDivider: boolean;
   isMenuOpen: boolean;
   onChipPress: (anchor: MenuAnchor) => void;
 }
 
 /** 기록 한 줄. 위는 신청 유형(B2 `summary`), 아래는 주택형. 유형을 모르면 주택형만, 둘 다 없으면 「신청 기록」. */
-function RecordRow({ application, hasDivider, isMenuOpen, onChipPress }: RecordRowProps) {
+function RecordRow({ application, isMenuOpen, onChipPress }: RecordRowProps) {
   const chipRef = useRef<View>(null);
   const houseText = application.house ? getHouseText(application.house.houseType) : null;
   const title = application.summary || houseText || '신청 기록';
@@ -94,7 +92,7 @@ function RecordRow({ application, hasDivider, isMenuOpen, onChipPress }: RecordR
   }
 
   return (
-    <View style={[styles.row, hasDivider && styles.rowDivider]}>
+    <View style={styles.row}>
       <View style={styles.rowText}>
         <Text style={styles.rowTitle} numberOfLines={1}>
           {title}
@@ -141,11 +139,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[12],
-    paddingVertical: spacing[16],
-  },
-  rowDivider: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    // 줄 사이 구분선 없이 여백으로만 나눈다(11/16 사용자 의견)
+    paddingVertical: spacing[12],
   },
   rowText: {
     flex: 1,
