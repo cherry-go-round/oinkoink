@@ -22,6 +22,7 @@ public record MyApplicationListResponse(OffsetDateTime asOf, List<Item> items) {
      * @param priorityCategory 등록 때 고른 선정순위. 칸별 답이 없는 기록(직접 입력·-310 전 기록)이면 null
      * @param assessment 종료 기록·공고 미연결·신청 구분 미기록이면 null
      * @param nextSchedule 종료 기록·공고 미연결이거나 남은 일정이 없으면 null
+     * @param nextTaskGuide 다음 할 일 안내 코드(-837). 같은 기록의 B17 {@code guide}와 같다. 종료 기록은 CLOSED
      * @param house 「주택 바로보기 ›」의 주택(-535). 등록(B10) 때 그 공고의 저장한 주택을 기록해 둔 기록만 있고, 지금 공고에 그
      *     주택이 없으면 null이다. 진행 중·종료 모두 같다
      */
@@ -41,6 +42,7 @@ public record MyApplicationListResponse(OffsetDateTime asOf, List<Item> items) {
         @Nullable PriorityCategory priorityCategory,
         @Nullable Assessment assessment,
         @Nullable NextSchedule nextSchedule,
+        String nextTaskGuide,
         @Nullable House house) { }
 
     /**
