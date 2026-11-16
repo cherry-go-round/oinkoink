@@ -115,6 +115,7 @@ export const sizes = {
   choiceRowHeight: 44, // ChoiceRow(Selectable Row) 시트·팝오버 줄
   regionChipHeight: 36,
   provinceListWidth: 108, // 관심 지역 선택 시·도 칸(Figma `2012:1301`)
+  regionPickerListHeight: 332, // 추가 질문 시트 안 지역 두 칸. 줄 44 × 7 + 간격 2 × 6 + 위아래 6 × 2(-843)
   closeButton: 28,
   popoverWidth: 160, // 진행 단계 팝오버(Figma P1)
   moreMenuWidth: 188, // 신청 전 카드 ⋮ 메뉴(Figma `2524:3126`, -795)

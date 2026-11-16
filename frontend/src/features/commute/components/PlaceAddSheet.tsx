@@ -23,6 +23,11 @@ import type { MemberPlace, PlaceCandidate, PlaceSaveRequest } from '../types';
 
 /** 검색어를 치다 멈춘 뒤 찾기까지 */
 const SEARCH_DELAY_MS = 300;
+/**
+ * 검색 결과는 위에서 이만큼만 보인다(카카오 정확도 순, Figma `2911:2312`). 서버는 10개까지 주지만
+ * 다 그리면 세로 800 폰에서 시트(최대 90%)를 넘어 시트 안이 스크롤된다(-843).
+ */
+const VISIBLE_RESULT_LIMIT = 4;
 
 interface PlaceAddSheetProps {
   /** 이미 쓴 칩 이름. 같은 이름은 고를 수 없다. 수정이면 그 장소의 이름은 빼고 넘긴다 */
@@ -211,7 +216,7 @@ export function PlaceAddSheet({
                   {search.data && search.data.length === 0 ? (
                     <Text style={styles.meta}>찾은 장소가 없어요. 다른 이름으로 찾아 보세요.</Text>
                   ) : null}
-                  {search.data?.map((place) => (
+                  {search.data?.slice(0, VISIBLE_RESULT_LIMIT).map((place) => (
                     <PlaceResultRow
                       key={`${place.name}-${place.latitude}-${place.longitude}`}
                       name={place.name}
