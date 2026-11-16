@@ -70,7 +70,7 @@ export function ApplicationListScreen() {
   const insets = useSafeAreaInsets();
   const bottomNavigationInset = useBottomNavigationInset();
   const queryClient = useQueryClient();
-  // 과거 신청 상세에서 종료·삭제하면 `?scope=CLOSED`로 돌아와 종료 탭을 보인다.
+  // 예전 주소 `?scope=CLOSED`도 종료 탭으로 받는다. `?deleted=1`이면 기록 삭제 토스트를 띄운다(공고 상세 기록 칩, -803).
   const {
     tab: tabParam,
     scope: scopeParam,
@@ -129,7 +129,7 @@ export function ApplicationListScreen() {
         setChosenTab(paramTab);
         router.setParams({ tab: undefined, scope: undefined });
       }
-      // 과거 신청 상세에서 기록을 지우고 돌아왔다(명세 B7: 종료 목록으로 돌아가 토스트).
+      // 기록을 지우고 돌아왔다(명세 B7: 종료 목록으로 돌아가 토스트).
       if (deletedParam === '1') {
         setToastMessage('앱 기록을 삭제했어요.');
         router.setParams({ deleted: undefined });

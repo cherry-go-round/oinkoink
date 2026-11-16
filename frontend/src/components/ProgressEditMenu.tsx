@@ -46,7 +46,7 @@ interface ProgressEditMenuProps {
   /** 미선정·취소·포기 */
   onTerminate: (reason: TerminationReason) => void;
   onClose: () => void;
-  /** 선택지 아래 한 줄 안내. 신청 상세는 「잘못 고른 상태는 그냥 바꾸면 돼요」를 둔다 */
+  /** 선택지 아래 한 줄 안내 */
   footnote?: string;
   /**
    * 종료 기록용 선택지(Figma `1060:3238`). 넘기면 「그 외 종료」 줄을 더한다.
