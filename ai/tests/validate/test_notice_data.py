@@ -643,6 +643,62 @@ def test_online_row_without_time_takes_time_from_merged_row() -> None:
     )
 
 
+ONSITE_START, ONSITE_END = datetime(2026, 11, 24, 10), datetime(2026, 11, 24, 16)
+
+
+def test_onsite_and_visit_rows_from_other_bundles_merge_into_one() -> None:
+    """839 GH 843: 표 ONSITE·신청방법 절 VISIT의 같은 현장 접수 → 한 줄, 근거 합침."""
+    table = DataExtraction(
+        "B08",
+        schedule_items=[
+            _timed("SI-a-B08-02", "CHANNEL=ONSITE,RANK=1", ONSITE_START, ONSITE_END).model_copy(
+                update={"evidence_clause_ids": ["C-aaaaaaaa-0008-r002"]}
+            ),
+            _timed("SI-a-B08-04", "CHANNEL=ONSITE,RANK=2", ONSITE_START, ONSITE_END),
+        ],
+    )
+    method = DataExtraction(
+        "B09",
+        schedule_items=[
+            _timed("SI-a-B09-01", "CHANNEL=VISIT,RANK=1", ONSITE_START, ONSITE_END),
+        ],
+    )
+    data = finish_notice_data([table, method], [], _prep(YOUTH))
+
+    rows = [(i.schedule_item_id, i.applies_if_key) for i in data.schedule_items]
+    assert rows == [
+        ("SI-a-B08-02", "CHANNEL=ONSITE,RANK=1"),
+        ("SI-a-B08-04", "CHANNEL=ONSITE,RANK=2"),  # 순위가 달라 그대로
+    ]
+    assert data.schedule_items[0].evidence_clause_ids == ["C-aaaaaaaa-0008-r002", EVIDENCE[0]]
+    assert any("SI-a-B09-01(CHANNEL=VISIT,RANK=1): 같은 현장·방문 접수" in m for m in data.marks)
+
+
+def test_onsite_and_visit_rows_are_kept_in_same_bundle_or_at_other_times() -> None:
+    same_bundle = DataExtraction(
+        "B09",
+        schedule_items=[
+            _timed("SI-a-B09-01", "CHANNEL=ONSITE", ONSITE_START, ONSITE_END),
+            _timed("SI-a-B09-02", "CHANNEL=VISIT", ONSITE_START, ONSITE_END),  # 원문이 나눔
+        ],
+    )
+    data = finish_notice_data([same_bundle], [], _prep(YOUTH))
+    assert [i.schedule_item_id for i in data.schedule_items] == ["SI-a-B09-01", "SI-a-B09-02"]
+
+    table = DataExtraction(
+        "B08",
+        schedule_items=[_timed("SI-a-B08-01", "CHANNEL=ONSITE", ONSITE_START, ONSITE_END)],
+    )
+    later = DataExtraction(
+        "B10",
+        schedule_items=[
+            _timed("SI-a-B10-01", "CHANNEL=VISIT", ONSITE_START, datetime(2026, 11, 24, 18))
+        ],
+    )
+    data = finish_notice_data([table, later], [], _prep(YOUTH))
+    assert [i.schedule_item_id for i in data.schedule_items] == ["SI-a-B08-01", "SI-a-B10-01"]
+
+
 def test_unit_kind_follows_supply_frame() -> None:
     region = _unit("RU-a-B03-01").model_copy(update={"unit_kind": RecruitUnitKind.REGION})
     extraction = DataExtraction(bundle_id="B03", recruit_units=[region])
