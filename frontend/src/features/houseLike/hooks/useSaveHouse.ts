@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 
-import { clearSavedHouse, listSavedHouses, saveHouse } from '../api';
+import { clearSavedHouse, likeHouse, listHouseLikes, listSavedHouses, saveHouse } from '../api';
+import { findHouseLike } from '../likeEntry';
 import { houseLikeKeys } from '../queryKeys';
 import type { HouseLike, SavedHouseItem } from '../types';
 
@@ -17,7 +18,9 @@ export interface SavedHouseResult {
 export function useSaveHouse(noticeId: string) {
   const queryClient = useQueryClient();
 
-  async function saveChampion(house: HouseLike): Promise<SavedHouseResult> {
+  async function saveChampion(
+    house: Pick<HouseLike, 'recruitUnitId' | 'houseType'>,
+  ): Promise<SavedHouseResult> {
     await saveHouse(noticeId, house.recruitUnitId, house.houseType);
     await queryClient.invalidateQueries({ queryKey: houseLikeKeys.all });
     const savedHouses = await queryClient.fetchQuery({
@@ -30,11 +33,41 @@ export function useSaveHouse(noticeId: string) {
     };
   }
 
+  /**
+   * 주택 탭 「신청할 주택 고르기」(-841). F4는 찜한 주택만 받아서(409 `HOUSE_NOT_LIKED`) 찜하지 않은 주택형이면
+   * 찜(F2)을 먼저 한다. 저장이 실패해도 찜은 남긴다(하트를 맞추려고 찜 목록만 다시 받는다).
+   * 정하기 완료 시트가 주택 이름·금액을 쓰도록 다시 받은 찜(F1)에서 정한 주택을 찾아 돌려준다.
+   */
+  async function pickHouse(
+    recruitUnitId: string,
+    houseType: string,
+    trackId: string | null,
+    isLiked: boolean,
+  ): Promise<{ house: HouseLike | null; result: SavedHouseResult }> {
+    if (!isLiked) {
+      await likeHouse(noticeId, recruitUnitId, houseType, trackId);
+    }
+    let result: SavedHouseResult;
+    try {
+      result = await saveChampion({ recruitUnitId, houseType });
+    } catch (error) {
+      if (!isLiked) {
+        await queryClient.invalidateQueries({ queryKey: houseLikeKeys.all });
+      }
+      throw error;
+    }
+    const likes = await queryClient.fetchQuery({
+      queryKey: houseLikeKeys.list(noticeId, trackId),
+      queryFn: () => listHouseLikes(noticeId, trackId),
+    });
+    return { house: findHouseLike(likes.likes, recruitUnitId, houseType) ?? null, result };
+  }
+
   /** 06 「저장 취소」(F5, -561). 찜은 남는다. 찜(F1)·저장한 주택(F6)을 다시 받는다 */
   async function clearSaved(): Promise<void> {
     await clearSavedHouse(noticeId);
     await queryClient.invalidateQueries({ queryKey: houseLikeKeys.all });
   }
 
-  return { saveChampion, clearSaved };
+  return { saveChampion, pickHouse, clearSaved };
 }

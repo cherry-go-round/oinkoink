@@ -39,6 +39,11 @@ interface SheetModalProps {
    * 입력칸이 있는 시트만 켠다. 키보드 위치는 `_layout`의 `KeyboardProvider`(react-native-keyboard-controller)가 알려 준다.
    */
   avoidsKeyboard?: boolean;
+  /**
+   * 안드로이드 뒤로 가기. 주면 시트를 닫는 대신 이것을 부른다(시트 안 두 번째 화면에서 첫 화면으로, -841).
+   * 첫 화면에서는 넘기지 않아 기존처럼 닫힌다.
+   */
+  onBackPress?: () => void;
   /** 시트 안 닫기 버튼은 넘겨받은 close를 불러야 닫힘 애니메이션이 보인다. */
   children: ReactNode | ((close: () => void) => ReactNode);
 }
@@ -54,6 +59,7 @@ export function SheetModal({
   sheetStyle,
   isDraggable = false,
   avoidsKeyboard = false,
+  onBackPress,
   children,
 }: SheetModalProps) {
   const { height: windowHeight } = useWindowDimensions();
@@ -121,7 +127,7 @@ export function SheetModal({
       animationType="none"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={close}
+      onRequestClose={onBackPress ?? close}
     >
       {/* Android Modal은 앱 루트 밖이라 제스처를 받으려면 따로 감싼다. */}
       <GestureHandlerRootView style={styles.fill}>

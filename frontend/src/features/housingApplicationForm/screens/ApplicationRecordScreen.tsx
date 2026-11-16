@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ErrorState } from '@/components/ErrorState';
 import { Icon } from '@/components/Icon';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useStepSlide } from '@/hooks/useStepSlide';
 import { setIsConsentSheetPending } from '@/features/notification/permission/consentSheetRequest';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
@@ -28,7 +29,6 @@ import { RecordConfirmStep } from '../components/RecordConfirmStep';
 import { RecordItemStep } from '../components/RecordItemStep';
 import { getStepProgress, type RecordStep } from '../flow';
 import { useApplicationRecordFlow } from '../hooks/useApplicationRecordFlow';
-import { useStepSlide } from '../hooks/useStepSlide';
 
 /** 화면 순서. 단계가 바뀔 때 본문이 밀리는 방향을 정한다(② 칸은 단계 안에서 0.1씩) */
 const STEP_ORDER: Record<RecordStep, number> = {

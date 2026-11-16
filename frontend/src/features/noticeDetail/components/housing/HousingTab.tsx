@@ -192,6 +192,11 @@ export function HousingTab({
           applicantType={applicantType}
           onSavedHousePress={onUnitPress}
           onMessage={onMessage}
+          pickSource={{
+            list,
+            getDisplayName,
+            foldLabel: `${typeName}으로는 신청할 수 없는 주택`,
+          }}
         />
       ) : null}
       <Animated.View style={{ opacity: contentOpacity }}>

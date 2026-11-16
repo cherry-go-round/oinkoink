@@ -13,13 +13,20 @@ import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { useNoticeSummary } from '@/features/noticeDetail/hooks/useNoticeSummary';
+import type { HousingTabList } from '@/features/noticeDetail/housingTabList';
 
 import { useHasApplicationRecord } from '../hooks/useHasApplicationRecord';
 import { useHouseLikes } from '../hooks/useHouseLikes';
 import { useSaveHouse, type SavedHouseResult } from '../hooks/useSaveHouse';
-import type { ApplicantType } from '@/features/noticeDetail/types';
+import type { ApplicantType, RecruitUnit } from '@/features/noticeDetail/types';
 
-import { getLikeEntryAction, LIKE_ENTRY_DESCRIPTION, LIKE_ENTRY_TITLE } from '../likeEntry';
+import { getHousePickList, type HousePickComplex } from '../housePick';
+import {
+  findHouseLike,
+  getLikeEntryAction,
+  LIKE_ENTRY_DESCRIPTION,
+  LIKE_ENTRY_TITLE,
+} from '../likeEntry';
 import { openSavedHouseNextStep, openWorldCup } from '../navigation';
 import {
   getSavedHouseNextStep,
@@ -28,6 +35,7 @@ import {
 } from '../savedHouseSheet';
 import type { HouseLike } from '../types';
 import { getHouseRentLine, getHouseTitle, getSaveErrorNotice } from '../worldCup';
+import { HousePickSheet } from './HousePickSheet';
 import { SavedHouseSheet } from './SavedHouseSheet';
 import { WorldCupNeedMoreDialog } from './WorldCupNeedMoreDialog';
 
@@ -49,6 +57,15 @@ interface HouseLikeEntryProps {
   onSavedHousePress: (recruitUnitId: string) => void;
   /** 저장 취소 실패 안내(토스트) */
   onMessage: (message: string) => void;
+  /**
+   * 신청할 주택 바로 고르기(-841)에 쓸 주택 탭 목록. 상자 자리만 넘긴다. 없으면 빈 상자를 그리지 않는다
+   */
+  pickSource?: {
+    list: HousingTabList;
+    getDisplayName: (unit: RecruitUnit) => string;
+    /** 접는 줄 글자. 예: 「청년 유형으로는 신청할 수 없는 주택」 */
+    foldLabel: string;
+  };
 }
 
 /**
@@ -57,6 +74,8 @@ interface HouseLikeEntryProps {
  *   「주택 바로보기 ›」·「다시 고르기」(찜한 주택으로 월드컵을 다시 한다), 그 아래 「저장 취소」(F5, 찜은 남는다, -561)
  * - 없으면 🏆 주택 이상형 월드컵 띠(Figma 주택 탭 확정 `2271:19736`, -766). 찜 개수와 상관없이 같은 모양이고 늘 누를 수
  *   있다. 2개 이상이면 월드컵으로, 0·1개면 가운데 팝업으로 이유를 알린다(Figma 05-2 확정 ① 줄, -769)
+ * - 상자 자리는 신청할 주택이 없고 진행 중 기록도 없으면 빈 상자 「아직 정하지 않았어요」를 그린다. [신청할 주택 고르기]로
+ *   월드컵 없이 단지 → 주택형을 골라 바로 정한다(Figma 05-2 확정 `2887:2156`, -841)
  */
 export function HouseLikeEntry({
   slot,
@@ -65,9 +84,11 @@ export function HouseLikeEntry({
   applicantType,
   onSavedHousePress,
   onMessage,
+  pickSource,
 }: HouseLikeEntryProps) {
-  const { data } = useHouseLikes(noticeId, trackId);
-  const { clearSaved, saveChampion } = useSaveHouse(noticeId);
+  const { data, listHouseTypes } = useHouseLikes(noticeId, trackId);
+  const { clearSaved, pickHouse, saveChampion } = useSaveHouse(noticeId);
+  const [isPickOpen, setIsPickOpen] = useState(false);
   const summaryQuery = useNoticeSummary(noticeId);
   const hasApplicationRecord = useHasApplicationRecord(noticeId);
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
@@ -99,6 +120,26 @@ export function HouseLikeEntry({
     }
   }
 
+  /**
+   * 고르기 시트의 「이 주택으로 정하기」(-841). 찜하지 않은 주택형이면 찜(F2)부터 한다. 성공하면 true라 시트가 닫히고,
+   * 닫힌 뒤 정하기 완료 시트가 뜬다. 실패하면 토스트를 띄우고, 다시 해도 안 될 실패(찜이 풀림·공고 바뀜)만 시트를 닫는다.
+   */
+  async function handlePick(complex: HousePickComplex, houseType: string): Promise<boolean> {
+    const recruitUnitId = complex.unit.recruitUnitId;
+    const isLiked = findHouseLike(data?.likes ?? [], recruitUnitId, houseType) !== undefined;
+    try {
+      const { house, result } = await pickHouse(recruitUnitId, houseType, trackId, isLiked);
+      if (house) {
+        setDecided({ house, result });
+      }
+      return true;
+    } catch (error) {
+      const notice = getSaveErrorNotice(error);
+      onMessage(notice.message);
+      return notice.shouldClose;
+    }
+  }
+
   function handleNextStepPress(kind: SavedHouseNextKind) {
     if (kind !== 'APPLY') {
       setDecided(null);
@@ -122,30 +163,75 @@ export function HouseLikeEntry({
     return null;
   }
   const savedHouse = data.likes.find((like) => like.saved);
-  // 정한 직후에는 띠 자리가 시트만 들고 있는다. 시트를 닫으면 상자 자리가 이어받는다
+  const receipt = summaryQuery.data?.receipt ?? null;
+  const savedSheet = decided ? (
+    <SavedHouseSheet
+      noticeTitle={summaryQuery.data?.title ?? null}
+      house={decided.house}
+      receiptText={getSavedHouseReceiptText(
+        decided.result.item,
+        decided.result.item ? decided.result.asOf : null,
+        receipt,
+      )}
+      nextStep={getSavedHouseNextStep(receipt, Boolean(summaryQuery.data?.applyUrl))}
+      onNextStepPress={handleNextStepPress}
+      onApplicationsPress={() => {
+        setDecided(null);
+        router.navigate('/applications');
+      }}
+      onBrowsePress={() => {
+        setDecided(null);
+        router.navigate('/announcements');
+      }}
+      onDismiss={() => setDecided(null)}
+    />
+  ) : null;
+  // 찜 1개 팝업에서 정한 직후에는 띠 자리가 시트만 들고 있는다. 시트를 닫으면 상자 자리가 이어받는다
   if (slot === 'band' && decided) {
-    const receipt = summaryQuery.data?.receipt ?? null;
+    return savedSheet;
+  }
+  // 바로 고르기(-841)는 상자 자리가 시트를 든다. 고르기 시트가 닫힌 뒤에 정하기 완료 시트를 띄운다
+  const boxSheets =
+    slot === 'box' ? (
+      <>
+        {isPickOpen && pickSource ? (
+          <HousePickSheet
+            {...getHousePickList(pickSource.list, data.likes, pickSource.getDisplayName)}
+            foldLabel={pickSource.foldLabel}
+            loadHouseTypes={(complex) =>
+              listHouseTypes(
+                complex.unit.recruitUnitId,
+                complex.unit.houseTypes,
+                complex.unit.houseTypeKeys,
+              )
+            }
+            onDecide={handlePick}
+            onMessage={onMessage}
+            onClose={() => setIsPickOpen(false)}
+          />
+        ) : null}
+        {isPickOpen ? null : savedSheet}
+      </>
+    ) : null;
+  // 신청할 주택이 없고 이 공고에 진행 중 기록도 없으면 상자 자리에 빈 상자(-841). 월드컵 띠는 그대로 둔다
+  if (slot === 'box' && !savedHouse) {
+    if (!pickSource || hasApplicationRecord) {
+      return null;
+    }
     return (
-      <SavedHouseSheet
-        noticeTitle={summaryQuery.data?.title ?? null}
-        house={decided.house}
-        receiptText={getSavedHouseReceiptText(
-          decided.result.item,
-          decided.result.item ? decided.result.asOf : null,
-          receipt,
-        )}
-        nextStep={getSavedHouseNextStep(receipt, Boolean(summaryQuery.data?.applyUrl))}
-        onNextStepPress={handleNextStepPress}
-        onApplicationsPress={() => {
-          setDecided(null);
-          router.navigate('/applications');
-        }}
-        onBrowsePress={() => {
-          setDecided(null);
-          router.navigate('/announcements');
-        }}
-        onDismiss={() => setDecided(null)}
-      />
+      <>
+        <View style={styles.emptyBox}>
+          <Text style={styles.savedLabel}>신청할 주택</Text>
+          <View style={styles.emptyInfo}>
+            <Text style={styles.savedTitle}>아직 정하지 않았어요</Text>
+            <Text style={styles.emptyDescription}>어느 주택에 신청할지 골라 두세요.</Text>
+          </View>
+          <View style={styles.emptyButton}>
+            <Button label="신청할 주택 고르기" size="small" onPress={() => setIsPickOpen(true)} />
+          </View>
+        </View>
+        {boxSheets}
+      </>
     );
   }
   // 상자 자리에는 신청할 주택이 있을 때만, 띠 자리에는 없을 때만 그린다(시안 `2397:2`: 상자가 월드컵 띠를 대신한다)
@@ -156,46 +242,49 @@ export function HouseLikeEntry({
   if (savedHouse) {
     return (
       // 정하기가 끝나고 돌아오면 상자가 위에서 8px 페이드업으로 나타난다(확정 메모 ⑪)
-      <FadeInView style={styles.savedBox}>
-        <Text style={styles.savedLabel}>신청할 주택</Text>
-        <Text style={styles.savedTitle}>{getHouseTitle(savedHouse)}</Text>
-        <Text style={styles.savedRent}>{getHouseRentLine(savedHouse)}</Text>
-        <View style={styles.savedButtons}>
-          <View style={styles.savedButton}>
-            <Button
-              label="주택 바로보기 ›"
-              size="small"
-              onPress={() => onSavedHousePress(savedHouse.recruitUnitId)}
-            />
+      <>
+        <FadeInView style={styles.savedBox}>
+          <Text style={styles.savedLabel}>신청할 주택</Text>
+          <Text style={styles.savedTitle}>{getHouseTitle(savedHouse)}</Text>
+          <Text style={styles.savedRent}>{getHouseRentLine(savedHouse)}</Text>
+          <View style={styles.savedButtons}>
+            <View style={styles.savedButton}>
+              <Button
+                label="주택 바로보기 ›"
+                size="small"
+                onPress={() => onSavedHousePress(savedHouse.recruitUnitId)}
+              />
+            </View>
+            <View style={styles.savedButton}>
+              <Button
+                label="다시 고르기"
+                size="small"
+                variant="light"
+                onPress={() => openWorldCup(noticeId, trackId, applicantType)}
+              />
+            </View>
           </View>
-          <View style={styles.savedButton}>
-            <Button
-              label="다시 고르기"
-              size="small"
-              variant="light"
-              onPress={() => openWorldCup(noticeId, trackId, applicantType)}
+          <Pressable
+            accessibilityRole="button"
+            disabled={isClearing}
+            hitSlop={spacing[8]}
+            onPress={() => setIsClearConfirmOpen(true)}
+            style={styles.clearLink}
+          >
+            <Text style={styles.clearText}>신청할 주택에서 제외</Text>
+          </Pressable>
+          {isClearConfirmOpen ? (
+            <DeleteConfirmDialog
+              title="신청할 주택에서 제외할까요?"
+              description="찜한 주택에는 그대로 남아 있어요."
+              confirmLabel="제외하기"
+              onConfirm={() => void handleClearConfirm()}
+              onCancel={() => setIsClearConfirmOpen(false)}
             />
-          </View>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          disabled={isClearing}
-          hitSlop={spacing[8]}
-          onPress={() => setIsClearConfirmOpen(true)}
-          style={styles.clearLink}
-        >
-          <Text style={styles.clearText}>신청할 주택에서 제외</Text>
-        </Pressable>
-        {isClearConfirmOpen ? (
-          <DeleteConfirmDialog
-            title="신청할 주택에서 제외할까요?"
-            description="찜한 주택에는 그대로 남아 있어요."
-            confirmLabel="제외하기"
-            onConfirm={() => void handleClearConfirm()}
-            onCancel={() => setIsClearConfirmOpen(false)}
-          />
-        ) : null}
-      </FadeInView>
+          ) : null}
+        </FadeInView>
+        {boxSheets}
+      </>
     );
   }
 
@@ -287,6 +376,23 @@ const styles = StyleSheet.create({
     padding: spacing[16],
     borderRadius: radius[16],
     backgroundColor: colors.bgInfo,
+  },
+  // 빈 상자(Figma 05-2 확정 `2887:2238`): 저장한 주택 상자와 같은 면, 줄 사이 12
+  emptyBox: {
+    gap: spacing[12],
+    padding: spacing[16],
+    borderRadius: radius[16],
+    backgroundColor: colors.bgInfo,
+  },
+  emptyInfo: {
+    gap: spacing[4],
+  },
+  emptyDescription: {
+    ...textStyles.body14Medium,
+    color: colors.textSecondary,
+  },
+  emptyButton: {
+    alignSelf: 'stretch',
   },
   savedLabel: {
     ...textStyles.caption12Medium,
