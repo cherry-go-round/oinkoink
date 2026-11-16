@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   },
   time: {
     ...textStyles.caption12Regular,
-    color: colors.iconInactive,
+    color: colors.textMuted,
   },
   body: {
     ...textStyles.body14Regular,

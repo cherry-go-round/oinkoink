@@ -64,7 +64,7 @@ export function ProfileSearchScreen() {
             value={query}
             onChangeText={setQuery}
             placeholder="찾을 정보를 입력해 주세요 (예: 소득, 보훈)"
-            placeholderTextColor={colors.iconInactive}
+            placeholderTextColor={colors.textMuted}
             returnKeyType="search"
             accessibilityLabel="내 정보 검색어"
             style={styles.input}
@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   },
   rowPath: {
     ...textStyles.caption12Regular,
-    color: colors.iconInactive,
+    color: colors.textMuted,
   },
   rowValue: {
     ...textStyles.body14Medium,

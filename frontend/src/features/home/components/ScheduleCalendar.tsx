@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   // 요일은 모두 회색(일·토 색 없음, 홈 확정).
   weekday: {
     ...textStyles.caption12Medium,
-    color: colors.iconInactive,
+    color: colors.textMuted,
   },
   dots: {
     flexDirection: 'row',

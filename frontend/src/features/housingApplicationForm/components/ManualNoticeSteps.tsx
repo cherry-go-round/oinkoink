@@ -131,7 +131,7 @@ function TextField({ label, value, placeholder, message, onChangeText }: TextFie
         onFocus={() => setIsFocused(true)}
         onBlur={() => setIsFocused(false)}
         placeholder={placeholder}
-        placeholderTextColor={colors.iconInactive}
+        placeholderTextColor={colors.textMuted}
         autoCapitalize="none"
         accessibilityLabel={label}
         style={styles.input}
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   placeholder: {
-    color: colors.iconInactive,
+    color: colors.textMuted,
   },
   arrow: {
     ...textStyles.caption12Regular,

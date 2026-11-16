@@ -4,12 +4,16 @@ export const colors = {
   textAccent: '#19244D', // color/text/accent · 행동·강조 남색
   actionPressed: '#101936', // 남색 버튼 눌림
   actionDisabled: '#F2F4F6', // color/action/disabled · 비활성 버튼 바탕
-  textPrimary: '#303844',
-  textSecondary: '#5E6774',
-  textDisabled: '#626B78', // color/text/disabled · 비활성 버튼 글자
-  textMuted: '#98A0AA', // 하단 탭 비활성 글자
-  countAccent: '#5873C9', // 주택 탭 「모집 주택 N」의 숫자(Figma 주택 탭 확정 `2271:19668`, -766). Figma 변수는 아직 없다
-  iconInactive: '#8B929D', // color/icon/inactive · 검색창 아이콘·안내 문구
+  // 글자 회색은 세 단계다. 흰 바탕·bgSubtle·bgInfo 가운데 가장 나쁜 대비를 괄호에 적었다(-848).
+  textPrimary: '#303844', // 본문 (10.53 · AAA)
+  textSecondary: '#4B525D', // 보조 글·캡션·표 라벨 (7.02 · AAA)
+  textMuted: '#646E7A', // 보조 라벨·입력칸 안내 글 (4.61 · AA)
+  textDisabled: '#626B78', // color/text/disabled · 비활성 버튼 글자. 비활성 버튼 바탕 위에서 4.89
+  countAccent: '#4B68C5', // 주택 탭 「모집 주택 N」의 숫자(Figma 주택 탭 확정 `2271:19668`, -766). Figma 변수는 아직 없다. (4.58 · AA)
+  iconInactive: '#858C98', // color/icon/inactive · 아이콘 전용(돋보기·꺾쇠). 글자에는 textMuted를 쓴다 (3.01 · 아이콘 기준 3:1)
+  // 하단 탭 비활성 라벨. 대비 2.35로 기준에 못 미치지만, 아이콘(#C3C8D0)과 한 덩어리로 보여야 해 예외로 둔다.
+  // 라벨만 textMuted로 올려 보니 그림보다 글자가 떠 보여 탭 바가 무거웠다(11/17, -848).
+  tabInactive: '#98A0AA',
   textInverse: '#FFFFFF',
   bgInfo: '#EEF2F8', // color/bg/info · 하늘색(Mist). 사용자가 할 일이 있는 안내
   bgSubtle: '#F7F8FA', // color/bg/subtle · 연회색. 읽기 전용 정보

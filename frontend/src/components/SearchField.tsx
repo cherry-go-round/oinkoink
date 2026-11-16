@@ -41,7 +41,7 @@ export function SearchField({
         onChangeText={onChangeText}
         onSubmitEditing={onSubmit}
         placeholder={placeholder}
-        placeholderTextColor={colors.iconInactive}
+        placeholderTextColor={colors.textMuted}
         returnKeyType="search"
         autoFocus={autoFocus}
         autoCorrect={false}

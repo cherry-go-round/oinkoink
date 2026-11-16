@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
   },
   count: {
     ...textStyles.caption12Regular,
-    color: colors.iconInactive,
+    color: colors.textMuted,
   },
   loading: {
     marginTop: spacing[24],
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
   },
   recentClear: {
     ...textStyles.caption12Regular,
-    color: colors.iconInactive,
+    color: colors.textMuted,
   },
   // 줄: 위아래 12 + Body/16(줄 높이 25) = 49, 구분선·바탕 없음
   recentRow: {
