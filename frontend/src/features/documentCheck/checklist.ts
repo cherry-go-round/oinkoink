@@ -81,12 +81,49 @@ export function summarizeDocument(document: ApplicationDocument): DocumentSummar
   };
 }
 
-/** 서류 이름 아래 한 줄. 여러 사람이면 대상 이름(「부모 1·부모 2」), 한 사람이면 필요 이유. */
+/**
+ * 서버가 원문 조건이 없을 때 채우는 일반 문장(명세 B20 `reasonText`). 어느 서류에나 같아 정보가 없어서
+ * 서류 줄에서는 출처로 바꿔 쓴다(11/16, -840).
+ */
+const GENERIC_REASON_TEXTS: readonly string[] = [
+  '공고에서 제출하도록 한 서류예요.',
+  '해당하는 경우에만 내는 서류예요. 공고문에서 조건을 확인해 주세요.',
+];
+
+/** 서류를 구하는 곳. 마이데이터를 뺀 첫 방법이다(B20 묶음 규칙과 같다). */
+function getSourceLabel(document: ApplicationDocument): string | null {
+  const acquireType =
+    document.acquireTypes.find((type) => type !== 'MYMY') ?? document.acquireTypes[0];
+  return acquireType ? getGroupLabel(acquireType) : null;
+}
+
+/**
+ * 서류 이름 아래 한 줄. 출처(「주민센터·정부24 발급」)를 쓰고, 공고 원문 조건이 있으면 그 조건을 쓴다.
+ * 여러 사람이면 대상 이름(「부모 1·부모 2」)을 앞에 붙인다.
+ */
 export function getDocumentSubText(document: ApplicationDocument): string | null {
+  const reason =
+    document.reasonText && !GENERIC_REASON_TEXTS.includes(document.reasonText)
+      ? document.reasonText
+      : getSourceLabel(document);
   if (document.targets.length > 1) {
-    return document.targets.map((target) => target.label).join('·');
+    return [document.targets.map((target) => target.label).join('·'), reason]
+      .filter((part): part is string => !!part)
+      .join(' · ');
   }
-  return document.reasonText;
+  return reason;
+}
+
+/**
+ * 서류 탭 한 목록의 순서(11/16 결정). 출처 묶음 순서를 지키되, 마이데이터로 대체한 서류는 할 일이 없어 맨 아래로 보낸다.
+ */
+export function sortDocumentsForList(documents: ApplicationDocument[]): ApplicationDocument[] {
+  const isReplaced = (document: ApplicationDocument) =>
+    summarizeDocument(document).commonState === 'REPLACED_BY_MYMY';
+  return [
+    ...documents.filter((document) => !isReplaced(document)),
+    ...documents.filter(isReplaced),
+  ];
 }
 
 /** 이름 옆 부수. 2부 이상일 때만 「3부」, 1부·모름이면 null. */

@@ -12,6 +12,8 @@ import {
   type StatusFlow,
 } from '@/utils/statusFlow';
 
+import { DOCUMENT_SUBMITTED_LABEL } from '../cardText';
+
 // 단계를 올렸을 때 막대가 칸마다 채워지는 시간(Figma 홈 모션 ⑧).
 const STEP_FILL_DURATION = 250;
 
@@ -22,6 +24,8 @@ interface StatusStepsProps {
   isAnimated?: boolean;
   /** 움직여 채운 막대가 다 찼을 때. 홈은 계약 완료 칸이 찬 뒤 확인 팝업을 띄운다 */
   onFillEnd?: () => void;
+  /** 「제출했어요」를 남긴 서류제출 대상이면 지금 칸 이름을 「서류 제출 완료」로 쓴다(-840) */
+  isDocumentSubmitted?: boolean;
 }
 
 /**
@@ -33,7 +37,13 @@ export function StatusSteps(props: StatusStepsProps) {
   return <Steps key={props.statusFlow} {...props} />;
 }
 
-function Steps({ statusFlow, status, isAnimated = false, onFillEnd }: StatusStepsProps) {
+function Steps({
+  statusFlow,
+  status,
+  isAnimated = false,
+  onFillEnd,
+  isDocumentSubmitted = false,
+}: StatusStepsProps) {
   const steps = STATUS_FLOWS[statusFlow].steps;
   const currentStepIndex = getStepIndex(statusFlow, status);
   const stepFills = useStepFills(steps.length, currentStepIndex + 1, isAnimated, onFillEnd);
@@ -41,6 +51,10 @@ function Steps({ statusFlow, status, isAnimated = false, onFillEnd }: StatusStep
     <View style={styles.steps}>
       {steps.map((step, index) => {
         const isCurrent = index === currentStepIndex;
+        const label =
+          isCurrent && isDocumentSubmitted && status === 'DOCUMENT_TARGET'
+            ? DOCUMENT_SUBMITTED_LABEL
+            : step;
         return (
           <View key={step} style={styles.step}>
             <View style={styles.stepBar}>
@@ -48,7 +62,7 @@ function Steps({ statusFlow, status, isAnimated = false, onFillEnd }: StatusStep
                 style={[styles.stepBarFill, { transform: [{ scaleX: stepFills[index] }] }]}
               />
             </View>
-            <Text style={isCurrent ? styles.currentStepLabel : styles.stepLabel}>{step}</Text>
+            <Text style={isCurrent ? styles.currentStepLabel : styles.stepLabel}>{label}</Text>
           </View>
         );
       })}

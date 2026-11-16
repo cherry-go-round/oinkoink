@@ -15,6 +15,7 @@ function item(id: string, daysLeft: number | null, hasNextTask = true): Applicat
     closedReason: null,
     summary: '',
     nextTask: hasNextTask ? { title: '서류 제출하기', dueText: null, daysLeft } : null,
+    nextTaskGuide: null,
     house: null,
   };
 }

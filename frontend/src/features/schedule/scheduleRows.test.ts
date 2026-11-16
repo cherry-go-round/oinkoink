@@ -170,8 +170,8 @@ describe('줄을 누르면 가는 곳', () => {
     expect(
       getScheduleItemRoute(createItem({ kind: 'mine', event: 'DOC_SUBMIT' }), byNotice),
     ).toEqual({
-      pathname: '/applications/[applicationId]/documents',
-      params: { applicationId: 'application-1' },
+      pathname: '/applications/[applicationId]/tasks',
+      params: { applicationId: 'application-1', tab: 'documents' },
     });
   });
 

@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LinkLabel } from '@/components/LinkLabel';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, spacing } from '@/theme/spacing';
+import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import { getUpcomingTaskDueText } from '../nextTaskScreen';
@@ -19,7 +19,7 @@ interface UpcomingTaskListProps {
 /**
  * 할 일 화면의 이후 할 일 타임라인(Figma 08 `2648:4368`).
  * 왼쪽 점과 세로선으로 순서를 보이고, 줄마다 제목과 기한을 둔다.
- * 기한을 검증하지 못한 공고 행동은 기한 대신 「공고 원문에서 확인 · 공고 원문 보기 ›」다.
+ * 기한을 검증하지 못한 공고 행동은 기한 대신 「공고문에서 확인하기 ›」다.
  */
 export function UpcomingTaskList({ title, tasks, onOpenNoticeDocument }: UpcomingTaskListProps) {
   if (tasks.length === 0) {
@@ -89,26 +89,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     width: spacing[12],
   },
+  // 점·선은 공고 상세 일정 탭의 예정 단계(ScheduleTimeline dotUpcoming·connector)와 같다(11/16).
   dot: {
-    width: spacing[8],
-    height: spacing[8],
-    marginTop: fineSpacing[6],
-    borderRadius: radius[4],
-    backgroundColor: colors.gaugePending,
+    width: sizes.scheduleMarkerDot,
+    height: sizes.scheduleMarkerDot,
+    marginTop: fineSpacing[5],
+    borderRadius: radius.full,
+    backgroundColor: colors.border,
   },
   line: {
     flex: 1,
-    width: 1,
-    marginVertical: fineSpacing[3],
-    backgroundColor: colors.divider,
+    width: sizes.stepLine,
+    marginVertical: fineSpacing[2],
+    backgroundColor: colors.border,
   },
   body: {
     flex: 1,
     gap: fineSpacing[2],
     paddingBottom: spacing[20],
   },
+  // Figma: 할 일 이름 14 Medium, 기한 12 Regular
   taskTitle: {
-    ...textStyles.body14Bold,
+    ...textStyles.body14Medium,
     color: colors.textPrimary,
   },
   dueText: {

@@ -106,8 +106,12 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
   }
 
   const isPrepared = document !== null && summarizeDocument(document).isChecked;
+  const isReplaced =
+    document !== null && summarizeDocument(document).commonState === 'REPLACED_BY_MYMY';
+  // 공고 서류표에 MyMy 가능인 서류만 마이데이터로 대체할 수 있다. 양식 받기가 있는 서류는 그쪽을 둔다.
+  const canReplaceByMyMy = document?.myMyAvailable === true && detail?.formFile == null;
 
-  // 여러 사람이 내는 서류는 모든 사람을 한 번에 준비 완료로 저장한다(11/10 결정). 사람별로는 목록의 시트에서 고른다.
+  // 여러 사람이 내는 서류는 모든 사람을 한 번에 저장한다(11/10 결정). 되돌리기는 서류 탭 체크 칸에서 한다.
   const prepareMutation = usePrepareDocument(applicationId, requirementId, document, () =>
     router.back(),
   );
@@ -236,12 +240,28 @@ export function DocumentDetailScreen({ applicationId, requirementId }: DocumentD
               <Button label="양식 받기" variant="light" onPress={openFormFile} />
             </View>
           )}
-          {!isReadOnly && (
+          {/* 마이데이터 가능 서류는 「마이데이터로 대체」를 왼쪽에 둔다(11/16 안 1). 이미 대체했으면 버튼 하나만. */}
+          {!isReadOnly && isReplaced && (
+            <View style={styles.footerButton}>
+              <Button label="마이데이터로 대체함" isDisabled />
+            </View>
+          )}
+          {!isReadOnly && !isReplaced && canReplaceByMyMy && (
+            <View style={styles.footerButton}>
+              <Button
+                label="마이데이터로 대체"
+                variant="light"
+                isDisabled={document === null || prepareMutation.isPending}
+                onPress={() => prepareMutation.mutate('REPLACED_BY_MYMY')}
+              />
+            </View>
+          )}
+          {!isReadOnly && !isReplaced && (
             <View style={styles.footerButton}>
               <Button
                 label={isPrepared ? '준비 완료' : '준비 완료로 표시'}
                 isDisabled={isPrepared || document === null || prepareMutation.isPending}
-                onPress={() => prepareMutation.mutate()}
+                onPress={() => prepareMutation.mutate('PREPARED')}
               />
             </View>
           )}

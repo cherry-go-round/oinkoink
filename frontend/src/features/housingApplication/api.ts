@@ -55,6 +55,7 @@ export function toApplicationList(response: HousingApplicationListResponse): App
     closedReason: item.terminationReason,
     summary: getSummary(item),
     nextTask: getNextTask(item, today),
+    nextTaskGuide: item.nextTaskGuide ?? null,
     house: item.house ?? null,
   }));
 }

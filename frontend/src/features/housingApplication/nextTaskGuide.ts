@@ -20,7 +20,7 @@ export function getGuideCopy(guide: NextTaskGuideCode, isSubmitted: boolean): Gu
     case 'SUBMIT_DOCUMENTS':
       return { heading: '서류 제출하기', description: null };
     case 'WAIT_RESULT_ANNOUNCE':
-      // 서류를 낸 뒤에도 제목은 지금 할 일만 쓴다. 제출했는지는 「제출 기록 취소」와 서류 줄의 「확인만 가능」이 보여 준다.
+      // 서류를 낸 뒤에도 제목은 지금 할 일만 쓴다. 제출했는지는 「서류 제출 완료」 배지와 「제출 기록 취소」가 보여 준다.
       return { heading: '결과 발표 기다리기', description: null };
     case 'WAIT_DOC_TARGET_ANNOUNCE':
       return { heading: '서류 제출 대상자 발표 기다리기', description: null };
@@ -29,10 +29,8 @@ export function getGuideCopy(guide: NextTaskGuideCode, isSubmitted: boolean): Gu
     case 'WAIT_RESERVE_TURN':
       return { heading: '입주 순번 기다리기', description: '순번이 되면 기관에서 개별 안내해요.' };
     case 'SEARCH_HOUSE':
-      return {
-        heading: '입주할 주택 찾기',
-        description: '주택을 정하고 계약하면 진행 단계를 수정해 주세요.',
-      };
+      // 진행 단계를 바꾸라는 안내는 두지 않는다(11/16 결정, -840).
+      return { heading: '입주할 주택 찾기', description: null };
     case 'REGISTER_STATUS':
       return {
         heading: '진행 단계 알려 주기',

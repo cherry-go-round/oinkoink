@@ -133,9 +133,10 @@ export function ApplicationDetailScreen({ applicationId }: ApplicationDetailScre
             onRegisterStatus={() => statusCardRef.current?.openMenu()}
             documentProgress={documentProgress}
             onOpenDocuments={() =>
+              // 서류 체크리스트는 할 일 화면 「서류」 탭으로 합쳤다(-840). 이 화면은 -821에서 없앤다.
               router.push({
-                pathname: '/applications/[applicationId]/documents',
-                params: { applicationId },
+                pathname: '/applications/[applicationId]/tasks',
+                params: { applicationId, tab: 'documents' },
               })
             }
           />

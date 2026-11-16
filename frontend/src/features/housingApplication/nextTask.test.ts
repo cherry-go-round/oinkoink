@@ -101,3 +101,45 @@ describe('다음 할 일', () => {
     expect(getNextTask({ ...base, completed: true }, TODAY)).toBeNull();
   });
 });
+
+describe('안내 코드(B2 nextTaskGuide, -837)로 정하는 다음 할 일', () => {
+  test('「제출했어요」 뒤에는 결과 발표 기다리기이고, 지난 서류 마감은 보이지 않는다', () => {
+    const task = getNextTask(
+      {
+        ...base,
+        status: 'DOCUMENT_TARGET',
+        nextTaskGuide: 'WAIT_RESULT_ANNOUNCE',
+        nextSchedule: fixedEnd,
+      },
+      TODAY,
+    );
+    expect(task).toEqual({ title: '결과 발표 기다리기', dueText: null, daysLeft: null });
+  });
+
+  test('당첨 먼저 공고의 당첨 뒤 서류 제출은 서류 제출하기다', () => {
+    const task = getNextTask(
+      { ...base, status: 'SELECTED', nextTaskGuide: 'SUBMIT_DOCUMENTS', nextSchedule: fixedEnd },
+      TODAY,
+    );
+    expect(task).toEqual({ title: '서류 제출하기', dueText: '10.30 (금) 마감', daysLeft: 7 });
+  });
+
+  test('서류 제출인데 일정이 서류 제출이 아니면 기한을 숨긴다', () => {
+    const task = getNextTask(
+      {
+        ...base,
+        status: 'SELECTED',
+        nextTaskGuide: 'SUBMIT_DOCUMENTS',
+        nextSchedule: { ...fixedEnd, event: 'CONTRACT', sourceLabel: '계약' },
+      },
+      TODAY,
+    );
+    expect(task).toEqual({ title: '서류 제출하기', dueText: null, daysLeft: null });
+  });
+
+  test('신청 완료는 안내 코드가 있어도 카드 말 그대로 결과 발표 기다리기다', () => {
+    expect(getNextTask({ ...base, nextTaskGuide: 'WAIT_DOC_TARGET_ANNOUNCE' }, TODAY)?.title).toBe(
+      '결과 발표 기다리기',
+    );
+  });
+});

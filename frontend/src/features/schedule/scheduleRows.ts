@@ -85,11 +85,14 @@ export function getScheduleDetailText(item: ScheduleItem, date: DateKey, today: 
 export type ScheduleItemRoute =
   | { pathname: '/announcements/[id]'; params: { id: string } }
   | { pathname: '/applications/[applicationId]'; params: { applicationId: string } }
-  | { pathname: '/applications/[applicationId]/documents'; params: { applicationId: string } };
+  | {
+      pathname: '/applications/[applicationId]/tasks';
+      params: { applicationId: string; tab: 'documents' };
+    };
 
 /**
  * 줄을 누르면 가는 곳. 일정 탭(`getScheduleLink`)과 같다.
- * 내 신청은 신청 상세(서류 제출은 서류 체크), 관심 지역 공고는 공고 상세.
+ * 내 신청은 신청 상세(서류 제출은 할 일 화면 「서류」 탭, -840), 관심 지역 공고는 공고 상세.
  * A21에는 신청 기록 id가 없어 B1의 「공고 id → 신청 기록 id」로 찾고, 못 찾으면 공고 상세로 간다.
  */
 export function getScheduleItemRoute(
@@ -104,7 +107,10 @@ export function getScheduleItemRoute(
     return { pathname: '/announcements/[id]', params: { id: item.noticeId } };
   }
   if (item.event === 'DOC_SUBMIT') {
-    return { pathname: '/applications/[applicationId]/documents', params: { applicationId } };
+    return {
+      pathname: '/applications/[applicationId]/tasks',
+      params: { applicationId, tab: 'documents' },
+    };
   }
   return { pathname: '/applications/[applicationId]', params: { applicationId } };
 }

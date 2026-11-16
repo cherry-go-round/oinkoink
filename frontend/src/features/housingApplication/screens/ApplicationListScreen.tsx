@@ -1,15 +1,27 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog';
 import { ErrorState } from '@/components/ErrorState';
+import { FadeInView } from '@/components/FadeInView';
 import { Icon } from '@/components/Icon';
+import { LeavingView } from '@/components/LeavingView';
 import { MockScenarioSwitcher } from '@/components/MockScenarioSwitcher';
 import { Toast } from '@/components/Toast';
 import { useBottomNavigationInset } from '@/hooks/useBottomNavigationInset';
+import { useChangeFade } from '@/hooks/useChangeFade';
+import { useLeavingItems } from '@/hooks/useLeavingItems';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors } from '@/theme/colors';
 import { sizes, spacing } from '@/theme/spacing';
@@ -23,6 +35,7 @@ import { useNotificationConsentSheet } from '@/features/notification/hooks/useNo
 import { NOTIFICATION_SAVE_FAILED_MESSAGE } from '@/features/notification/labels';
 import { houseLikeKeys } from '@/features/houseLike/queryKeys';
 import type { SavedHouseItem } from '@/features/houseLike/types';
+import type { TerminationReason } from '@/utils/statusFlow';
 
 import { ActiveApplicationCard } from '../components/ActiveApplicationCard';
 import { ContractCelebrationSheet } from '../components/ContractCelebrationSheet';
@@ -50,6 +63,9 @@ import type { ApplicationListTab } from '../types';
  * 홈 내 공고의 「전체 보기」와 하단 탭으로 들어온다. `?tab=`으로 탭을 정해 들어올 수 있고,
  * 정하지 않으면 진행 중 기록이 있으면 진행 중, 없고 신청 전이 있으면 신청 전을 연다.
  */
+/** 탭을 바꿀 때 내용이 나타나는 시간(할 일 화면 탭과 같다). */
+const TAB_FADE_DURATION = 150;
+
 export function ApplicationListScreen() {
   const insets = useSafeAreaInsets();
   const bottomNavigationInset = useBottomNavigationInset();
@@ -80,6 +96,8 @@ export function ApplicationListScreen() {
   // 중복신청 안내(B15). 목록과 따로 불러 실패해도 카드는 그대로다.
   const noticeBars = useApplicationNoticeBars();
   const noticeEvidence = useMultipleApplicationEvidenceSheet();
+  // 종료·삭제한 카드는 페이드 아웃 뒤 높이를 접으며 빠진다(Figma 08 세 탭 확정 주석 ③).
+  const leaving = useLeavingItems();
   const savedHouseRemoval = useSavedHouseRemoval(() =>
     setToastMessage('삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'),
   );
@@ -101,6 +119,7 @@ export function ApplicationListScreen() {
   }
   const isDecidingTab = chosenTab === null && defaultTab === null;
   const tab = chosenTab ?? defaultTab ?? 'ACTIVE';
+  const contentOpacity = useChangeFade(tab, TAB_FADE_DURATION);
 
   // 다른 화면에서 받은 탭을 한 번만 쓰고 지운다. 다시 들어와도 사용자가 고른 탭을 유지한다.
   useFocusEffect(
@@ -130,9 +149,25 @@ export function ApplicationListScreen() {
 
   function handleRemoveConfirm() {
     if (removingItem) {
-      savedHouseRemoval.mutate(removingItem.noticeId);
+      const { noticeId } = removingItem;
+      const key = getBeforeKey(noticeId);
+      leaving.leave(key, () =>
+        savedHouseRemoval.mutate(noticeId, {
+          onSuccess: () => leaving.forget(key),
+          onError: () => leaving.restore(key),
+        }),
+      );
     }
     setRemovingItem(null);
+  }
+
+  function handleTerminate(applicationId: string, reason: TerminationReason) {
+    const key = getActiveKey(applicationId);
+    leaving.leave(key, () =>
+      terminate(applicationId, reason, (isSaved) =>
+        isSaved ? leaving.forget(key) : leaving.restore(key),
+      ),
+    );
   }
 
   let content;
@@ -144,20 +179,27 @@ export function ApplicationListScreen() {
     } else if (savedQuery.isLoadingError) {
       content = <ErrorState error={savedQuery.error} onRetryPress={savedQuery.refetch} />;
     } else if (savedQuery.data.items.length === 0) {
-      content = <ApplicationListEmpty key={tab} tab={tab} />;
+      content = <EmptyState tab={tab} />;
     } else {
       const { asOf, items } = savedQuery.data;
       content = (
         <View style={styles.list}>
-          {items.map((item) => (
-            <SavedHouseCard
-              key={item.noticeId}
-              item={item}
-              asOf={asOf}
-              onRemovePress={setRemovingItem}
-              onOpenError={setToastMessage}
-            />
-          ))}
+          {items
+            .filter((item) => !leaving.isHidden(getBeforeKey(item.noticeId)))
+            .map((item) => (
+              <LeavingView
+                key={item.noticeId}
+                isLeaving={leaving.isLeaving(getBeforeKey(item.noticeId))}
+                onLeft={() => leaving.finishLeaving(getBeforeKey(item.noticeId))}
+              >
+                <SavedHouseCard
+                  item={item}
+                  asOf={asOf}
+                  onRemovePress={setRemovingItem}
+                  onOpenError={setToastMessage}
+                />
+              </LeavingView>
+            ))}
         </View>
       );
     }
@@ -169,7 +211,7 @@ export function ApplicationListScreen() {
       // 받아 둔 목록이 없을 때만 오류 화면이다. 다시 받다 실패하면 받아 둔 목록을 그대로 보인다(-717).
       content = <ErrorState error={listQuery.error} onRetryPress={listQuery.refetch} />;
     } else if (listQuery.data.length === 0) {
-      content = <ApplicationListEmpty key={tab} tab={tab} />;
+      content = <EmptyState tab={tab} />;
     } else {
       content = (
         <View style={styles.list}>
@@ -178,14 +220,23 @@ export function ApplicationListScreen() {
           )}
           {listQuery.data.map((application) =>
             tab === 'ACTIVE' ? (
-              <ActiveApplicationCard
-                key={application.id}
-                application={application}
-                noticeBar={noticeBars.get(application.id) ?? null}
-                onStatusChange={changeStatus}
-                onTerminate={terminate}
-                onNoticeWarningPress={setSheetBar}
-              />
+              !leaving.isHidden(getActiveKey(application.id)) && (
+                <LeavingView
+                  key={application.id}
+                  isLeaving={leaving.isLeaving(getActiveKey(application.id))}
+                  onLeft={() => leaving.finishLeaving(getActiveKey(application.id))}
+                >
+                  {/* 진행 단계를 앞으로 바꾸면 새로 닿은 칸이 250ms로 채워진다(주석 ④). */}
+                  <ActiveApplicationCard
+                    application={application}
+                    noticeBar={noticeBars.get(application.id) ?? null}
+                    onStatusChange={changeStatus}
+                    onTerminate={handleTerminate}
+                    onNoticeWarningPress={setSheetBar}
+                    isStepFillAnimated
+                  />
+                </LeavingView>
+              )
             ) : (
               <ClosedApplicationCard key={application.id} application={application} />
             ),
@@ -209,21 +260,26 @@ export function ApplicationListScreen() {
         </Pressable>
       </View>
       <ApplicationTabs activeTab={tab} onTabChange={setChosenTab} />
-      {/* 탭바가 내용 위에 겹쳐 있어 그만큼 아래를 띄운다(-704). */}
-      <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: spacing[16] + bottomNavigationInset },
-        ]}
-      >
-        {content}
-        <MockScenarioSwitcher
-          title="개발용 · 목 시나리오"
-          scenarios={mockApplicationScenarios}
-          activeScenario={scenario}
-          onScenarioChange={handleScenarioChange}
-        />
-      </ScrollView>
+      {/* 탭을 바꾸면 내용이 150ms 페이드로 나타난다(할 일 화면 탭과 같은 움직임, -840). */}
+      <Animated.View style={[styles.pane, { opacity: contentOpacity }]}>
+        {/* 탭바가 내용 위에 겹쳐 있어 그만큼 아래를 띄운다(-704). */}
+        {/* 탭을 바꾸면 목록을 맨 위부터 보인다. */}
+        <ScrollView
+          key={tab}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: spacing[16] + bottomNavigationInset },
+          ]}
+        >
+          {content}
+          <MockScenarioSwitcher
+            title="개발용 · 목 시나리오"
+            scenarios={mockApplicationScenarios}
+            activeScenario={scenario}
+            onScenarioChange={handleScenarioChange}
+          />
+        </ScrollView>
+      </Animated.View>
       {noticeEvidence.sheet}
       {sheetBar !== null && (
         <MultipleApplicationNoticeSheet
@@ -269,6 +325,23 @@ export function ApplicationListScreen() {
   );
 }
 
+function getBeforeKey(noticeId: string): string {
+  return `BEFORE:${noticeId}`;
+}
+
+function getActiveKey(applicationId: string): string {
+  return `ACTIVE:${applicationId}`;
+}
+
+/** 빈 화면. 마지막 카드가 빠졌을 때도 150ms 페이드로 나타난다(주석 ③). */
+function EmptyState({ tab }: { tab: ApplicationListTab }) {
+  return (
+    <FadeInView key={tab} isLifted={false}>
+      <ApplicationListEmpty tab={tab} />
+    </FadeInView>
+  );
+}
+
 function Loading() {
   return (
     <View style={styles.loading}>
@@ -292,6 +365,9 @@ const styles = StyleSheet.create({
   appBarTitle: {
     ...textStyles.title18Bold,
     color: colors.textAccent,
+  },
+  pane: {
+    flex: 1,
   },
   scrollContent: {
     flexGrow: 1,

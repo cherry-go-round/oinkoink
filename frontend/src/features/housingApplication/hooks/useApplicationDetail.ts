@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { documentCheckKeys } from '@/features/documentCheck/queryKeys';
 import { getNoticeSummary } from '@/features/noticeDetail/api';
 import { noticeDetailKeys } from '@/features/noticeDetail/queryKeys';
 
@@ -35,12 +36,23 @@ export function useApplicationDetail(applicationId: string) {
 }
 
 /** 「제출했어요」(B5)·「제출 취소」(B6). 성공하면 상세·다음 할 일·목록을 새로 받는다. */
-export function useReviewSubmission(applicationId: string) {
+export function useReviewSubmission(
+  applicationId: string,
+  /** 저장이 끝나고 새로 받은 뒤. 할 일 화면이 토스트를 띄운다(-840) */
+  onSaved?: (isSubmitted: boolean) => void,
+) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: (isSubmitted: boolean) =>
       isSubmitted ? recordReviewSubmission(applicationId) : cancelReviewSubmission(applicationId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: applicationKeys.all }),
+    onSuccess: async (_, isSubmitted) => {
+      // 서류 탭은 제출 뒤 읽기 전용이 되므로 서류 목록·진행률(B20·B22)도 새로 받는다.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: applicationKeys.all }),
+        queryClient.invalidateQueries({ queryKey: documentCheckKeys.all }),
+      ]);
+      onSaved?.(isSubmitted);
+    },
   });
   return {
     submit: () => mutation.mutate(true),

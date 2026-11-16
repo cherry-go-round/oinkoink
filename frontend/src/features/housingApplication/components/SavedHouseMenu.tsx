@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Modal, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { Animated, Modal, Platform, Pressable, StatusBar, StyleSheet, Text } from 'react-native';
 
 import type { MenuAnchor } from '@/components/ProgressEditMenu';
+import { usePopoverMotion } from '@/hooks/usePopoverMotion';
 import { colors, moreMenuShadow } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -31,30 +32,39 @@ interface SavedHouseMenuProps {
  */
 export function SavedHouseMenu({ anchor, onSelect, onClose }: SavedHouseMenuProps) {
   const [screenHeight, setScreenHeight] = useState<number | null>(null);
+  const motion = usePopoverMotion();
   const menuHeight = MENU_PADDING * 2 + ITEMS.length * sizes.moreMenuRowHeight;
   const anchorTop = anchor.y + ANDROID_WINDOW_OFFSET;
   const belowTop = anchorTop + anchor.height + spacing[4];
-  const top =
-    screenHeight === null || belowTop + menuHeight <= screenHeight
-      ? belowTop
-      : anchorTop - menuHeight - spacing[4];
+  const isBelow = screenHeight === null || belowTop + menuHeight <= screenHeight;
+  const top = isBelow ? belowTop : anchorTop - menuHeight - spacing[4];
   const left = Math.max(spacing[8], anchor.x + anchor.width - sizes.moreMenuWidth);
+  // 닫기·고르기는 120ms 페이드 아웃 뒤에 한다(Figma 08 세 탭 확정 주석 ②).
+  const close = () => motion.closeThen(onClose);
 
   return (
-    <Modal transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+    <Modal transparent statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
       <Pressable
         accessibilityLabel="메뉴 닫기"
         style={StyleSheet.absoluteFill}
         onLayout={(event) => setScreenHeight(event.nativeEvent.layout.height)}
-        onPress={onClose}
+        onPress={close}
       />
       {screenHeight !== null && (
-        <View accessibilityRole="menu" style={[styles.menu, { top, left }]}>
+        // ⋮에 붙은 모서리(아래로 뜨면 위 오른쪽, 위로 뜨면 아래 오른쪽)에서 커진다.
+        <Animated.View
+          accessibilityRole="menu"
+          style={[
+            styles.menu,
+            { top, left, transformOrigin: isBelow ? 'top right' : 'bottom right' },
+            motion.style,
+          ]}
+        >
           {ITEMS.map((item) => (
             <Pressable
               key={item.action}
               accessibilityRole="menuitem"
-              onPress={() => onSelect(item.action)}
+              onPress={() => motion.closeThen(() => onSelect(item.action))}
               style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
             >
               <Text style={item.action === 'REMOVE' ? styles.removeLabel : styles.label}>
@@ -62,7 +72,7 @@ export function SavedHouseMenu({ anchor, onSelect, onClose }: SavedHouseMenuProp
               </Text>
             </Pressable>
           ))}
-        </View>
+        </Animated.View>
       )}
     </Modal>
   );

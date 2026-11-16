@@ -1,6 +1,8 @@
 // 신청 관리 카드의 짧은 글자(-795).
 
-import type { HousingApplicationStatus, StatusFlow } from '@/utils/statusFlow';
+import { STATUS_LABELS, type HousingApplicationStatus, type StatusFlow } from '@/utils/statusFlow';
+
+import type { NextTaskGuideCode } from './types';
 
 /** 주택 줄. B2 `house`에는 단지명이 없어 주택형만 보인다(-795 결정 2). 예: '주택형 26B' */
 export function getHouseText(houseType: string): string {
@@ -13,6 +15,30 @@ export function getHouseText(houseType: string): string {
  */
 export function getShownStatus(status: HousingApplicationStatus): HousingApplicationStatus {
   return status === 'UNKNOWN' ? 'SUBMITTED' : status;
+}
+
+/** 서류를 낸 뒤 화면에 보이는 단계 이름(11/16 결정, -840). 진행 단계 값은 서류제출 대상 그대로다. */
+export const DOCUMENT_SUBMITTED_LABEL = '서류 제출 완료';
+
+/**
+ * 「제출했어요」를 남긴 서류제출 대상인지. 제출 기록은 B2에 없어서 안내 코드(B2 `nextTaskGuide`·B17 `guide`)가
+ * 「결과 발표 기다리기」인 것으로 안다. 안내 코드를 싣지 않는 서버면 false다.
+ */
+export function isDocumentSubmittedShown(
+  status: HousingApplicationStatus,
+  guide: NextTaskGuideCode | null,
+): boolean {
+  return status === 'DOCUMENT_TARGET' && guide === 'WAIT_RESULT_ANNOUNCE';
+}
+
+/** 상태 배지·현재 상태 글자. 서류를 냈으면 「서류 제출 완료」, 상태 모름은 「신청 완료」(getShownStatus). */
+export function getStatusBadgeLabel(
+  status: HousingApplicationStatus,
+  guide: NextTaskGuideCode | null,
+): string {
+  return isDocumentSubmittedShown(status, guide)
+    ? DOCUMENT_SUBMITTED_LABEL
+    : STATUS_LABELS[getShownStatus(status)];
 }
 
 /** 절차를 모르는 기록(직접 입력 등)의 막대. 입주대상자 선정은 물색형에만 있어 물색형, 그 밖에는 기본 절차로 그린다. */
