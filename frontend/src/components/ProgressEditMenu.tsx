@@ -1,7 +1,17 @@
 import { useState } from 'react';
-import { Modal, Platform, Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import {
+  Animated,
+  Modal,
+  Platform,
+  Pressable,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { ChoiceRow } from '@/components/ChoiceRow';
+import { usePopoverMotion } from '@/hooks/usePopoverMotion';
 import { colors, popoverShadow } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -64,6 +74,7 @@ export function ProgressEditMenu({
   onOtherClose,
 }: ProgressEditMenuProps) {
   const [screenHeight, setScreenHeight] = useState<number | null>(null);
+  const motion = usePopoverMotion();
 
   const hasClosedOptions = onOtherClose !== undefined;
   // 종료 기록이면 「그 외 종료」 한 줄이 더 있다.
@@ -76,29 +87,37 @@ export function ProgressEditMenu({
     (footnote ? FOOTNOTE_HEIGHT : 0);
   const anchorTop = anchor.y + ANDROID_WINDOW_OFFSET;
   const belowTop = anchorTop + anchor.height + spacing[4];
-  const top =
-    screenHeight === null || belowTop + menuHeight <= screenHeight
-      ? belowTop
-      : anchorTop - menuHeight - spacing[4];
+  const isBelow = screenHeight === null || belowTop + menuHeight <= screenHeight;
+  const top = isBelow ? belowTop : anchorTop - menuHeight - spacing[4];
   const left = Math.max(spacing[8], anchor.x + anchor.width - sizes.popoverWidth);
+  // 닫기·고르기는 120ms 페이드 아웃 뒤에 한다(Figma 08 세 탭 확정 주석 ②).
+  const close = () => motion.closeThen(onClose);
 
   return (
-    <Modal transparent statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+    <Modal transparent statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
       <Pressable
         accessibilityLabel="진행 단계 수정 닫기"
         style={StyleSheet.absoluteFill}
         onLayout={(event) => setScreenHeight(event.nativeEvent.layout.height)}
-        onPress={onClose}
+        onPress={close}
       />
       {screenHeight !== null && (
-        <View accessibilityRole="menu" style={[styles.menu, { top, left }]}>
+        // 수정 버튼에 붙은 모서리(아래로 뜨면 위 오른쪽, 위로 뜨면 아래 오른쪽)에서 커진다.
+        <Animated.View
+          accessibilityRole="menu"
+          style={[
+            styles.menu,
+            { top, left, transformOrigin: isBelow ? 'top right' : 'bottom right' },
+            motion.style,
+          ]}
+        >
           {options.map((option) => (
             <ChoiceRow
               key={option.status}
               variant="menu"
               label={option.label}
               isSelected={option.status === selectedStatus}
-              onPress={() => onStatusSelect(option.status)}
+              onPress={() => motion.closeThen(() => onStatusSelect(option.status))}
             />
           ))}
           <View style={styles.divider} />
@@ -108,7 +127,7 @@ export function ProgressEditMenu({
               variant="menu"
               label={option.label}
               isSelected={option.reason === selectedReason}
-              onPress={() => onTerminate(option.reason)}
+              onPress={() => motion.closeThen(() => onTerminate(option.reason))}
             />
           ))}
           {hasClosedOptions && (
@@ -116,11 +135,11 @@ export function ProgressEditMenu({
               variant="menu"
               label="그 외 종료"
               isSelected={selectedReason === 'OTHER'}
-              onPress={onOtherClose}
+              onPress={() => motion.closeThen(() => onOtherClose?.())}
             />
           )}
           {footnote && <Text style={styles.footnote}>{footnote}</Text>}
-        </View>
+        </Animated.View>
       )}
     </Modal>
   );

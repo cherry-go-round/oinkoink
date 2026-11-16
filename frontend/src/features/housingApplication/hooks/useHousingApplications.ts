@@ -54,9 +54,19 @@ export function useApplicationStatusEditor({
     mutation.mutate({ kind: 'status', applicationId, status });
   }
 
-  /** 미선정·취소·포기, 종료 기록에서는 「그 외 종료」(OTHER)도 */
-  function terminate(applicationId: string, reason: ClosedReason) {
-    mutation.mutate({ kind: 'terminate', applicationId, reason });
+  /**
+   * 미선정·취소·포기, 종료 기록에서는 「그 외 종료」(OTHER)도.
+   * onSettled는 목록을 다시 받은 뒤 저장 여부와 함께 부른다(목록에서 카드를 빼는 움직임, -840).
+   */
+  function terminate(
+    applicationId: string,
+    reason: ClosedReason,
+    onSettled?: (isSaved: boolean) => void,
+  ) {
+    mutation.mutate(
+      { kind: 'terminate', applicationId, reason },
+      { onSuccess: () => onSettled?.(true), onError: () => onSettled?.(false) },
+    );
   }
 
   return {
