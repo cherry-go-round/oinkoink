@@ -1,29 +1,8 @@
-// 추가 질문 화면 문구. 머리말·배지는 서버 값으로 FE가 고른다(API 「저장 범위 = 서버가 정한다」).
+// 추가 질문 화면 문구.
 
 import { formatDotDate } from '@/utils/date';
 
-import type {
-  AdditionalQuestion,
-  HouseholdMember,
-  MemberRelation,
-  QuestionPurpose,
-  QuestionTarget,
-  SaveScope,
-} from './types';
-
-const TARGET_PREFIXES: Record<QuestionTarget, string | null> = {
-  SELF: null,
-  SPOUSE: '배우자',
-  PARENT: '부모',
-  CHILD: '자녀',
-  HOUSEHOLD_MEMBER: '세대원',
-  HOUSEHOLD: '세대',
-};
-
-const SCOPE_BADGES: Record<SaveScope, string> = {
-  PROFILE: '프로필에 저장',
-  NOTICE_ONLY: '이 공고만',
-};
+import type { HouseholdMember, MemberRelation, QuestionPurpose } from './types';
 
 /** 입구 카드 줄 오른쪽의 쓰임새. */
 export const PURPOSE_TAGS: Record<QuestionPurpose, string> = {
@@ -60,28 +39,18 @@ export function getMemberSummary(member: HouseholdMember): string {
   return `${birth} · ${isResidentTogether.value ? '같은 등본' : '다른 등본'}`;
 }
 
-export function getSaveBadge(question: AdditionalQuestion): string {
-  const prefix = TARGET_PREFIXES[question.target];
-  const scope = SCOPE_BADGES[question.saveScope];
-  return prefix ? `${prefix} · ${scope}` : scope;
+/**
+ * 제목 위 머리말. 여러 질문을 이어 물을 때 순서만 보인다(예: '4 / 10'). 한 질문이면 없다.
+ * 「판정에 필요한 정보」 같은 쓰임새 문구는 모든 질문이 판정용이라 뺐다(-843).
+ */
+export function getSheetEyebrow(position: number, total: number): string | null {
+  return total > 1 ? `${position + 1} / ${total}` : null;
 }
 
-function getPurposeCopy(question: AdditionalQuestion): string {
-  if (question.purpose === 'RANK') {
-    return '순위 계산에 필요한 정보';
-  }
-  if (question.purpose === 'POINTS') {
-    return '가점 계산에 필요한 정보';
-  }
-  return question.saveScope === 'NOTICE_ONLY' ? '이 공고 판정에 필요한 정보' : '판정에 필요한 정보';
-}
-
-/** 제목 위 머리말. 여러 질문을 이어 물을 때만 순서를 붙인다. */
-export function getSheetEyebrow(
-  question: AdditionalQuestion,
-  position: number,
-  total: number,
-): string {
-  const copy = getPurposeCopy(question);
-  return total > 1 ? `${position + 1} / ${total} · ${copy}` : copy;
+/**
+ * 시트에 보일 이유 문구. 서버 기본 문구 「○○을 확인할 때 사용해요.」는 모든 질문이 판정용이라 보이지 않는다(-843).
+ * 「두 분이면 합쳐서 적어 주세요.」처럼 답하는 방법을 알려 주는 문구만 남긴다.
+ */
+export function getVisibleReason(reason: string): string | null {
+  return /확인할 때 사용해요\.?$/.test(reason.trim()) ? null : reason;
 }

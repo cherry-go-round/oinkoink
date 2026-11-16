@@ -9,12 +9,12 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import { getSaveBadge } from '../labels';
+import { getVisibleReason } from '../labels';
 import type { AdditionalQuestion } from '../types';
 
 interface QuestionSheetLayoutProps {
   question: AdditionalQuestion;
-  eyebrow: string;
+  eyebrow: string | null;
   /** 없으면 질문 제목. 목록의 추가·수정 화면은 제목이 다르다 */
   title?: string;
   errorMessage: string | null;
@@ -28,7 +28,7 @@ interface QuestionSheetLayoutProps {
   children: ReactNode;
 }
 
-/** 추가 질문 시트의 내용 틀(Figma `1245:5823`). 위에서부터 머리말·제목·이유·배지·입력·버튼 순서다. */
+/** 추가 질문 시트의 내용 틀(Figma `1245:5823`). 위에서부터 머리말·제목·이유·입력·버튼 순서다. 「프로필에 저장」 배지는 필요 없어 뺐다(-843). */
 export function QuestionSheetLayout({
   question,
   eyebrow,
@@ -44,6 +44,7 @@ export function QuestionSheetLayout({
 }: QuestionSheetLayoutProps) {
   const insets = useSafeAreaInsets();
   const { checkGuide } = question;
+  const reason = getVisibleReason(question.reason);
   const checkGuideUrl = checkGuide?.url ?? null;
 
   return (
@@ -51,7 +52,7 @@ export function QuestionSheetLayout({
       <View style={styles.handle} />
       <View style={styles.header}>
         <View style={styles.headerCopy}>
-          <Text style={styles.eyebrow}>{eyebrow}</Text>
+          {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
           <Text style={styles.title}>{title}</Text>
         </View>
         <Pressable
@@ -69,11 +70,8 @@ export function QuestionSheetLayout({
         contentContainerStyle={styles.bodyContent}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.reason}>{question.reason}</Text>
+        {reason ? <Text style={styles.reason}>{reason}</Text> : null}
         {question.termHelp ? <Text style={styles.reason}>{question.termHelp}</Text> : null}
-        <View style={styles.badge}>
-          <Text style={styles.badgeLabel}>{getSaveBadge(question)}</Text>
-        </View>
         {children}
         {checkGuide ? (
           <Pressable
@@ -159,17 +157,6 @@ const styles = StyleSheet.create({
   },
   reason: {
     ...textStyles.caption12Regular,
-    color: colors.textSecondary,
-  },
-  badge: {
-    alignSelf: 'flex-start',
-    paddingVertical: fineSpacing[2],
-    paddingHorizontal: spacing[12],
-    borderRadius: radius.full,
-    backgroundColor: colors.bgSubtle,
-  },
-  badgeLabel: {
-    ...textStyles.caption12Bold,
     color: colors.textSecondary,
   },
   checkGuide: {
