@@ -117,11 +117,9 @@ export function StatusConfirmationPrompt({ isHomeReady }: StatusConfirmationProm
     setIsPopupOpen(false);
     queryClient.removeQueries({ queryKey: statusConfirmationKeys.list() });
     if (applicationIdToOpen) {
-      // 상태 고르기는 신청 상세에서 하므로 여기서는 토스트를 띄우지 않는다.
-      router.push({
-        pathname: '/applications/[applicationId]',
-        params: { applicationId: applicationIdToOpen },
-      });
+      // 「다른 상태예요」: 신청 관리 진행 중 탭 카드의 「수정」에서 고른다(신청 상세는 -821에서 없앴다).
+      // 상태는 거기서 고르므로 여기서는 토스트를 띄우지 않는다.
+      router.navigate({ pathname: '/applications', params: { tab: 'ACTIVE' } });
       return;
     }
     if (hasSaved) {

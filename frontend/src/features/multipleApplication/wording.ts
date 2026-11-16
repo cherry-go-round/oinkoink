@@ -240,7 +240,7 @@ function getRecordMessage(
   return place === 'notice' ? getNoticeMessage(notice, until) : getCardMessage(notice, until);
 }
 
-/** 상태가 이미 등록된 기록에 「바뀌었을 수 있다」고 알리는 문형. 상태 확인하기로 07-6에 보낸다. */
+/** 상태가 이미 등록된 기록에 「바뀌었을 수 있다」고 알리는 문형. 상태 확인하기로 신청 관리 진행 중 탭에 보낸다. */
 const CHECK_WORDINGS = [
   'RESERVE_MAY_BE_REPLACED',
   'RESERVE_ONE_OF_TWO',

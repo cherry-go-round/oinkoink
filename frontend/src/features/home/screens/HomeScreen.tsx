@@ -213,7 +213,7 @@ export function HomeScreen() {
     setContractCard(null);
   }
 
-  // 공고 일정의 내 신청 줄을 신청 상세로 보낼 때 쓴다(A21에는 신청 기록 id가 없다, -669).
+  // 공고 일정의 내 신청 서류 제출 줄을 할 일 화면 「서류」 탭으로 보낼 때 쓴다(A21에는 신청 기록 id가 없다, -669).
   // 같은 공고에 신청 기록이 둘이면 먼저 온(최근 등록) 기록으로 간다.
   const applicationIdByNoticeId = new Map<string, string>();
   for (const application of applications ?? []) {

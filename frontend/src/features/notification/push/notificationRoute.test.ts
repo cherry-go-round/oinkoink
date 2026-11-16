@@ -1,25 +1,26 @@
 import { getNotificationPath } from './notificationRoute';
 
 describe('getNotificationPath', () => {
-  it.each(['APPLICATION_DEADLINE', 'DOCUMENT_DEADLINE', 'STATUS_CONFIRMATION'])(
-    '%s는 신청 기록 상세를 연다',
-    (type) => {
-      expect(getNotificationPath({ version: 1, type, applicationId: '42', noticeId: null })).toBe(
-        '/applications/42',
-      );
-    },
-  );
+  it.each([
+    ['DOCUMENT_DEADLINE', '/applications/42/tasks?tab=documents'],
+    ['APPLICATION_DEADLINE', '/applications/42/tasks'],
+    ['STATUS_CONFIRMATION', '/'],
+  ])('%s는 %s를 연다', (type, path) => {
+    expect(getNotificationPath({ version: 1, type, applicationId: '42', noticeId: null })).toBe(
+      path,
+    );
+  });
 
   it('신청 기록 id가 숫자로 와도 연다', () => {
     expect(getNotificationPath({ version: 1, type: 'DOCUMENT_DEADLINE', applicationId: 7 })).toBe(
-      '/applications/7',
+      '/applications/7/tasks?tab=documents',
     );
   });
 
   it('version이 문자열 1이어도 연다', () => {
     expect(
       getNotificationPath({ version: '1', type: 'DOCUMENT_DEADLINE', applicationId: '7' }),
-    ).toBe('/applications/7');
+    ).toBe('/applications/7/tasks?tab=documents');
   });
 
   it.each([

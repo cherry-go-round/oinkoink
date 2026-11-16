@@ -1,7 +1,7 @@
 import { NoticeMultipleApplicationSection } from '@/features/multipleApplication/components/NoticeMultipleApplicationSection';
 import {
   getEvidenceSubject,
-  openApplicationDetail,
+  openApplicationStatusEdit,
 } from '@/features/multipleApplication/hooks/useMultipleApplicationEvidenceSheet';
 import { useNoticeLines } from '@/features/multipleApplication/hooks/useMultipleApplicationNotices';
 import type { EvidenceSubject } from '@/features/evidence/types';
@@ -22,7 +22,7 @@ export function useNoticeMultipleApplication(
     <NoticeMultipleApplicationSection
       lines={lines}
       onEvidencePress={(line) => onEvidenceSubjectOpen(getEvidenceSubject(line))}
-      onActionPress={openApplicationDetail}
+      onActionPress={openApplicationStatusEdit}
     />
   );
 
