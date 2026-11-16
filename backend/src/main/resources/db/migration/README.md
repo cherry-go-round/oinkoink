@@ -83,7 +83,7 @@ V<yyyyMMddHHmm>__<설명>.sql
 
 ## 시연용 테스트 계정 (S15P31A303-399)
 
-`V202611040840__add_member_login_credentials.sql`이 `member`에 `login_id`·`password_hash`를 더하고, 시작 화면의 아이디·비밀번호 로그인(`POST /api/auth/login`)에 쓸 테스트 계정을 넣는다. QA용 계정 10개는 `V202611041030__seed_qa_test_accounts.sql`이, qx16(최종 시연)·qx10~qx24(11/12 팀 QA)은 `V202611111751__seed_qx16_to_qx24_accounts.sql`(S15P31A303-677)이 더한다. 아이디·비밀번호 회원가입은 없다.
+`V202611040840__add_member_login_credentials.sql`이 `member`에 `login_id`·`password_hash`를 더하고, 시작 화면의 아이디·비밀번호 로그인(`POST /api/auth/login`)에 쓸 테스트 계정을 넣는다. QA용 계정 10개는 `V202611041030__seed_qa_test_accounts.sql`이, qx16(최종 시연)·qx10~qx24(11/12 팀 QA)은 `V202611111751__seed_qx16_to_qx24_accounts.sql`(S15P31A303-677)이 더한다. qx08~qx26(11/18 시연 연습용 QA)은 `V202611161130__seed_qx08_to_qx26_accounts.sql`(S15P31A303-838)이 더한다. 아이디·비밀번호 회원가입은 없다.
 
 모든 계정은 필수 약관 3종에 동의했고 온보딩 미완료로 시작한다.
 
@@ -107,6 +107,29 @@ V<yyyyMMddHHmm>__<설명>.sql
 | `qx11` | `REDACTED_PASSWORD` | QA |
 | `qx23` | `REDACTED_PASSWORD` | QA |
 | `qx24` | `REDACTED_PASSWORD` | QA |
+| `qx08` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx19` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx25` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx20` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx18` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx22` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx07` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx27` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx30` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx32` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx31` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx33` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx34` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx35` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx36` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx37` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx38` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx39` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx40` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx41` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx29` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx28` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx26` | `REDACTED_PASSWORD` | QA(시연 연습) |
 
 - 개발 서버 DB에도 들어가는 시연용 계정이다. 개인정보를 넣지 않는다.
 - DB에는 BCrypt 해시만 있다. 계정을 더하거나 비밀번호를 바꿀 때는 새 마이그레이션으로 하고 이 표를 고친다.
