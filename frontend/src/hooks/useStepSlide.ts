@@ -13,7 +13,8 @@ interface ShownScreen {
 }
 
 /**
- * 기록 등록 단계가 바뀔 때 본문만 옆으로 밀리며 나타나게 한다(-842). `order`는 화면 순서(단계·② 칸)이고
+ * 화면이 바뀔 때 본문만 옆으로 밀리며 나타나게 한다. 기록 등록 단계(-842)·신청할 주택 고르기 시트(-841)가 쓴다.
+ * `order`는 화면 순서이고
  * `screenKey`가 바뀔 때만 움직인다. 첫 화면과 「동작 줄이기」는 움직이지 않는다.
  */
 export function useStepSlide(screenKey: string, order: number, isReduceMotion: boolean) {
