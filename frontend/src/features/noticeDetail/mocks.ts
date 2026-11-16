@@ -268,6 +268,14 @@ export const mockAssessmentScenarios = {
       rank: { state: 'UNDETERMINED', value: null },
     }),
   },
+  rankUndeterminedCommon: {
+    // 순위 조건은 다 정해졌는데 공통 조건 「세대 자산」을 몰라 순위가 미정(-847)
+    label: '순위 미확정(공통 조건)',
+    analysis: withPriorityTrack({
+      result: 'NEEDS_INPUT',
+      rank: { state: 'UNDETERMINED', value: null },
+    }),
+  },
   rankNone: {
     label: '순위 없음',
     analysis: withPriorityTrack({ result: 'INELIGIBLE', rank: { state: 'NONE', value: null } }),
@@ -618,6 +626,25 @@ const RANK_UNDETERMINED_CONDITIONS: ConditionsResponse = {
   ],
 };
 
+// 공통 조건 「세대 자산」을 몰라 순위 묶음이 확인 필요가 된 경우. 순위 조건은 다 정해져 있다(-847).
+const ASSET_NEEDS_INPUT = createCondition({
+  conditionId: 'R-asset',
+  itemCode: 'ASSET',
+  sourceLabel: '총자산 3억 4,500만 원 이하',
+  target: 'HOUSEHOLD',
+  result: 'NEEDS_INPUT',
+  missingFields: [{ field: 'household_total_assets', relation: null }],
+  linkAction: { type: 'INPUT', questionIds: ['Q22-6', 'Q22-9'] },
+});
+
+const RANK_UNDETERMINED_COMMON_CONDITIONS: ConditionsResponse = {
+  ...PRIORITY_YOUTH_CONDITIONS,
+  rankGroups: [{ rank: 1, result: 'NEEDS_REVIEW', isBest: true }],
+  conditions: PRIORITY_YOUTH_CONDITIONS.conditions.map((condition) =>
+    condition.conditionId === 'R-asset' ? ASSET_NEEDS_INPUT : condition,
+  ),
+};
+
 const RANK_NONE_CONDITIONS: ConditionsResponse = {
   ...PRIORITY_YOUTH_CONDITIONS,
   rankGroups: [{ rank: 1, result: 'INELIGIBLE', isBest: true }],
@@ -643,6 +670,9 @@ function findBaseMockConditions(
     }
     if (scenario === 'rankUndetermined') {
       return RANK_UNDETERMINED_CONDITIONS;
+    }
+    if (scenario === 'rankUndeterminedCommon') {
+      return RANK_UNDETERMINED_COMMON_CONDITIONS;
     }
     return scenario === 'rankNone' ? RANK_NONE_CONDITIONS : PRIORITY_YOUTH_CONDITIONS;
   }
@@ -758,6 +788,16 @@ const GENERAL_RANKING: RankingResponse = {
 
 const RANKING_BY_SCENARIO: Partial<Record<MockAssessmentScenarioKey, RankingResponse>> = {
   rankUndetermined: {
+    ...PRIORITY_RANKING,
+    rank: {
+      state: 'UNDETERMINED',
+      value: null,
+      basisConditions: [],
+      pendingHigherRanks: [],
+      evidenceCount: 1,
+    },
+  },
+  rankUndeterminedCommon: {
     ...PRIORITY_RANKING,
     rank: {
       state: 'UNDETERMINED',

@@ -744,6 +744,66 @@ describe('조사', () => {
   });
 });
 
+describe('순위 미정 안내', () => {
+  const undeterminedRank: RankingResponse['rank'] = {
+    state: 'UNDETERMINED',
+    value: null,
+    basisConditions: [],
+    pendingHigherRanks: [],
+    evidenceCount: 0,
+  };
+
+  function createOpenCondition(
+    missingFields: MissingField[],
+    overrides: Partial<EligibilityCondition> = {},
+  ): EligibilityCondition {
+    return {
+      result: 'NEEDS_INPUT',
+      reasonCode: null,
+      missingFields,
+      ...overrides,
+    } as unknown as EligibilityCondition;
+  }
+
+  const rankCondition = createOpenCondition([{ field: 'residence_move_in_date', relation: null }]);
+  const commonCondition = createOpenCondition([
+    { field: 'household_total_assets', relation: null },
+  ]);
+
+  it('순위 조건을 모르면 그 칸을 알려 달라고 한다', () => {
+    expect(getRankStepCopy(undeterminedRank, [rankCondition], [commonCondition])).toMatchObject({
+      state: 'need',
+      result: '순위를 아직 몰라요',
+      description: '현재 거주지 전입일을 입력하면 순위를 알 수 있어요.',
+    });
+  });
+
+  it('순위 조건이 다 정해졌으면 순위를 막는 공통 조건의 칸을 알려 달라고 한다', () => {
+    expect(getRankStepCopy(undeterminedRank, [], [commonCondition]).description).toBe(
+      '세대 자산을 입력하면 순위를 알 수 있어요.',
+    );
+  });
+
+  it('공고문을 봐야 하는 공통 조건은 입력할 칸으로 세지 않는다', () => {
+    const settled = createOpenCondition([{ field: 'household_total_assets', relation: null }], {
+      result: 'MET',
+    });
+    const directCheck = createOpenCondition([{ field: 'household_total_assets', relation: null }], {
+      result: 'NEEDS_REVIEW',
+      reasonCode: 'DIRECT_CHECK',
+    });
+    expect(getRankStepCopy(undeterminedRank, [], [settled, directCheck]).description).toBe(
+      '공고문에서 순위 조건을 확인해 주세요.',
+    );
+  });
+
+  it('공통 조건을 넘기지 않아도 지금처럼 동작한다', () => {
+    expect(getRankStepCopy(undeterminedRank, []).description).toBe(
+      '공고문에서 순위 조건을 확인해 주세요.',
+    );
+  });
+});
+
 describe('일정 문구', () => {
   it('날짜가 확정이 아니면 원문을 쓰고, 원문이 없으면 기본 문구를 쓴다', () => {
     expect(getScheduleDateText(createEvent({ dateStatus: 'TBD', start: null }))).toBe('추후 공지');

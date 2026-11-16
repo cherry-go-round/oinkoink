@@ -165,6 +165,7 @@ export function JourneyArea({
             number={number}
             rank={ranking.rank}
             rankConditions={rankConditions}
+            commonConditions={commonConditions}
             isLast={isLast}
             onInputPress={onConditionInputPress}
             onEvidencePress={onEvidencePress}
