@@ -13,6 +13,7 @@ import { spacing } from '@/theme/spacing';
 
 import { getFileAccess } from '../api';
 import { AssessmentHeroCard } from '../components/AssessmentHeroCard';
+import { ApplicationRecordChip } from '../components/ApplicationRecordChip';
 import { NoticeSummarySection } from '../components/NoticeSummarySection';
 import { DetailBottomBar } from '../components/DetailBottomBar';
 import { DetailTabs, type DetailTabKey } from '../components/DetailTabs';
@@ -335,7 +336,18 @@ export function NoticeDetailScreen({
             onScrollBeginDrag={handleScrollBeginDrag}
             scrollEventThrottle={16}
           >
-            <NoticeSummarySection summary={summary} />
+            <NoticeSummarySection
+              summary={summary}
+              statusTrailing={
+                <ApplicationRecordChip
+                  noticeId={noticeId}
+                  noticeTitle={summary.title}
+                  onSaveError={() =>
+                    toast.setRecordMessage('저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+                  }
+                />
+              }
+            />
             <View>{analysis ? <AssessmentHeroCard copy={getHeroCopy(analysis)} /> : null}</View>
             <View style={styles.switcher}>
               <MockScenarioSwitcher

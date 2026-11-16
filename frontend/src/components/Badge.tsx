@@ -6,7 +6,8 @@ import { textStyles } from '@/theme/typography';
 
 export type BadgeTone = 'info' | 'error' | 'success' | 'neutral';
 
-const TONE_COLORS: Record<BadgeTone, { background: string; text: string }> = {
+/** 톤별 바탕·글자색. 공고 상세 신청 기록 칩도 같은 색을 쓴다(-803). */
+export const BADGE_TONE_COLORS: Record<BadgeTone, { background: string; text: string }> = {
   info: { background: colors.bgInfo, text: colors.textAccent },
   error: { background: colors.statusErrorBg, text: colors.statusError },
   success: { background: colors.statusSuccessBg, text: colors.statusSuccess },
@@ -24,7 +25,7 @@ interface BadgeProps {
 
 /** Figma Badge(`5:27`)의 Size=Small. 공고 카드·근거 시트용 작은 배지(Caption/11 Bold, 여백 4·10). */
 export function Badge({ label, tone = 'info' }: BadgeProps) {
-  const toneColors = TONE_COLORS[tone];
+  const toneColors = BADGE_TONE_COLORS[tone];
 
   return (
     <View style={[styles.container, { backgroundColor: toneColors.background }]}>
