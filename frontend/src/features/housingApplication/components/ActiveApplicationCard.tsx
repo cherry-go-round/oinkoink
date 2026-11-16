@@ -13,7 +13,6 @@ import { textStyles } from '@/theme/typography';
 import {
   ALL_STATUS_OPTIONS,
   STATUS_FLOWS,
-  STATUS_LABELS,
   type HousingApplicationStatus,
   type TerminationReason,
 } from '@/utils/statusFlow';
@@ -21,7 +20,12 @@ import {
 import type { NoticeBar } from '@/features/multipleApplication/cardBar';
 import { MultipleApplicationNoticeBar } from '@/features/multipleApplication/components/MultipleApplicationNoticeBar';
 
-import { getFallbackFlow, getHouseText, getShownStatus } from '../cardText';
+import {
+  getFallbackFlow,
+  getHouseText,
+  getStatusBadgeLabel,
+  isDocumentSubmittedShown,
+} from '../cardText';
 import type { DocumentProgressSummary } from '../documentProgress';
 import { useDocumentProgress } from '../hooks/useDocumentProgress';
 import { isNextTaskOpenable } from '../nextTaskScreen';
@@ -81,10 +85,16 @@ export function ActiveApplicationCard({
   const shownFlow = application.statusFlow ?? getFallbackFlow(application.status);
   const isUnknown = application.status === 'UNKNOWN';
   const nextTask = application.nextTask;
-  // 서류 준비 수는 서류 단계 카드만 B22로 받는다(명세 「신청 관리 호출 구성」, -621).
-  const documentProgress = useDocumentProgress(
-    application.id,
-    nextTask !== null && application.status === 'DOCUMENT_TARGET',
+  // 서류 준비 수는 다음 할 일이 서류 제출인 카드만 B22로 받는다(명세 「신청 관리 호출 구성」, -621).
+  // 안내 코드(-837)가 있으면 그것으로 정해, 「제출했어요」 뒤에는 숨기고 당첨 먼저 공고의 당첨 뒤 서류 제출에는 보인다.
+  const isSubmitTask =
+    application.nextTaskGuide !== null
+      ? application.nextTaskGuide === 'SUBMIT_DOCUMENTS'
+      : application.status === 'DOCUMENT_TARGET';
+  const documentProgress = useDocumentProgress(application.id, nextTask !== null && isSubmitTask);
+  const isDocumentSubmitted = isDocumentSubmittedShown(
+    application.status,
+    application.nextTaskGuide,
   );
   const documentParts = documentProgress ? getDocumentParts(documentProgress) : null;
   const noticeId = application.noticeId;
@@ -154,8 +164,12 @@ export function ActiveApplicationCard({
           {application.title}
         </Text>
         {application.isCorrected && <Badge label="정정" tone="error" />}
-        {/* 진행 중 기록은 신청은 한 것이라, 단계를 아직 안 알려 줬어도 지금 단계를 「신청 완료」로 쓴다(11/15). */}
-        <Badge label={STATUS_LABELS[getShownStatus(application.status)]} tone="info" />
+        {/* 진행 중 기록은 신청은 한 것이라, 단계를 아직 안 알려 줬어도 지금 단계를 「신청 완료」로 쓴다(11/15).
+            서류를 냈으면 「서류 제출 완료」(-840). */}
+        <Badge
+          label={getStatusBadgeLabel(application.status, application.nextTaskGuide)}
+          tone="info"
+        />
       </View>
 
       <View style={styles.info}>
@@ -188,6 +202,7 @@ export function ActiveApplicationCard({
         status={application.status}
         isAnimated={isStepFillAnimated}
         onFillEnd={onStepFillEnd}
+        isDocumentSubmitted={isDocumentSubmitted}
       />
 
       {nextTask && (

@@ -39,8 +39,8 @@ interface ProgressEditMenuProps {
   /** 선택지 아래 한 줄 안내. 신청 상세는 「잘못 고른 상태는 그냥 바꾸면 돼요」를 둔다 */
   footnote?: string;
   /**
-   * 종료 기록용 선택지(Figma `1060:3238`). 넘기면 「그 외 종료」와 「현재 상태 모름」 줄을 더한다.
-   * 홈·진행 중 상세는 넘기지 않는다.
+   * 종료 기록용 선택지(Figma `1060:3238`). 넘기면 「그 외 종료」 줄을 더한다.
+   * 「현재 상태 모름」은 두지 않는다(11/16 결정, -840). 홈·진행 중 상세는 넘기지 않는다.
    */
   onOtherClose?: () => void;
 }
@@ -66,9 +66,9 @@ export function ProgressEditMenu({
   const [screenHeight, setScreenHeight] = useState<number | null>(null);
 
   const hasClosedOptions = onOtherClose !== undefined;
-  // 종료 기록이면 「그 외 종료」·「현재 상태 모름」 두 줄과 구분선 하나가 더 있다.
-  const rowCount = options.length + TERMINATION_OPTIONS.length + (hasClosedOptions ? 2 : 0);
-  const dividerCount = hasClosedOptions ? 2 : 1; // 구분선 1 + 위아래 여백 4씩
+  // 종료 기록이면 「그 외 종료」 한 줄이 더 있다.
+  const rowCount = options.length + TERMINATION_OPTIONS.length + (hasClosedOptions ? 1 : 0);
+  const dividerCount = 1; // 구분선 1 + 위아래 여백 4씩
   const menuHeight =
     fineSpacing[6] * 2 +
     rowCount * sizes.choiceRowHeight +
@@ -112,21 +112,12 @@ export function ProgressEditMenu({
             />
           ))}
           {hasClosedOptions && (
-            <>
-              <ChoiceRow
-                variant="menu"
-                label="그 외 종료"
-                isSelected={selectedReason === 'OTHER'}
-                onPress={onOtherClose}
-              />
-              <View style={styles.divider} />
-              <ChoiceRow
-                variant="menu"
-                label="현재 상태 모름"
-                isSelected={selectedStatus === 'UNKNOWN'}
-                onPress={() => onStatusSelect('UNKNOWN')}
-              />
-            </>
+            <ChoiceRow
+              variant="menu"
+              label="그 외 종료"
+              isSelected={selectedReason === 'OTHER'}
+              onPress={onOtherClose}
+            />
           )}
           {footnote && <Text style={styles.footnote}>{footnote}</Text>}
         </View>

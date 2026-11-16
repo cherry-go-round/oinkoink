@@ -287,7 +287,14 @@ export function findMockHousingApplications(
   } else if (scope === 'CLOSED') {
     items = mockItems.filter((item) => item.completed);
   }
-  return { asOf: MOCK_AS_OF, items };
+  // 안내 코드(-837)는 B17과 같은 규칙으로 그때그때 만든다(「제출했어요」 기록이 바뀌면 같이 바뀐다).
+  return {
+    asOf: MOCK_AS_OF,
+    items: items.map((item) => ({
+      ...item,
+      nextTaskGuide: getMockGuide(item, reviewSubmissions.has(item.applicationId)),
+    })),
+  };
 }
 
 /** 제출 기록(B5·B6). 기록 id → 기록한 시각. 5.2는 REVIEW 단계만 쓴다. */

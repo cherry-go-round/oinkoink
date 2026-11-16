@@ -48,6 +48,8 @@ export interface ApplicationListItem {
   summary: string;
   /** 진행 중 기록만. 계약 완료·종료 기록은 null */
   nextTask: ApplicationCardNextTask | null;
+  /** B2 `nextTaskGuide`(-837). 이 칸을 아직 싣지 않는 서버면 null이라 상태로 정한다 */
+  nextTaskGuide: NextTaskGuideCode | null;
   /** 저장한 주택 없이 등록했거나 직접 입력이면 null → 「주택 바로보기 ›」를 숨긴다 */
   house: ApplicationHouse | null;
 }
@@ -86,6 +88,11 @@ export interface HousingApplicationListItemResponse {
   } | null;
   /** 등록할 때 옮겨 적은 저장한 주택(-535). 이 칸을 아직 싣지 않는 응답·mock은 없음으로 본다 */
   house?: ApplicationHouse | null;
+  /**
+   * 카드 「다음 할 일」의 안내 코드(-837). 같은 기록의 B17 `guide`와 같은 값이다.
+   * 배포 전 서버는 싣지 않으므로 없을 수 있다.
+   */
+  nextTaskGuide?: NextTaskGuideCode;
   // 중복신청 안내는 B15(-333), 서류 준비 수는 B22(-621)로 카드가 따로 받는다.
 }
 
