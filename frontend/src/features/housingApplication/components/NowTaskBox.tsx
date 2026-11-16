@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 
-import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useChangeFade } from '@/hooks/useChangeFade';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
@@ -26,13 +25,15 @@ interface NowTaskBoxProps {
  * 「지금 할 일」 머리와 오른쪽 칩, 할 일 이름, 마감 줄, 방법 줄. 다음 일은 아래 「이후 할 일」이 보인다.
  */
 export function NowTaskBox({ chip, title, dueText, methodText }: NowTaskBoxProps) {
-  const opacity = useChangeFade(title);
+  const opacity = useChangeFade(title, CHANGE_FADE_DURATION);
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.headerLabel}>지금 할 일</Text>
         {chip && (
-          <View style={chip.tone === 'muted' ? styles.mutedChip : undefined}>
+          <View
+            style={[styles.chip, chip.tone === 'deadline' ? styles.deadlineChip : styles.mutedChip]}
+          >
             <Text style={chip.tone === 'deadline' ? styles.deadlineLabel : styles.mutedChipLabel}>
               {chip.label}
             </Text>
@@ -43,7 +44,7 @@ export function NowTaskBox({ chip, title, dueText, methodText }: NowTaskBoxProps
         <Text style={styles.title}>{title}</Text>
         {dueText && <Text style={styles.description}>{dueText}</Text>}
         {methodText && (
-          <Text style={styles.method} numberOfLines={1}>
+          <Text style={styles.description} numberOfLines={1}>
             {methodText}
           </Text>
         )}
@@ -52,35 +53,12 @@ export function NowTaskBox({ chip, title, dueText, methodText }: NowTaskBoxProps
   );
 }
 
-/** 글자가 바뀌면 0 → 1로 짧게 나타낸다. 처음 그릴 때와 「동작 줄이기」면 바로 보인다. */
-function useChangeFade(key: string): Animated.Value {
-  const isReduceMotion = useReduceMotion();
-  const [opacity] = useState(() => new Animated.Value(1));
-  const previousKey = useRef(key);
-  useEffect(() => {
-    if (previousKey.current === key) {
-      return;
-    }
-    previousKey.current = key;
-    if (isReduceMotion) {
-      opacity.setValue(1);
-      return;
-    }
-    opacity.setValue(0);
-    Animated.timing(opacity, {
-      toValue: 1,
-      duration: CHANGE_FADE_DURATION,
-      useNativeDriver: true,
-    }).start();
-  }, [key, isReduceMotion, opacity]);
-  return opacity;
-}
-
 const styles = StyleSheet.create({
+  // Figma: 안쪽 여백 20, 줄 사이 8, 모서리 20, 연회색 바탕
   container: {
-    gap: fineSpacing[6],
+    gap: spacing[8],
     padding: spacing[20],
-    borderRadius: radius[16],
+    borderRadius: radius[20],
     backgroundColor: colors.bgSubtle,
   },
   header: {
@@ -91,34 +69,36 @@ const styles = StyleSheet.create({
   },
   headerLabel: {
     ...textStyles.caption12Bold,
-    color: colors.textPrimary,
+    color: colors.textAccent,
   },
-  deadlineLabel: {
-    ...textStyles.caption12Bold,
-    color: colors.statusError,
+  // 칩: 모서리 6, 위아래 2·좌우 6, 11 Bold. 마감은 연분홍 바탕 빨간 글자, 그 밖은 연회색 바탕 회색 글자.
+  chip: {
+    paddingVertical: fineSpacing[2],
+    paddingHorizontal: fineSpacing[6],
+    borderRadius: radius[6],
+  },
+  deadlineChip: {
+    backgroundColor: colors.statusErrorBg,
   },
   mutedChip: {
-    paddingVertical: fineSpacing[3],
-    paddingHorizontal: spacing[8],
-    borderRadius: radius[8],
-    backgroundColor: colors.surface,
+    backgroundColor: colors.divider,
+  },
+  deadlineLabel: {
+    ...textStyles.caption11Bold,
+    color: colors.statusError,
   },
   mutedChipLabel: {
-    ...textStyles.caption12Bold,
+    ...textStyles.caption11Bold,
     color: colors.textSecondary,
   },
   body: {
-    gap: fineSpacing[6],
+    gap: spacing[8],
   },
   title: {
     ...textStyles.title22Bold,
     color: colors.textPrimary,
   },
   description: {
-    ...textStyles.body14Regular,
-    color: colors.textSecondary,
-  },
-  method: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },

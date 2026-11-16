@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ActivityIndicator,
   Animated,
+  Easing,
   Linking,
   Pressable,
   ScrollView,
@@ -15,9 +16,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { ErrorState } from '@/components/ErrorState';
+import { FadeInView } from '@/components/FadeInView';
 import { LinkLabel } from '@/components/LinkLabel';
 import { Toast } from '@/components/Toast';
 import { TopBar } from '@/components/TopBar';
+import { useChangeFade } from '@/hooks/useChangeFade';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { useRefetchOnFocus } from '@/hooks/useRefetchOnFocus';
 import { colors } from '@/theme/colors';
@@ -50,8 +53,11 @@ import {
 } from '../nextTaskScreen';
 import { applicationKeys } from '../queryKeys';
 
-// 탭을 바꾸면 내용이 150ms 페이드로 나타난다(Figma 08 주석 ①). 가로로 밀지 않는다.
+// 탭을 바꾸면 내용이 150ms 페이드로 나타난다(Figma 08 주석 ①). 가로로 밀지 않는다. 배지가 바뀔 때도 같다(④).
 const TAB_FADE_DURATION = 150;
+// 「제출했어요」 뒤 하단 버튼 줄이 아래로 내려가며 사라진다(주석 ④ 200ms). 버튼 줄 높이만큼 내린다.
+const FOOTER_EXIT_DURATION = 200;
+const FOOTER_EXIT_DISTANCE = 120;
 
 interface NextTaskScreenProps {
   applicationId: string;
@@ -84,6 +90,7 @@ export function NextTaskScreen({ applicationId, initialTab = 'tasks' }: NextTask
   const guide = nextTasks?.guide ?? null;
   const isSubmitStep = guide === 'SUBMIT_DOCUMENTS';
   const isSubmitted = detail ? isDocumentSubmittedShown(detail.status, guide) : false;
+  const footer = useFooterExit(isSubmitStep);
   // 서류 준비 n / m(B22). 지금 단계에 체크할 서류가 없으면 null이라 서류 탭을 두지 않는다(-621·-649).
   const documentProgress = useDocumentProgress(applicationId);
   // 서류를 낸 뒤 화면(결과 발표 기다리기)은 탭 없이 할 일만 보인다(11/16 확정 시안 ④).
@@ -165,7 +172,7 @@ export function NextTaskScreen({ applicationId, initialTab = 'tasks' }: NextTask
     header = (
       <View style={styles.header}>
         <View style={styles.badgeRow}>
-          <Badge label={getStatusBadgeLabel(detail.status, nextTasks.guide)} tone="info" />
+          <FadingBadge label={getStatusBadgeLabel(detail.status, nextTasks.guide)} />
         </View>
         {noticeName !== '' && <Text style={styles.noticeName}>{noticeName}</Text>}
         {/* 중복 신청 경고는 탭과 관계없이 늘 보이게 탭 위에 둔다(11/16 확정 시안). */}
@@ -207,15 +214,17 @@ export function NextTaskScreen({ applicationId, initialTab = 'tasks' }: NextTask
         )}
         {isSubmitted && (
           // 잘못 누른 「제출했어요」를 되돌린다. 기관에 낸 서류는 그대로라 화면 아래 작은 링크로 둔다(11/16).
-          <Pressable
-            accessibilityRole="button"
-            disabled={submission.isSaving}
-            hitSlop={spacing[8]}
-            onPress={submission.cancel}
-            style={styles.cancelLink}
-          >
-            <Text style={styles.cancelLabel}>제출 기록 취소</Text>
-          </Pressable>
+          // 「제출했어요」 뒤에 나타날 때 페이드로 들어온다(주석 ④).
+          <FadeInView isLifted={false} style={styles.cancelLink}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={submission.isSaving}
+              hitSlop={spacing[8]}
+              onPress={submission.cancel}
+            >
+              <Text style={styles.cancelLabel}>제출 기록 취소</Text>
+            </Pressable>
+          </FadeInView>
         )}
       </View>
     );
@@ -242,8 +251,14 @@ export function NextTaskScreen({ applicationId, initialTab = 'tasks' }: NextTask
           <DocumentChecklistPanel applicationId={applicationId} onToast={setToastMessage} />
         </TabPane>
       )}
-      {isSubmitStep && (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing[16] }]}>
+      {footer.isShown && (
+        <Animated.View
+          style={[
+            styles.footer,
+            { paddingBottom: insets.bottom + spacing[16] },
+            { transform: [{ translateY: footer.translateY }] },
+          ]}
+        >
           <View style={styles.footerButton}>
             <Button
               label="제출했어요"
@@ -255,7 +270,7 @@ export function NextTaskScreen({ applicationId, initialTab = 'tasks' }: NextTask
           <View style={styles.footerPrimary}>
             <Button label="제출하러 가기" onPress={handleSubmitPress} />
           </View>
-        </View>
+        </Animated.View>
       )}
       {noticeEvidence.sheet}
       {isSubmitConfirmOpen && noticeBar !== null && (
@@ -291,6 +306,51 @@ export function NextTaskScreen({ applicationId, initialTab = 'tasks' }: NextTask
       )}
     </View>
   );
+}
+
+/** 상태 배지. 「서류 제출 대상 → 서류 제출 완료」처럼 바뀌면 페이드로 보인다(주석 ④). */
+function FadingBadge({ label }: { label: string }) {
+  const opacity = useChangeFade(label, TAB_FADE_DURATION);
+  return (
+    <Animated.View style={{ opacity }}>
+      <Badge label={label} tone="info" />
+    </Animated.View>
+  );
+}
+
+/**
+ * 하단 「제출했어요 | 제출하러 가기」 줄. 제출 단계가 끝나면 200ms 동안 아래로 내려가며 사라진다(주석 ④).
+ * 처음부터 제출 단계가 아니면 그리지 않고, 「동작 줄이기」면 바로 없앤다.
+ */
+function useFooterExit(isVisible: boolean): { isShown: boolean; translateY: Animated.Value } {
+  const isReduceMotion = useReduceMotion();
+  const [translateY] = useState(() => new Animated.Value(0));
+  const [wasVisible, setWasVisible] = useState(isVisible);
+  const [isLeaving, setIsLeaving] = useState(false);
+  // 보이던 줄이 사라져야 하면 렌더 중에 「내려가는 중」으로 바꾼다(StatusSteps와 같은 방식).
+  if (wasVisible !== isVisible) {
+    setWasVisible(isVisible);
+    setIsLeaving(!isVisible && !isReduceMotion);
+  }
+  useEffect(() => {
+    if (!isLeaving) {
+      translateY.setValue(0);
+      return;
+    }
+    const animation = Animated.timing(translateY, {
+      toValue: FOOTER_EXIT_DISTANCE,
+      duration: FOOTER_EXIT_DURATION,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start(({ finished }) => {
+      if (finished) {
+        setIsLeaving(false);
+      }
+    });
+    return () => animation.stop();
+  }, [isLeaving, translateY]);
+  return { isShown: isVisible || isLeaving, translateY };
 }
 
 /** 탭 한 칸의 스크롤 영역. 고르지 않은 탭은 숨기고, 고르면 150ms 페이드로 보인다(「동작 줄이기」면 바로). */
@@ -330,8 +390,11 @@ const styles = StyleSheet.create({
   badgeRow: {
     flexDirection: 'row',
   },
+  // Figma 공고명 20 Bold. 글자 스타일 표에 20이 없어 22 Bold에서 크기만 줄인다.
   noticeName: {
     ...textStyles.title22Bold,
+    fontSize: 20,
+    lineHeight: 28,
     color: colors.textPrimary,
   },
   noticeBar: {
@@ -364,15 +427,18 @@ const styles = StyleSheet.create({
   scheduleLink: {
     alignSelf: 'flex-start',
   },
+  // Figma 「공고 전체 일정 보기」 14 Bold
   scheduleLinkLabel: {
-    ...textStyles.body16Bold,
+    ...textStyles.body14Bold,
   },
   cancelLink: {
     alignSelf: 'center',
     marginTop: spacing[8],
   },
+  // Figma 「제출 기록 취소」 13 Bold 회색 밑줄
   cancelLabel: {
-    ...textStyles.caption12Medium,
+    ...textStyles.caption12Bold,
+    fontSize: 13,
     color: colors.textSecondary,
     textDecorationLine: 'underline',
   },

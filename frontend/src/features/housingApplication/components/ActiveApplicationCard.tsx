@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Badge } from '@/components/Badge';
 import { Icon } from '@/components/Icon';
 import { ProgressEditMenu, type MenuAnchor } from '@/components/ProgressEditMenu';
+import { useChangeFade } from '@/hooks/useChangeFade';
 import { LinkLabel } from '@/components/LinkLabel';
 import { cardShadow, colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
@@ -46,6 +47,8 @@ interface ActiveApplicationCardProps {
   /** 움직여 채운 진행 막대가 다 찼을 때(`isStepFillAnimated`일 때만) */
   onStepFillEnd?: () => void;
 }
+
+const CARD_CHANGE_FADE_DURATION = 250;
 
 /** D-day 칩 글자. 오늘이면 'D-day'. */
 function getDaysLeftLabel(daysLeft: number): string {
@@ -96,6 +99,10 @@ export function ActiveApplicationCard({
     application.status,
     application.nextTaskGuide,
   );
+  const badgeLabel = getStatusBadgeLabel(application.status, application.nextTaskGuide);
+  // 할 일 화면에서 「제출했어요」 뒤 돌아오면 배지·다음 할 일 글자가 250ms 페이드로 바뀐다(Figma 08 주석 ⑤).
+  const badgeOpacity = useChangeFade(badgeLabel, CARD_CHANGE_FADE_DURATION);
+  const nextTaskOpacity = useChangeFade(nextTask?.title ?? '', CARD_CHANGE_FADE_DURATION);
   const documentParts = documentProgress ? getDocumentParts(documentProgress) : null;
   const noticeId = application.noticeId;
 
@@ -166,10 +173,9 @@ export function ActiveApplicationCard({
         {application.isCorrected && <Badge label="정정" tone="error" />}
         {/* 진행 중 기록은 신청은 한 것이라, 단계를 아직 안 알려 줬어도 지금 단계를 「신청 완료」로 쓴다(11/15).
             서류를 냈으면 「서류 제출 완료」(-840). */}
-        <Badge
-          label={getStatusBadgeLabel(application.status, application.nextTaskGuide)}
-          tone="info"
-        />
+        <Animated.View style={{ opacity: badgeOpacity }}>
+          <Badge label={badgeLabel} tone="info" />
+        </Animated.View>
       </View>
 
       <View style={styles.info}>
@@ -220,7 +226,9 @@ export function ActiveApplicationCard({
             {isUnknown ? (
               <LinkLabel label={nextTask.title} style={styles.unknownActionTitle} />
             ) : (
-              <Text style={styles.nextTaskTitle}>{nextTask.title}</Text>
+              <Animated.Text style={[styles.nextTaskTitle, { opacity: nextTaskOpacity }]}>
+                {nextTask.title}
+              </Animated.Text>
             )}
             {!isUnknown && nextTaskPress !== null && (
               <Icon name="chevron-right" size={18} color={colors.iconInactive} />

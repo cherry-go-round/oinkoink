@@ -108,8 +108,9 @@ const styles = StyleSheet.create({
     gap: fineSpacing[2],
     paddingBottom: spacing[20],
   },
+  // Figma: 할 일 이름 14 Medium, 기한 12 Regular
   taskTitle: {
-    ...textStyles.body14Bold,
+    ...textStyles.body14Medium,
     color: colors.textPrimary,
   },
   dueText: {

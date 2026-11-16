@@ -1,22 +1,22 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
   Easing,
+  LayoutAnimation,
   Linking,
   Pressable,
   StyleSheet,
   Text,
   View,
-  type StyleProp,
-  type ViewStyle,
 } from 'react-native';
 
 import { isMockApi } from '@/api/config';
 import { getRequestState } from '@/api/queryState';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { FadeInView } from '@/components/FadeInView';
 import { Checkbox } from '@/components/form/Checkbox';
 import { Icon } from '@/components/Icon';
 import { useReduceMotion } from '@/hooks/useReduceMotion';
@@ -52,7 +52,9 @@ const DEADLINE_LABELS: Record<DocumentStage, string> = {
 const CHECK_POP_DURATION = 160;
 const BAR_DURATION = 250;
 const CHEVRON_DURATION = 200;
-const EXPAND_FADE_DURATION = 150;
+// 「해당하는 경우 제출」 높이 220ms, 펼친 조건 묶음은 그 뒤 40ms 간격으로 페이드 인(주석 ③).
+const EXPAND_DURATION = 220;
+const GROUP_STAGGER = 40;
 
 interface DocumentChecklistPanelProps {
   applicationId: string;
@@ -68,6 +70,7 @@ interface DocumentChecklistPanelProps {
  */
 export function DocumentChecklistPanel({ applicationId, onToast }: DocumentChecklistPanelProps) {
   const [isConditionalOpen, setIsConditionalOpen] = useState(false);
+  const isReduceMotion = useReduceMotion();
   // 개발용: mock 모드에서 저장 실패를 본다.
   const [isMockSaveFailure, setIsMockSaveFailure] = useState(false);
 
@@ -91,6 +94,17 @@ export function DocumentChecklistPanel({ applicationId, onToast }: DocumentCheck
       pathname: '/applications/[applicationId]/documents/[requirementId]',
       params: { applicationId, requirementId: document.requirementId },
     });
+  }
+
+  // 「해당하는 경우 제출」: 그 자리에서 높이가 늘고 준다(주석 ③ 220ms). 웹은 LayoutAnimation이 없어 바로 바뀐다.
+  function toggleConditional() {
+    if (!isReduceMotion) {
+      LayoutAnimation.configureNext({
+        duration: EXPAND_DURATION,
+        update: { type: LayoutAnimation.Types.easeInEaseOut },
+      });
+    }
+    setIsConditionalOpen((value) => !value);
   }
 
   // 체크 칸: 모두 준비면 준비 전으로, 아니면 준비 완료로 한 번에 바꾼다.
@@ -132,6 +146,12 @@ export function DocumentChecklistPanel({ applicationId, onToast }: DocumentCheck
   const deadline = progressQuery.data?.deadline ?? null;
   const daysLeft =
     deadline?.dateStatus === 'FIXED' && deadline.date ? getDayDiff(today, deadline.date) : null;
+  // 요약의 「제출 마감 10.30 (금) · 청약플러스 온라인 제출」. 제출 방법은 B17 서류 제출 행동의 방법 원문이다.
+  const submitMethod =
+    data.currentStage === 'REVIEW'
+      ? (nextTasksQuery.data?.tasks.find((task) => task.actionKind === 'DOC_SUBMIT')?.methodText ??
+        null)
+      : null;
 
   function renderRow(document: ApplicationDocument) {
     return (
@@ -175,8 +195,13 @@ export function DocumentChecklistPanel({ applicationId, onToast }: DocumentCheck
           </Text>
         ) : (
           deadline?.date && (
-            <Text style={styles.summaryNote}>
-              {`${DEADLINE_LABELS[data.currentStage]} ${formatMonthDotDayWeekday(deadline.date)}${deadline.time ? ` ${deadline.time}` : ''}`}
+            <Text style={styles.summaryNote} numberOfLines={1}>
+              {[
+                `${DEADLINE_LABELS[data.currentStage]} ${formatMonthDotDayWeekday(deadline.date)}${deadline.time ? ` ${deadline.time}` : ''}`,
+                submitMethod,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </Text>
           )
         )}
@@ -201,7 +226,7 @@ export function DocumentChecklistPanel({ applicationId, onToast }: DocumentCheck
             accessibilityRole="button"
             accessibilityState={{ expanded: isConditionalOpen }}
             accessibilityLabel={`해당하는 경우 제출 ${conditionalDocuments.length}개, ${isConditionalOpen ? '접기' : '펼치기'}`}
-            onPress={() => setIsConditionalOpen((value) => !value)}
+            onPress={toggleConditional}
             style={styles.conditionalHead}
           >
             <Text style={styles.conditionalTitle}>
@@ -210,16 +235,22 @@ export function DocumentChecklistPanel({ applicationId, onToast }: DocumentCheck
             <Chevron isOpen={isConditionalOpen} />
           </Pressable>
           {isConditionalOpen && (
-            <FadeIn style={styles.conditionalBody}>
-              {conditionGroups.map((group) => (
-                <View key={group.label} style={styles.conditionGroup}>
+            <View style={styles.conditionalBody}>
+              {/* 높이가 다 늘어난 뒤 묶음마다 40ms 간격으로 페이드 인(주석 ③). */}
+              {conditionGroups.map((group, index) => (
+                <FadeInView
+                  key={group.label}
+                  isLifted={false}
+                  delay={EXPAND_DURATION + index * GROUP_STAGGER}
+                  style={styles.conditionGroup}
+                >
                   <Text style={styles.conditionGroupTitle}>
                     {`${group.label} · ${group.documents.length}`}
                   </Text>
                   {group.documents.map(renderRow)}
-                </View>
+                </FadeInView>
               ))}
-            </FadeIn>
+            </View>
           )}
         </View>
       )}
@@ -284,11 +315,12 @@ function DocumentRow({ document, isReadOnly, onCheckPress, onDetailPress }: Docu
           {subText && <Text style={styles.rowSub}>{subText}</Text>}
         </View>
         {isReplaced && (
-          <View style={[styles.chip, styles.myMyChip]}>
+          // 서류 상세에서 대체하고 돌아오면 칩이 페이드로 들어온다(마이데이터 주석).
+          <FadeInView isLifted={false} style={[styles.chip, styles.myMyChip]}>
             <Text style={[styles.chipLabel, styles.myMyChipLabel]}>
               {DOCUMENT_STATE_LABELS.REPLACED_BY_MYMY}
             </Text>
-          </View>
+          </FadeInView>
         )}
       </View>
       {summary.needsReconfirmation && !summary.isSplit && (
@@ -391,20 +423,6 @@ function Chevron({ isOpen }: { isOpen: boolean }) {
       <Icon name="chevron-down" size={18} color={colors.iconInactive} />
     </Animated.View>
   );
-}
-
-/** 펼친 내용이 나타날 때 150ms 페이드(주석 ③). 「동작 줄이기」면 바로 보인다. */
-function FadeIn({ style, children }: { style: StyleProp<ViewStyle>; children: ReactNode }) {
-  const isReduceMotion = useReduceMotion();
-  const [opacity] = useState(() => new Animated.Value(isReduceMotion ? 1 : 0));
-  useEffect(() => {
-    Animated.timing(opacity, {
-      toValue: 1,
-      duration: isReduceMotion ? 0 : EXPAND_FADE_DURATION,
-      useNativeDriver: true,
-    }).start();
-  }, [isReduceMotion, opacity]);
-  return <Animated.View style={[style, { opacity }]}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({
@@ -563,9 +581,10 @@ const styles = StyleSheet.create({
   conditionGroup: {
     gap: spacing[4],
   },
+  // Figma 「한부모가족이면 · 1」 14 Bold 기본 글자색
   conditionGroupTitle: {
-    ...textStyles.caption12Bold,
-    color: colors.textSecondary,
+    ...textStyles.body14Bold,
+    color: colors.textPrimary,
   },
   mockToggle: {
     alignSelf: 'center',
