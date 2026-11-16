@@ -60,6 +60,8 @@ _UNIT_NUMBER = re.compile(r"\s*\d+\s*호\s*$")  # 이름 끝 호수(613 「… �
 _NOTES = {"amount_basis_note"}  # 합칠 때 이어 붙이는 원문 요약 칸
 # 인터넷 신청 경로(660 명세 값). 같은 날·시각이면 `CHANNEL=ONLINE` 한 줄로 합친다(691)
 _ONLINE_CHANNELS = frozenset({"ONLINE", "ONLINE_PC", "ONLINE_MOBILE"})
+# 현장·방문 신청 경로. FE에서 같은 「현장·방문」 탭이라 다른 묶음의 같은 일정은 한 줄로 합친다(839)
+_OFFLINE_CHANNELS = frozenset({"ONSITE", "VISIT"})
 # 같은 내용인지 볼 때 빼는 칸(식별·근거·원문 표기·순서)
 _IDENTITY = {"natural_key", "evidence_clause_ids", "rule_revision", "source_label", "source_order"}
 _SCALARS = (
@@ -112,6 +114,7 @@ def finish_notice_data(
     items = [item for group in per_bundle for item in _split_bundle_schedules(group)]
     items = _pick_best_schedules(items, report)
     items = _merge_online_channels(items, report)
+    items = _merge_offline_channels(items, report)
     items = _drop_covered_schedules(items, report)
     items = [
         item.model_copy(update={"source_order": n})
@@ -510,6 +513,11 @@ def _merge_online_channels(items: list[ScheduleItem], report: NoticeData) -> lis
 
 def _read_online_key(applies_if_key: str) -> str | None:
     """`CHANNEL=ONLINE_PC,RANK=1` → `CHANNEL=ONLINE,RANK=1`. 인터넷 경로만 있는 키가 아니면 None."""
+    return _read_channel_key(applies_if_key, _ONLINE_CHANNELS, "ONLINE")
+
+
+def _read_channel_key(applies_if_key: str, family: frozenset[str], name_as: str) -> str | None:
+    """`CHANNEL` 값이 모두 `family`면 그 값을 `name_as` 하나로 바꾼 키. 아니면 None."""
     channels: set[str] = set()
     others: list[str] = []
     name = ""
@@ -521,9 +529,57 @@ def _read_online_key(applies_if_key: str) -> str | None:
             channels.add((value if sep else key).strip())
         else:
             others.append(piece.strip())
-    if not channels or not channels <= _ONLINE_CHANNELS:
+    if not channels or not channels <= family:
         return None
-    return ",".join(["CHANNEL=ONLINE", *others])
+    return ",".join([f"CHANNEL={name_as}", *others])
+
+
+def _merge_offline_channels(items: list[ScheduleItem], report: NoticeData) -> list[ScheduleItem]:
+    """현장(`ONSITE`)·방문(`VISIT`)으로만 갈린 같은 일정을 한 줄로 합친다(839).
+
+    GH 843 안성공도: 공급일정 표(B08)는 `CHANNEL=ONSITE,RANK=1`, 신청방법 절(B09)은
+    `CHANNEL=VISIT,RANK=1`로 같은 현장 접수(11.24 10:00~16:00)를 따로 냈다. 사건·다른 조건(`RANK`
+    등)·날짜가 같고 시각이 부딪히지 않으며 **묶음이 달라야** 합친다. 같은 묶음이 두 줄로 냈으면
+    원문이 나눈 것으로 보고 둔다. 인터넷과는 합치지 않는다(691). 남길 줄은 `_schedule_score`로
+    고르고, 그 줄의 경로 값은 그대로 둔 채 근거와 빈 시각·단서를 채운다.
+    """
+    cited = Counter(cid for item in items for cid in set(item.evidence_clause_ids))
+    groups: dict[str, list[ScheduleItem]] = {}
+    for item in items:
+        key = _read_channel_key(item.applies_if_key, _OFFLINE_CHANNELS, "OFFLINE")
+        if key is not None:
+            parts = item.natural_key.split("|")
+            groups.setdefault("|".join([parts[0], key, *parts[2:]]), []).append(item)
+    replaced: dict[str, ScheduleItem] = {}
+    dropped: set[str] = set()
+    for group in groups.values():
+        best = max(group, key=lambda item: _schedule_score(item, cited))
+        bundle = _read_bundle(best.schedule_item_id)
+        same = [best] + [
+            i
+            for i in group
+            if i is not best
+            and i.applies_if_key != best.applies_if_key
+            and _read_bundle(i.schedule_item_id) != bundle
+            and _is_same_time(best, i)
+        ]
+        if len(same) < 2:
+            continue
+        evidence = [cid for i in same for cid in i.evidence_clause_ids]
+        replaced[best.schedule_item_id] = _fill_same_day(best, same).model_copy(
+            update={"evidence_clause_ids": list(dict.fromkeys(evidence))}
+        )
+        for item in same[1:]:
+            dropped.add(item.schedule_item_id)
+            report.marks.append(
+                f"P6b {item.schedule_item_id}({item.applies_if_key}): 같은 현장·방문 접수라 "
+                f"{best.schedule_item_id}에 합침"
+            )
+    return [
+        replaced.get(item.schedule_item_id, item)
+        for item in items
+        if item.schedule_item_id not in dropped
+    ]
 
 
 def _is_same_time(a: ScheduleItem, b: ScheduleItem) -> bool:
