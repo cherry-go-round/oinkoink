@@ -23,6 +23,8 @@ interface StatusEditorOptions {
   onContractCompleted?: (applicationId: string) => void;
   /** 미선정·취소·포기로 종료한 뒤 부른다. 상세는 목록 종료 탭으로 돌아간다. */
   onTerminated?: (applicationId: string) => void;
+  /** 저장 실패. 공고 상세는 토스트로 알린다(-803). 목록·상세는 `hasSaveError` 글자 줄을 쓴다 */
+  onSaveError?: () => void;
 }
 
 /**
@@ -32,6 +34,7 @@ interface StatusEditorOptions {
 export function useApplicationStatusEditor({
   onContractCompleted,
   onTerminated,
+  onSaveError,
 }: StatusEditorOptions = {}) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -48,6 +51,7 @@ export function useApplicationStatusEditor({
         onContractCompleted?.(edit.applicationId);
       }
     },
+    onError: () => onSaveError?.(),
   });
 
   function changeStatus(applicationId: string, status: HousingApplicationStatus) {

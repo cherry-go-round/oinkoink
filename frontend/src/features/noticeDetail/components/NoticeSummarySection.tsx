@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { getAsOfDate } from '@/utils/date';
@@ -11,6 +12,8 @@ import type { NoticeSummaryResponse } from '../types';
 
 interface NoticeSummarySectionProps {
   summary: NoticeSummaryResponse;
+  /** 상태 줄 오른쪽 끝. 신청 기록 칩(-803)을 둔다 */
+  statusTrailing?: ReactNode;
 }
 
 const RECEIPT_STATUS_LABELS: Record<ReceiptStatus, string> = {
@@ -37,9 +40,9 @@ function getDeadlineText(badge: NoticeBadge | null): string | null {
 
 /**
  * 공고 상단 요약(A14): 접수 상태·마감, 공고명, 기관·유형·호수, 접수일. Figma `760:1116` 상단.
- * 취소된 공고는 상태 자리에 「공고 취소」만 보여 준다.
+ * 취소된 공고는 상태 자리에 「공고 취소」만 보여 준다. 상태 줄 오른쪽 끝에 신청 기록 칩이 온다(-803).
  */
-export function NoticeSummarySection({ summary }: NoticeSummarySectionProps) {
+export function NoticeSummarySection({ summary, statusTrailing }: NoticeSummarySectionProps) {
   const metaItems = [
     summary.agency,
     summary.supplyTypeName,
@@ -60,6 +63,7 @@ export function NoticeSummarySection({ summary }: NoticeSummarySectionProps) {
           {statusLabel}
         </Text>
         {deadlineText ? <Text style={styles.deadlineLabel}>{` · ${deadlineText}`}</Text> : null}
+        {statusTrailing ? <View style={styles.statusTrailing}>{statusTrailing}</View> : null}
       </View>
       {/* iOS는 기본값이면 한글 단어 가운데서 줄을 바꾼다. */}
       <Text style={styles.title} lineBreakStrategyIOS="hangul-word">
@@ -102,6 +106,9 @@ const styles = StyleSheet.create({
   deadlineLabel: {
     ...textStyles.caption12Bold,
     color: colors.statusError,
+  },
+  statusTrailing: {
+    marginLeft: 'auto',
   },
   title: {
     ...textStyles.title22Bold,
