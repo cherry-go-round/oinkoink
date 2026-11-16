@@ -1,8 +1,8 @@
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   BackHandler,
   KeyboardAvoidingView,
   Platform,
@@ -14,6 +14,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ErrorState } from '@/components/ErrorState';
+import { Icon } from '@/components/Icon';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { setIsConsentSheetPending } from '@/features/notification/permission/consentSheetRequest';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
@@ -24,8 +26,19 @@ import { ManualConfirmStep, ManualInputStep } from '../components/ManualNoticeSt
 import { NoticeSearchStep } from '../components/NoticeSearchStep';
 import { RecordConfirmStep } from '../components/RecordConfirmStep';
 import { RecordItemStep } from '../components/RecordItemStep';
-import { getStepProgress } from '../flow';
+import { getStepProgress, type RecordStep } from '../flow';
 import { useApplicationRecordFlow } from '../hooks/useApplicationRecordFlow';
+import { useStepSlide } from '../hooks/useStepSlide';
+
+/** 화면 순서. 단계가 바뀔 때 본문이 밀리는 방향을 정한다(② 칸은 단계 안에서 0.1씩) */
+const STEP_ORDER: Record<RecordStep, number> = {
+  search: 0,
+  items: 1,
+  manualInput: 1,
+  status: 2,
+  manualConfirm: 2,
+  confirm: 3,
+};
 
 function exitFlow() {
   // 주소로 바로 들어온 경우(웹 새로고침 등)에는 돌아갈 화면이 없어 신청 관리로 보낸다.
@@ -70,6 +83,14 @@ export function ApplicationRecordScreen() {
     exitAfterRegistered(noticeId ?? null),
   );
 
+  const isReduceMotion = useReduceMotion();
+  const itemKey = flow.step === 'items' ? (flow.itemField ?? '') : '';
+  const slideStyle = useStepSlide(
+    `${flow.step}:${itemKey}`,
+    STEP_ORDER[flow.step] + (flow.step === 'items' ? flow.itemFieldIndex / 10 : 0),
+    isReduceMotion,
+  );
+
   // Android 뒤로 가기도 이전 단계로 간다. 등록 시 최신 goBack을 부르도록 ref로 둔다.
   const goBackRef = useRef(flow.goBack);
   useEffect(() => {
@@ -85,13 +106,13 @@ export function ApplicationRecordScreen() {
 
   function getTitle(): string {
     if (flow.step === 'manualInput') {
-      return '신청 기록 · 직접 입력 · 1/2';
+      return '1/2';
     }
     if (flow.step === 'manualConfirm') {
-      return '신청 기록 · 직접 입력 · 2/2';
+      return '2/2';
     }
     const { current, total } = getStepProgress(flow.step, flow.isNoticeFixed, flow.isItemsSkipped);
-    return `신청 기록 · ${current}/${total}`;
+    return `${current}/${total}`;
   }
 
   function renderStep() {
@@ -135,13 +156,16 @@ export function ApplicationRecordScreen() {
     if (!flow.form || !flow.answers) {
       return <ActivityIndicator color={colors.textAccent} style={styles.loading} />;
     }
-    if (flow.step === 'items') {
+    if (flow.step === 'items' && flow.itemField) {
       return (
         <RecordItemStep
           form={flow.form}
           answers={flow.answers}
+          field={flow.itemField}
+          isFirstField={flow.itemFieldIndex === 0}
           onAnswerChange={flow.changeAnswer}
-          onNextPress={() => flow.setStep('status')}
+          onAnswerAndNext={flow.answerAndGoNext}
+          onNextPress={() => flow.goToNextItem()}
         />
       );
     }
@@ -181,9 +205,13 @@ export function ApplicationRecordScreen() {
           onPress={flow.goBack}
           style={styles.backButton}
         >
-          <Image source={require('@/assets/icons/back.svg')} style={styles.backIcon} />
+          <Icon name="chevron-left" size={sizes.closeIcon} color={colors.textPrimary} />
         </Pressable>
-        <Text style={styles.topBarTitle} numberOfLines={1}>
+        <Text
+          style={styles.topBarTitle}
+          numberOfLines={1}
+          accessibilityLabel={`신청 기록 ${getTitle()} 단계`}
+        >
           {getTitle()}
         </Text>
         <View style={styles.backButton} />
@@ -192,7 +220,7 @@ export function ApplicationRecordScreen() {
         style={styles.body}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {renderStep()}
+        <Animated.View style={[styles.body, slideStyle]}>{renderStep()}</Animated.View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -217,14 +245,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     padding: fineSpacing[6],
   },
-  backIcon: {
-    width: sizes.iconLarge,
-    height: sizes.iconLarge,
-  },
+  // 단계 숫자만 크게(Figma 08 「공고 상세에서 진입 · 확정」, -842)
   topBarTitle: {
-    ...textStyles.caption12Medium,
+    ...textStyles.body16Bold,
     flex: 1,
-    color: colors.textSecondary,
+    color: colors.textPrimary,
     textAlign: 'center',
   },
   body: {

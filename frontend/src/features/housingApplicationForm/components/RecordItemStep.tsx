@@ -1,126 +1,127 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { FieldBox, fieldTextStyle } from '@/components/form/FieldBox';
+import { LinkLabel } from '@/components/LinkLabel';
 import { colors } from '@/theme/colors';
-import { fineSpacing, spacing } from '@/theme/spacing';
+import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+import { AgencyLogo } from '@/features/housingApplication/components/AgencyLogo';
+import { getApplicantTypeLabel } from '@/features/noticeDetail/labels';
+
 import {
-  canLeaveItemsStep,
-  isFieldEnabled,
-  isFieldShown,
+  isFieldAnswered,
   listApplicantTypes,
   listPriorityOptions,
   listSupplyClasses,
 } from '../flow';
 import {
-  FIELD_LABELS,
-  getAnswerLabel,
-  getApplicantOptionLabel,
-  getNoticeSubtitle,
-  getPriorityOptionLabel,
+  APPLICANT_DESCRIPTIONS,
+  FIELD_QUESTIONS,
+  getPriorityQualificationLabel,
   getSupplyOptionLabel,
+  listPriorityRanks,
 } from '../labels';
-import type { ApplicationFormResponse, RecordAnswers, RecordField } from '../types';
-import { ChoiceSheet, type SheetChoice } from './ChoiceSheet';
-import { NoticeSummaryCard } from './RecordCards';
+import type {
+  ApplicationFormResponse,
+  PriorityCategoryOption,
+  RecordAnswers,
+  RecordField,
+} from '../types';
+import { RecordChoiceRow } from './RecordChoiceRow';
 import { StepLayout } from './StepLayout';
 
-const FIELDS: readonly RecordField[] = ['applicantType', 'supplyClass', 'priorityCategory'];
-
 const UNKNOWN_ANSWER = { answerState: 'UNKNOWN' } as const;
-
-const PRIORITY_SHEET_GUIDE = '신청할 때 고른 순위를 선택해 주세요. 신청 후에는 바꿀 수 없어요.';
+const NOT_PROVIDED_ANSWER = { answerState: 'NOT_PROVIDED' } as const;
 
 interface RecordItemStepProps {
   form: ApplicationFormResponse;
   answers: RecordAnswers;
+  /** 이 화면에서 묻는 칸. ②는 칸 하나를 한 화면에 묻는다(-842) */
+  field: RecordField;
+  /** ②의 첫 화면이면 위에 공고 줄을 보인다 */
+  isFirstField: boolean;
   onAnswerChange: <F extends RecordField>(field: F, answer: RecordAnswers[F]) => void;
+  /** 「기억나지 않아요」처럼 고르면 바로 다음 화면으로 가는 답 */
+  onAnswerAndNext: <F extends RecordField>(field: F, answer: RecordAnswers[F]) => void;
   onNextPress: () => void;
 }
 
-/** ② 신청 항목 선택(Figma `1028:2564`). 공고에 필요한 칸만 보인다. */
+/**
+ * ② 신청 항목(Figma 08 「공고 상세에서 진입 · 확정」 `2906:22066`). 칸 하나를 한 화면에 고르기 줄로 묻는다.
+ * 첫 화면 위에는 로고와 회색 공고 이름 한 줄(바탕 없음)을 둔다. 고르면 「다음」이 켜진다.
+ */
 export function RecordItemStep({
   form,
   answers,
+  field,
+  isFirstField,
   onAnswerChange,
+  onAnswerAndNext,
   onNextPress,
 }: RecordItemStepProps) {
-  const [openField, setOpenField] = useState<RecordField | null>(null);
-
-  function listChoices(field: RecordField): SheetChoice[] {
-    const unknownChoice: SheetChoice = {
-      key: 'UNKNOWN',
-      label: '기억나지 않아요',
-      isSelected: answers[field].answerState === 'UNKNOWN',
-      onPress: () => onAnswerChange(field, UNKNOWN_ANSWER),
-    };
-    return [...listValueChoices(field), unknownChoice];
-  }
-
-  function listValueChoices(field: RecordField): SheetChoice[] {
-    if (field === 'applicantType') {
-      return listApplicantTypes(form).map((value) => ({
-        key: value,
-        label: getApplicantOptionLabel(value),
-        isSelected: isAnswered(answers.applicantType, value),
-        onPress: () =>
-          onAnswerChange('applicantType', { answerState: 'ANSWERED', value, basis: 'USER' }),
-      }));
-    }
-    if (field === 'supplyClass') {
-      return listSupplyClasses(form, answers).map((value) => ({
-        key: value,
-        label: getSupplyOptionLabel(value),
-        isSelected: isAnswered(answers.supplyClass, value),
-        onPress: () =>
-          onAnswerChange('supplyClass', { answerState: 'ANSWERED', value, basis: 'USER' }),
-      }));
-    }
-    return listPriorityOptions(form, answers).map((option) => ({
-      key: option.optionId,
-      label: getPriorityOptionLabel(option, form.priorityCategoryOptions),
-      isSelected: isAnswered(answers.priorityCategory, option.optionId),
-      onPress: () =>
-        onAnswerChange('priorityCategory', {
-          answerState: 'ANSWERED',
-          value: option.optionId,
-          basis: 'USER',
-        }),
-    }));
-  }
-
   return (
     <StepLayout
-      title="신청한 항목을 선택해 주세요"
+      topContent={
+        isFirstField ? (
+          <View style={styles.notice}>
+            <AgencyLogo agency={form.notice.agency} />
+            <Text style={styles.noticeTitle} numberOfLines={1}>
+              {form.notice.title}
+            </Text>
+          </View>
+        ) : null
+      }
+      title={FIELD_QUESTIONS[field]}
+      description={field === 'priorityCategory' ? '신청서에 적은 순위를 골라 주세요.' : undefined}
       buttonLabel="다음"
-      isButtonDisabled={!canLeaveItemsStep(form, answers)}
+      isButtonDisabled={!isFieldAnswered(answers, field)}
       onButtonPress={onNextPress}
     >
-      <NoticeSummaryCard title={form.notice.title} subtitle={getNoticeSubtitle(form.notice)} />
-      {FIELDS.filter((field) => isFieldShown(form, field)).map((field) => (
-        <SelectField
-          key={field}
-          label={FIELD_LABELS[field]}
-          value={
-            answers[field].answerState === 'NOT_PROVIDED'
-              ? '선택해 주세요'
-              : getAnswerLabel(form, answers, field)
-          }
-          hint={getFieldHint(form, answers, field)}
-          isDisabled={!isFieldEnabled(form, answers, field)}
-          onPress={() => setOpenField(field)}
+      {field === 'priorityCategory' ? (
+        <PriorityPicker
+          options={listPriorityOptions(form, answers)}
+          answer={answers.priorityCategory}
+          onAnswerChange={(answer) => onAnswerChange('priorityCategory', answer)}
         />
-      ))}
-      {openField ? (
-        <ChoiceSheet
-          title={FIELD_LABELS[openField]}
-          description={openField === 'priorityCategory' ? PRIORITY_SHEET_GUIDE : undefined}
-          choices={listChoices(openField)}
-          onClose={() => setOpenField(null)}
-        />
-      ) : null}
+      ) : (
+        <>
+          {field === 'applicantType'
+            ? listApplicantTypes(form).map((value) => (
+                <RecordChoiceRow
+                  key={value}
+                  label={getApplicantTypeLabel(value)}
+                  description={APPLICANT_DESCRIPTIONS[value]}
+                  isSelected={isAnswered(answers.applicantType, value)}
+                  onPress={() =>
+                    onAnswerChange('applicantType', {
+                      answerState: 'ANSWERED',
+                      value,
+                      basis: 'USER',
+                    })
+                  }
+                />
+              ))
+            : listSupplyClasses(form, answers).map((value) => (
+                <RecordChoiceRow
+                  key={value}
+                  label={getSupplyOptionLabel(value)}
+                  isSelected={isAnswered(answers.supplyClass, value)}
+                  onPress={() =>
+                    onAnswerChange('supplyClass', { answerState: 'ANSWERED', value, basis: 'USER' })
+                  }
+                />
+              ))}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onAnswerAndNext(field, UNKNOWN_ANSWER)}
+            hitSlop={spacing[8]}
+            style={styles.unknownLink}
+          >
+            <LinkLabel label="기억나지 않아요" style={styles.unknownLabel} />
+          </Pressable>
+        </>
+      )}
     </StepLayout>
   );
 }
@@ -129,71 +130,142 @@ function isAnswered(answer: RecordAnswers[RecordField], value: string): boolean 
   return answer.answerState === 'ANSWERED' && answer.value === value;
 }
 
-function getFieldHint(
-  form: ApplicationFormResponse,
-  answers: RecordAnswers,
-  field: RecordField,
-): string | null {
-  if (!isFieldEnabled(form, answers, field)) {
-    return '앞 항목을 고르면 선택할 수 있어요.';
-  }
-  const answer = answers[field];
-  if (answer.answerState !== 'ANSWERED') {
-    return null;
-  }
-  if (answer.basis === 'AUTO') {
-    return '하나뿐이라 자동으로 선택했어요.';
-  }
-  return answer.basis === 'USER'
-    ? null
-    : '프로필 기준으로 채웠어요. 신청할 때와 다르면 바꿔 주세요.';
+type RankTab = number | 'UNKNOWN';
+
+interface PriorityPickerProps {
+  options: PriorityCategoryOption[];
+  answer: RecordAnswers['priorityCategory'];
+  onAnswerChange: (answer: RecordAnswers['priorityCategory']) => void;
 }
 
-interface SelectFieldProps {
-  label: string;
-  value: string;
-  hint: string | null;
-  isDisabled: boolean;
-  onPress: () => void;
-}
+/**
+ * 선정순위: 순위 탭(1순위·2순위·…·모름) + 그 순위의 자격이 여럿이면 자격 목록과 「여기에 없거나 잘 모르겠어요」.
+ * 자격이 하나뿐인 순위는 탭을 누르면 바로 고른다. 「모름」은 순위를 모르는 답이다.
+ */
+function PriorityPicker({ options, answer, onAnswerChange }: PriorityPickerProps) {
+  const answeredOption =
+    answer.answerState === 'ANSWERED'
+      ? options.find((option) => option.optionId === answer.value)
+      : undefined;
+  // 고른 자격의 순위를 처음 탭으로 연다. 자격 목록에서 「여기에 없거나」를 고르면 답은 모름이지만 탭은 그 순위에 둔다.
+  const [chosenTab, setChosenTab] = useState<RankTab | null>(() => {
+    if (answeredOption) {
+      return answeredOption.rank;
+    }
+    return answer.answerState === 'UNKNOWN' ? 'UNKNOWN' : null;
+  });
+  const ranks = listPriorityRanks(options);
+  const tabs: RankTab[] = [...ranks, 'UNKNOWN'];
+  const rankOptions =
+    typeof chosenTab === 'number' ? options.filter((option) => option.rank === chosenTab) : [];
 
-function SelectField({ label, value, hint, isDisabled, onPress }: SelectFieldProps) {
+  function handleTabPress(tab: RankTab) {
+    setChosenTab(tab);
+    if (tab === 'UNKNOWN') {
+      onAnswerChange(UNKNOWN_ANSWER);
+      return;
+    }
+    const tabOptions = options.filter((option) => option.rank === tab);
+    if (tabOptions.length === 1) {
+      onAnswerChange({ answerState: 'ANSWERED', value: tabOptions[0].optionId, basis: 'USER' });
+    } else if (answeredOption?.rank !== tab) {
+      onAnswerChange(NOT_PROVIDED_ANSWER);
+    }
+  }
+
   return (
-    <View style={styles.field}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label} 선택`}
-        accessibilityState={{ disabled: isDisabled }}
-        onPress={isDisabled ? undefined : onPress}
-      >
-        <FieldBox label={label}>
-          <Text style={[styles.value, isDisabled && styles.disabledValue]}>{value}</Text>
-          <Text style={styles.arrow}>▾</Text>
-        </FieldBox>
-      </Pressable>
-      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
-    </View>
+    <>
+      <View accessibilityRole="tablist" style={styles.tabs}>
+        {tabs.map((tab) => {
+          const isSelected = tab === chosenTab;
+          return (
+            <Pressable
+              key={tab}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isSelected }}
+              onPress={() => handleTabPress(tab)}
+              style={[styles.tab, isSelected && styles.tabSelected]}
+            >
+              <Text style={isSelected ? styles.tabLabelSelected : styles.tabLabel}>
+                {tab === 'UNKNOWN' ? '모름' : `${tab}순위`}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {rankOptions.length > 1 ? (
+        <>
+          <Text
+            style={styles.qualificationQuestion}
+          >{`어떤 자격으로 ${chosenTab}순위가 됐나요?`}</Text>
+          {rankOptions.map((option) => (
+            <RecordChoiceRow
+              key={option.optionId}
+              label={getPriorityQualificationLabel(option)}
+              isSelected={answeredOption?.optionId === option.optionId}
+              onPress={() =>
+                onAnswerChange({ answerState: 'ANSWERED', value: option.optionId, basis: 'USER' })
+              }
+            />
+          ))}
+          <RecordChoiceRow
+            label="여기에 없거나 잘 모르겠어요"
+            isSelected={answer.answerState === 'UNKNOWN'}
+            onPress={() => onAnswerChange(UNKNOWN_ANSWER)}
+          />
+        </>
+      ) : null}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  field: {
-    gap: fineSpacing[6],
-    marginTop: spacing[4],
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[8],
   },
-  value: {
-    ...fieldTextStyle,
+  noticeTitle: {
+    ...textStyles.body14Medium,
     flex: 1,
-  },
-  disabledValue: {
-    color: colors.textMuted,
-  },
-  arrow: {
-    ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
-  hint: {
-    ...textStyles.caption12Regular,
+  unknownLink: {
+    alignSelf: 'center',
+    marginTop: spacing[8],
+  },
+  unknownLabel: {
+    ...textStyles.body14Bold,
+    color: colors.textPrimary,
+  },
+  tabs: {
+    flexDirection: 'row',
+    gap: fineSpacing[2],
+    padding: spacing[4],
+    borderRadius: radius[12],
+    backgroundColor: colors.bgSubtle,
+  },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: sizes.buttonMedium - spacing[4],
+    borderRadius: radius[8],
+  },
+  tabSelected: {
+    backgroundColor: colors.surface,
+  },
+  tabLabel: {
+    ...textStyles.body14Medium,
     color: colors.textSecondary,
+  },
+  tabLabelSelected: {
+    ...textStyles.body14Bold,
+    color: colors.textAccent,
+  },
+  qualificationQuestion: {
+    ...textStyles.caption12Bold,
+    marginTop: spacing[4],
+    color: colors.textPrimary,
   },
 });

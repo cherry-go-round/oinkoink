@@ -28,6 +28,11 @@ const TOSSFACE_SOURCES = {
   // 중복신청 안내 시트 타임라인: 막히는 때 ❎ → 다시 신청할 수 있는 때 ✅(-795)
   'cross-mark-button': require('@/assets/icons/tossface/u274E.svg'),
   'check-mark-button': require('@/assets/icons/tossface/u2705.svg'),
+  // 신청 기록 등록 ③ 현재 상태 단계 아이콘(-842)
+  memo: require('@/assets/icons/tossface/u1F4DD.svg'),
+  'page-facing-up': require('@/assets/icons/tossface/u1F4C4.svg'),
+  'hourglass-not-done': require('@/assets/icons/tossface/u23F3.svg'),
+  'house-with-garden': require('@/assets/icons/tossface/u1F3E1.svg'),
 } as const;
 
 export type TossfaceName = keyof typeof TOSSFACE_SOURCES;

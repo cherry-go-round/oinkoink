@@ -1,8 +1,8 @@
-import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/theme/colors';
-import { radius, spacing } from '@/theme/spacing';
+import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 interface NoticeSummaryCardProps {
@@ -52,20 +52,20 @@ export function GuideCard({ title, description }: GuideCardProps) {
   );
 }
 
-/** ④ 중복신청 고정 문구. 진행 중 기록이 있을 때만 보인다. */
-export function DuplicateNoticeCard() {
+/**
+ * ④ 중복신청 안내 한 줄. 진행 중 기록이 있을 때만 보인다. 신청 관리 카드 안내 바(`MultipleApplicationNoticeBar`)와
+ * 같은 모양(연한 붉은 바 + 빨간 삼각형)이다. 등록 전에는 공고별 계산 문구가 없어 고정 문구이고 누를 곳이 없다(-842).
+ */
+export function DuplicateNoticeLine() {
   return (
-    <LinearGradient
-      colors={[colors.bgInfo, colors.blush]}
-      start={{ x: 0, y: 0.5 }}
-      end={{ x: 1, y: 0.5 }}
-      style={styles.guide}
-    >
-      <Text style={styles.guideTitle}>중복신청 유의사항</Text>
-      <Text style={styles.guideDescription}>
-        다른 신청에 영향을 줄 수 있으니 공고의 중복신청 조항을 확인해 주세요.
-      </Text>
-    </LinearGradient>
+    <View style={styles.noticeLine}>
+      <Image
+        source={require('@/assets/icons/alert-triangle-filled.svg')}
+        style={styles.alertIcon}
+        accessible={false}
+      />
+      <Text style={styles.noticeLineText}>공고의 중복신청 조항을 꼭 확인해 주세요</Text>
+    </View>
   );
 }
 
@@ -119,5 +119,22 @@ const styles = StyleSheet.create({
   guideDescription: {
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
+  },
+  noticeLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: fineSpacing[6],
+    padding: spacing[12],
+    borderRadius: radius[12],
+    backgroundColor: colors.statusErrorBg,
+  },
+  alertIcon: {
+    width: sizes.alertIcon,
+    height: sizes.alertIcon,
+  },
+  noticeLineText: {
+    ...textStyles.body14Medium,
+    flex: 1,
+    color: colors.textPrimary,
   },
 });

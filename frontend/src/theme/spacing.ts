@@ -123,6 +123,7 @@ export const sizes = {
   statusTabIndicator: 2,
   sheetChipHeight: 32,
   recordChipHeight: 32, // 공고 상세 신청 기록 칩(Figma 05 확정 `2876:2084`, -803)
+  recordConfirmMascot: 80, // 기록 등록 ④ 확인 돼지(Figma 08 「공고 상세에서 진입 · 확정」, -842)
   emptyActionWidth: 180,
   emptyStateTopInset: 96,
   emptyStateCenterOffset: 56, // 목록 빈 화면 글자를 가운데에서 올리는 만큼(-707)
