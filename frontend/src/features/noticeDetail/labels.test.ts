@@ -31,6 +31,7 @@ import {
   listRentRowNotes,
   listScheduleChannelTabs,
   listScheduleConditionLabels,
+  listScheduleSteps,
 } from './labels';
 import type {
   AssessmentTrack,
@@ -1121,6 +1122,26 @@ describe('신청 방법·순위별 일정(-617)', () => {
     expect(filterScheduleEventsByChannel(events, null)).toEqual(events);
   });
 
+  test('신청 방법 구분이 빠진 일정은 이름으로 탭을 나눈다(-836, LH 동탄·화성 계약)', () => {
+    const eContract = createEvent({ event: 'CONTRACT', sourceLabel: '계약체결 전자계약' });
+    const onsiteContract = createEvent({ event: 'CONTRACT', sourceLabel: '계약체결 현장계약' });
+    const both = createEvent({ event: 'CONTRACT', sourceLabel: '인터넷·현장 계약' });
+    const events = [common, online1, onsite1, eContract, onsiteContract, both];
+    expect(filterScheduleEventsByChannel(events, 'ONLINE')).toEqual([
+      common,
+      online1,
+      eContract,
+      both,
+    ]);
+    expect(filterScheduleEventsByChannel(events, 'OFFLINE')).toEqual([
+      common,
+      onsite1,
+      onsiteContract,
+      both,
+    ]);
+    expect(listScheduleChannelTabs([common, eContract, onsiteContract])).toEqual([]);
+  });
+
   test('순위·소득 구간 배지를 붙이고, 탭이 없으면 신청 방법 이름도 붙인다', () => {
     expect(listScheduleConditionLabels(online1, true)).toEqual(['1순위']);
     expect(listScheduleConditionLabels(online1, false)).toEqual(['인터넷', '1순위']);
@@ -1266,5 +1287,247 @@ describe('getNoticeApplyButtonLabel', () => {
 
   it('모르는 기관 코드는 「공급기관」으로 말한다', () => {
     expect(getNoticeApplyButtonLabel('CLOSED', 'XX' as 'LH')).toBe('공급기관에서 보기 ↗');
+  });
+});
+describe('순위·소득별 접수일 묶기(-836)', () => {
+  /** GH (의정부)탑석센트럴자이 장기전세(N-GH-845) 꼴: 소득 50% 이하 1·2·3순위 하루씩, 50~70%는 1~3순위 하루 */
+  function createSplitApply(
+    date: string,
+    rank: string[],
+    income: string | null,
+    sourceLabel = '신청접수',
+  ): ScheduleEvent {
+    return createEvent({
+      sourceLabel,
+      start: { date, time: '10:00' },
+      end: { date, time: '16:00' },
+      appliesIf: [
+        ...(rank.length > 0 ? [{ key: 'RANK', values: rank }] : []),
+        ...(income ? [{ key: 'INCOME', values: [income] }] : []),
+      ],
+    });
+  }
+  const notice = createEvent({
+    event: 'NOTICE',
+    sourceLabel: '입주자 모집공고일',
+    start: { date: '2026-11-06' },
+    end: null,
+  });
+  const apply1 = createSplitApply('2026-11-16', ['1'], 'LE50');
+  const apply2 = createSplitApply('2026-11-17', ['2'], 'LE50');
+  const apply3 = createSplitApply('2026-11-18', ['3'], 'LE50');
+  const apply4 = createSplitApply('2026-11-19', ['1', '2', '3'], '50TO70');
+  const docTarget = createEvent({
+    event: 'DOC_TARGET_ANNOUNCE',
+    sourceLabel: '서류제출 대상자 발표',
+    start: { date: '2026-11-20', time: '17:00' },
+    end: null,
+  });
+  const period = createEvent({
+    sourceLabel: '인터넷 청약접수',
+    start: { date: '2026-11-16', time: '10:00' },
+    end: { date: '2026-11-19', time: '16:00' },
+  });
+
+  function getGroup(steps: ReturnType<typeof listScheduleSteps>, index = 0) {
+    const group = steps[index];
+    if (group.kind !== 'applyGroup') {
+      throw new Error('묶은 단계가 아니다');
+    }
+    return group;
+  }
+
+  test('모집공고일은 빼고, 한 단계로 묶어 전체 기간 일정 이름을 제목으로 쓰며 따로 그리지 않는다', () => {
+    const steps = listScheduleSteps(
+      [notice, apply1, apply2, apply3, apply4, docTarget, period],
+      '2026-11-16',
+    );
+    expect(steps.map((step) => step.kind)).toEqual(['applyGroup', 'event']);
+    const group = getGroup(steps);
+    expect(group.name).toBe('인터넷 청약접수');
+    expect(group.state).toBe('current');
+    expect(group.sections).toEqual([
+      {
+        incomeLabel: '소득 50% 이하',
+        rows: [
+          {
+            key: 'APPLY-0',
+            rankLabel: '1순위',
+            dateText: '11.16(월) 10:00 ~ 16:00',
+            isToday: true,
+          },
+          {
+            key: 'APPLY-1',
+            rankLabel: '2순위',
+            dateText: '11.17(화) 10:00 ~ 16:00',
+            isToday: false,
+          },
+          {
+            key: 'APPLY-2',
+            rankLabel: '3순위',
+            dateText: '11.18(수) 10:00 ~ 16:00',
+            isToday: false,
+          },
+        ],
+      },
+      {
+        incomeLabel: '소득 50~70%',
+        rows: [
+          {
+            key: 'APPLY-3',
+            rankLabel: '1·2·3순위',
+            dateText: '11.19(목) 10:00 ~ 16:00',
+            isToday: false,
+          },
+        ],
+      },
+    ]);
+  });
+
+  test('전체 기간 일정이 없으면 「신청접수」를 제목으로 쓰고, 순위가 없는 줄은 배지 없이 둔다', () => {
+    const steps = listScheduleSteps(
+      [
+        createSplitApply('2026-11-23', ['1'], null, '신청접수 인터넷 청약 1순위'),
+        createSplitApply('2026-11-24', ['2'], null, '신청접수 인터넷 청약 2순위'),
+        createSplitApply('2026-11-25', [], '50TO70'),
+      ],
+      '2026-11-10',
+    );
+    expect(steps).toHaveLength(1);
+    const group = getGroup(steps);
+    expect(group.name).toBe('신청접수');
+    expect(group.state).toBe('upcoming');
+    expect(group.sections.map((section) => section.incomeLabel)).toEqual([null, '소득 50~70%']);
+    expect(group.sections[1].rows[0].rankLabel).toBeNull();
+  });
+
+  test('원문이 순위별 접수를 뒤에 적어도 날짜순으로 놓고, 날짜 없는 단계는 앞 단계 뒤에 붙어 다닌다(GH 다산메트로)', () => {
+    const winner = createEvent({
+      event: 'WINNER_ANNOUNCE',
+      sourceLabel: '당첨자 발표',
+      start: { date: '2027-04-30', time: '17:00' },
+      end: null,
+    });
+    const docSubmit = createEvent({
+      event: 'DOC_SUBMIT',
+      sourceLabel: '서류제출 기간',
+      dateStatus: 'TBD',
+      start: null,
+      end: null,
+    });
+    const steps = listScheduleSteps(
+      [notice, docTarget, docSubmit, winner, apply1, apply2, apply3],
+      '2026-11-10',
+    );
+    expect(
+      steps.map((step) => (step.kind === 'applyGroup' ? step.name : step.event.sourceLabel)),
+    ).toEqual(['신청접수', '서류제출 대상자 발표', '서류제출 기간', '당첨자 발표']);
+  });
+
+  test('줄이 모두 지나면 지남, 사이 빈 날이라도 전체 기간 안이면 진행 중', () => {
+    const gapApply = createSplitApply('2026-11-19', ['2'], 'LE50');
+    const wide = createEvent({
+      sourceLabel: '인터넷 청약접수',
+      start: { date: '2026-11-16' },
+      end: { date: '2026-11-19' },
+    });
+    const groupState = (today: string) =>
+      getGroup(listScheduleSteps([apply1, gapApply, wide], today)).state;
+    expect(groupState('2026-11-17')).toBe('current');
+    expect(groupState('2026-11-20')).toBe('done');
+  });
+
+  test('순위·소득으로 나뉜 접수 일정이 하나뿐이거나 없으면 지금처럼 일정마다 한 단계다', () => {
+    expect(
+      listScheduleSteps([notice, apply1, docTarget], '2026-11-16').map((step) => step.kind),
+    ).toEqual(['event', 'event']);
+    expect(listScheduleSteps([period, docTarget], '2026-11-16')).toEqual([
+      { kind: 'event', key: 'APPLY-0', event: period, state: 'current' },
+      { kind: 'event', key: 'DOC_TARGET_ANNOUNCE-1', event: docTarget, state: 'upcoming' },
+    ]);
+  });
+
+  test('기간이 묶인 줄을 다 덮지 못하는 조건 없는 접수 일정은 따로 남긴다', () => {
+    const short = createEvent({
+      sourceLabel: '현장접수',
+      start: { date: '2026-11-16' },
+      end: { date: '2026-11-17' },
+    });
+    expect(
+      listScheduleSteps([apply1, apply2, apply3, short], '2026-11-16').map((step) => step.kind),
+    ).toEqual(['applyGroup', 'event']);
+  });
+
+  test('날짜가 다른 날 끝나면 끝날도 적고, 시각이 없으면 날짜만 적는다', () => {
+    const multiDay = createEvent({
+      start: { date: '2026-11-16', time: '10:00' },
+      end: { date: '2026-11-17', time: '16:00' },
+      appliesIf: [{ key: 'RANK', values: ['1'] }],
+    });
+    const dateOnly = createEvent({
+      start: { date: '2026-11-18' },
+      end: null,
+      appliesIf: [{ key: 'RANK', values: ['2'] }],
+    });
+    const group = getGroup(listScheduleSteps([multiDay, dateOnly], '2026-11-01'));
+    expect(group.sections[0].rows.map((row) => row.dateText)).toEqual([
+      '11.16(월) 10:00 ~ 11.17(화) 16:00',
+      '11.18(수)',
+    ]);
+  });
+
+  test('순위·날짜가 똑같은 줄은 한 번만 둔다(GH 안성 현장·방문 탭)', () => {
+    const onsite = (rank: string, date: string, channel: string) =>
+      createEvent({
+        sourceLabel: '신청접수',
+        start: { date, time: '10:00' },
+        end: { date, time: '16:00' },
+        appliesIf: [
+          { key: 'CHANNEL', values: [channel] },
+          { key: 'RANK', values: [rank] },
+        ],
+      });
+    const group = getGroup(
+      listScheduleSteps(
+        [
+          onsite('1', '2026-11-24', 'ONSITE'),
+          onsite('2', '2026-11-25', 'ONSITE'),
+          onsite('1', '2026-11-24', 'VISIT'),
+          onsite('2', '2026-11-25', 'VISIT'),
+        ],
+        '2026-11-10',
+      ),
+    );
+    expect(group.sections[0].rows.map((row) => row.rankLabel)).toEqual(['1순위', '2순위']);
+  });
+
+  test('날짜 없는 단계는 일정 종류 순서로 자리를 찾는다(계약은 당첨자 발표 뒤)', () => {
+    const contract = createEvent({
+      event: 'CONTRACT',
+      sourceLabel: '계약체결',
+      dateStatus: 'INDIVIDUAL_NOTICE',
+      start: null,
+      end: null,
+    });
+    const winner = createEvent({
+      event: 'WINNER_ANNOUNCE',
+      sourceLabel: '당첨자 발표',
+      start: { date: '2027-04-16', time: '17:00' },
+      end: null,
+    });
+    const docSubmit = createEvent({
+      event: 'DOC_SUBMIT',
+      sourceLabel: '서류제출 기간',
+      dateStatus: 'TBD',
+      start: null,
+      end: null,
+    });
+    const steps = listScheduleSteps(
+      [apply1, apply2, contract, docTarget, docSubmit, winner],
+      '2026-11-10',
+    );
+    expect(
+      steps.map((step) => (step.kind === 'applyGroup' ? step.name : step.event.sourceLabel)),
+    ).toEqual(['신청접수', '서류제출 대상자 발표', '서류제출 기간', '당첨자 발표', '계약체결']);
   });
 });

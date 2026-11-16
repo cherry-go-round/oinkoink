@@ -3,7 +3,7 @@
 // 기본 시나리오(`ready`)의 A1~A4와 공고 요약·주택·일정(A14~A17) 응답은 mock 모드에서 src/api/mocks가 이 파일의 값을 그대로 돌려준다.
 
 import { areMockQuestionsAnswered } from '@/features/additionalQuestions/mocks';
-import { getTodayDateKey, shiftDate } from '@/utils/date';
+import { getTodayDateKey, shiftDate, type DateKey } from '@/utils/date';
 
 import type {
   AssessmentResponse,
@@ -1110,12 +1110,57 @@ const MOCK_CHANNEL_SCHEDULE_EVENTS: ScheduleEvent[] = [
 /** 신청 방법·순위로 접수일이 갈린 목 공고(-617). 나머지 목 공고는 일정이 모두 공고 공통이다 */
 const MOCK_CHANNEL_SCHEDULE_NOTICE_ID = 'lh-wonjong-national-waitlist';
 
+function createRankIncomeApplyEvent(date: DateKey, ranks: string[], income: string): ScheduleEvent {
+  return {
+    ...MOCK_SCHEDULE_EVENTS[0],
+    sourceLabel: '신청접수',
+    start: { date, time: '10:00' },
+    end: { date, time: '16:00' },
+    sourceText: null,
+    appliesIf: [
+      { key: 'RANK', values: ranks },
+      { key: 'INCOME', values: [income] },
+    ],
+  };
+}
+
+/**
+ * 소득 구간·순위로 접수일이 갈린 GH 장기전세 꼴(-836, GH 탑석센트럴자이 N-GH-845). 목 기준일 10/28이 2순위 날이다.
+ * 전체 기간 「인터넷 청약접수」는 원문처럼 뒤쪽에 따로 온다.
+ */
+const MOCK_RANK_INCOME_SCHEDULE_EVENTS: ScheduleEvent[] = [
+  {
+    ...MOCK_SCHEDULE_EVENTS[0],
+    event: 'NOTICE',
+    sourceLabel: '입주자 모집공고일',
+    start: { date: '2026-10-16' },
+    end: null,
+  },
+  createRankIncomeApplyEvent('2026-10-27', ['1'], 'LE50'),
+  createRankIncomeApplyEvent('2026-10-28', ['2'], 'LE50'),
+  createRankIncomeApplyEvent('2026-10-29', ['3'], 'LE50'),
+  createRankIncomeApplyEvent('2026-10-30', ['1', '2', '3'], '50TO70'),
+  ...MOCK_SCHEDULE_EVENTS.slice(1),
+  {
+    ...MOCK_SCHEDULE_EVENTS[0],
+    sourceLabel: '인터넷 청약접수',
+    start: { date: '2026-10-27', time: '10:00' },
+    end: { date: '2026-10-30', time: '16:00' },
+    sourceText: null,
+  },
+];
+
+/** 소득 구간·순위로 접수일이 갈린 목 공고(-836) */
+const MOCK_RANK_INCOME_SCHEDULE_NOTICE_ID = 'gh-dasan-happy';
+
 /** A16 공고 일정. 목 일정은 신청 구분과 상관없이 같은 목록이다. */
 export function findMockSchedule(noticeId: string): ScheduleResponse {
   const events =
     noticeId === MOCK_CHANNEL_SCHEDULE_NOTICE_ID
       ? MOCK_CHANNEL_SCHEDULE_EVENTS
-      : MOCK_SCHEDULE_EVENTS;
+      : noticeId === MOCK_RANK_INCOME_SCHEDULE_NOTICE_ID
+        ? MOCK_RANK_INCOME_SCHEDULE_EVENTS
+        : MOCK_SCHEDULE_EVENTS;
   return { asOf: '2026-10-28T09:00:00+09:00', noticeId, events };
 }
 
