@@ -74,24 +74,28 @@ export function ScheduleTimeline({ events, today, hasChannelTabs = false }: Sche
   );
 }
 
-/** 단계 상태 점. 세 상태 모두 20 자리를 차지해 연결선이 한 줄로 이어진다. */
+/**
+ * 단계 상태 점. 세 상태 모두 20 자리를 차지해 연결선이 한 줄로 이어진다.
+ * 점 자리는 `collapsable={false}`로 늘 실제 뷰로 둔다. 바탕색 없는 예정 점 자리를 안드로이드가 납작하게 없앴다가
+ * 신청 방법 탭을 바꿔 진행 중으로 돌아오면 후광이 둥근 모서리 없이 다시 그려져 네모가 된다(-832).
+ */
 function StepMarker({ state }: { state: ScheduleStepState }) {
   if (state === 'done') {
     return (
-      <View style={[styles.marker, styles.markerDone]}>
+      <View collapsable={false} style={[styles.marker, styles.markerDone]}>
         <Image source={CHECK_ICON} style={styles.checkIcon} />
       </View>
     );
   }
   if (state === 'current') {
     return (
-      <View style={[styles.marker, styles.markerCurrent]}>
+      <View collapsable={false} style={[styles.marker, styles.markerCurrent]}>
         <View style={[styles.dot, styles.dotCurrent]} />
       </View>
     );
   }
   return (
-    <View style={styles.marker}>
+    <View collapsable={false} style={styles.marker}>
       <View style={[styles.dot, styles.dotUpcoming]} />
     </View>
   );
