@@ -5,7 +5,7 @@ import { Badge } from '@/components/Badge';
 import { LinkLabel } from '@/components/LinkLabel';
 import type { EvidenceTarget } from '@/features/evidence/types';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, spacing } from '@/theme/spacing';
+import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
 import {
@@ -16,11 +16,11 @@ import {
 } from '../../labels';
 import { createPointsRows, type PointsRow } from '../../pointsDisplay';
 import type { PointsItem, RankingResponse } from '../../types';
-import { DetailLine } from '../eligibility/ConditionDetails';
 import { ConditionRow } from '../eligibility/ConditionRow';
 import { InputButton } from '../InputButton';
 import { JourneyStep } from '../journey/JourneyStep';
 import { ScoreGauge } from '../journey/ScoreGauge';
+import { PointsTierTable } from './PointsTierTable';
 
 interface PointsStepProps {
   number: number;
@@ -90,25 +90,18 @@ function PointsRowView({
   onEvidencePress?: (target: EvidenceTarget) => void;
 }) {
   const { leadItem: item } = row;
-  const caption = row.isExclusive ? '하나만 인정' : undefined;
-  const summary =
-    row.chips.length > 0 ? (
-      <View style={styles.chips}>
-        {row.chips.map((chip) => (
-          <Text key={chip.key} style={[styles.chip, chip.isActive && styles.activeChip]}>
-            {chip.text}
-          </Text>
-        ))}
-      </View>
-    ) : null;
+  // 「하나만 인정」은 묶음 줄임을, 내 구간은 왜 이 점수인지를 알려 준다. 둘 다 있으면 한 줄에 붙인다.
+  const caption =
+    [row.isExclusive ? '하나만 인정' : null, row.activeTierLabel].filter(Boolean).join(' · ') ||
+    undefined;
 
+  // [입력하기] 줄은 펼치지 않는다(Figma `2931:417`). 배점은 입력한 뒤 그 줄을 펼쳐 본다.
   if (item.state === 'UNDETERMINED' && hasInputQuestions(item.linkAction)) {
     return (
       <ConditionRow
         name={row.name}
         caption={caption}
         trailing={<InputButton onPress={() => onInputPress(item)} />}
-        summary={summary}
         onPress={() => onInputPress(item)}
       />
     );
@@ -124,9 +117,9 @@ function PointsRowView({
           <Text style={styles.value}>{getPointsItemValue(item)}</Text>
         )
       }
-      summary={summary}
       details={
         <View style={styles.details}>
+          <PointsTierTable tiers={row.tiers} />
           {item.state === 'UNDETERMINED' ? (
             <Text style={styles.reason}>{getUndeterminedReason(row)}</Text>
           ) : null}
@@ -153,15 +146,19 @@ function PointsRowView({
   );
 }
 
-function getUndeterminedReason({ leadItem, chips }: PointsRow): string {
+function getUndeterminedReason({ leadItem, tiers }: PointsRow): string {
   if (leadItem.missingFields.length > 0) {
     return `${getMissingFieldsPhrase(leadItem.missingFields)} 점수를 알 수 있어요.`;
   }
-  return chips.length > 0
+  return tiers.length > 0
     ? '해당하는지 공고문에서 확인해 주세요.'
     : '공고문에서 배점을 확인해 주세요.';
 }
 
+/**
+ * 이 점수를 무엇으로 확인하는지(Figma `2957:500`). 배점 표와 같은 흰 상자에 서류를 한 줄씩 둔다.
+ * 내는 자리는 서류 체크리스트라 여기서는 체크하지 않고 이름만 보여 준다.
+ */
 function ProofDocuments({ names }: { names: string[] }) {
   const [isAllVisible, setIsAllVisible] = useState(false);
   if (names.length === 0) {
@@ -170,18 +167,26 @@ function ProofDocuments({ names }: { names: string[] }) {
   const visibleNames = isAllVisible ? names : names.slice(0, INITIAL_DOCUMENT_COUNT);
   const hiddenCount = names.length - visibleNames.length;
   return (
-    <>
-      <DetailLine label="증빙 서류" value={visibleNames.join(', ')} />
-      {hiddenCount > 0 ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setIsAllVisible(true)}
-          hitSlop={spacing[8]}
-        >
-          <Text style={styles.more}>서류 {hiddenCount}개 더 보기</Text>
-        </Pressable>
-      ) : null}
-    </>
+    <View style={styles.proof}>
+      <Text style={styles.proofLabel}>증빙 서류</Text>
+      <View style={styles.proofBox}>
+        {visibleNames.map((name) => (
+          <View key={name} style={styles.proofRow}>
+            <View style={styles.proofDot} />
+            <Text style={styles.proofName}>{name}</Text>
+          </View>
+        ))}
+        {hiddenCount > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setIsAllVisible(true)}
+            style={styles.proofRow}
+          >
+            <Text style={styles.more}>서류 {hiddenCount}개 더 보기</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -199,35 +204,51 @@ const styles = StyleSheet.create({
     borderRadius: radius[12],
     backgroundColor: colors.bgSubtle,
   },
+  // 배지와 같은 칸이라 굵기·색을 맞춘다. 혼자 가늘고 흐리면 줄마다 오른쪽 무게가 들쭉날쭉하다.
+  // 배지는 알약 바탕이 있어 더 커 보이는데, 글자 크기를 키우면 항목 이름과 같아져 위계가 무너진다.
+  // 그래서 크기는 12로 두고 색만 한 단계 올렸다(-849).
   value: {
-    ...textStyles.caption12Regular,
-    color: colors.textSecondary,
+    ...textStyles.body14Bold,
+    color: colors.textPrimary,
   },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: fineSpacing[6],
+  // 증빙 서류 구역(Figma `2957:500`). 배점 표와 같은 흰 상자이고, 표와는 14 띄운다.
+  proof: {
+    gap: spacing[8],
   },
-  chip: {
-    ...textStyles.caption12Regular,
-    paddingVertical: fineSpacing[2],
-    paddingHorizontal: fineSpacing[6],
-    borderRadius: radius[2],
-    overflow: 'hidden',
-    color: colors.textSecondary,
+  proofLabel: {
+    ...textStyles.caption12Medium,
+    color: colors.textMuted,
+  },
+  proofBox: {
+    borderRadius: radius[8],
     backgroundColor: colors.surface,
+    overflow: 'hidden',
   },
-  activeChip: {
-    ...textStyles.caption12Bold,
-    color: colors.textAccent,
-    backgroundColor: colors.bgInfo,
+  proofRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[8],
+    paddingVertical: fineSpacing[9],
+    paddingHorizontal: spacing[12],
+  },
+  proofDot: {
+    width: sizes.proofDot,
+    height: sizes.proofDot,
+    borderRadius: radius.full,
+    backgroundColor: colors.textMuted,
+  },
+  proofName: {
+    ...textStyles.caption12Medium,
+    flex: 1,
+    color: colors.textPrimary,
   },
   more: {
-    ...textStyles.caption12Regular,
+    ...textStyles.caption12Medium,
     color: colors.textSecondary,
   },
+  // 배점 표와 증빙 서류가 붙어 보여 8에서 14로 벌렸다(Figma `2957:500`, -849).
   details: {
-    gap: spacing[8],
+    gap: fineSpacing[14],
   },
   reason: {
     ...textStyles.caption12Regular,

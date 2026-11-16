@@ -134,9 +134,10 @@ const styles = StyleSheet.create({
     borderRadius: radius[12],
     backgroundColor: colors.bgSubtle,
   },
+  // 배지와 같은 칸이라 굵기·색을 맞춘다(-849).
   value: {
-    ...textStyles.caption12Regular,
-    color: colors.textSecondary,
+    ...textStyles.body14Bold,
+    color: colors.textPrimary,
   },
   link: {
     ...textStyles.caption12Bold,
