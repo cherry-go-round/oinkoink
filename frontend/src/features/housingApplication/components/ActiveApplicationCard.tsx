@@ -378,8 +378,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: fineSpacing[6],
   },
+  // 단계 라벨과 같은 카드라 같이 Caption/12로 올린다. 혼자 11이면 더 작아 보인다(-851).
   nextTaskHeaderLabel: {
-    ...textStyles.caption11Bold,
+    ...textStyles.caption12Bold,
     flex: 1,
     color: colors.textSecondary,
   },
@@ -390,7 +391,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.statusErrorBg,
   },
   daysLeftLabel: {
-    ...textStyles.caption11Bold,
+    ...textStyles.caption12Bold,
     color: colors.statusError,
   },
   nextTaskTitleRow: {
