@@ -18,7 +18,6 @@ interface ConditionRowProps {
   details?: ReactNode;
   /** 줄을 누르면 펼치는 대신 실행할 동작([입력하기] 줄) */
   onPress?: () => void;
-  isMuted?: boolean;
 }
 
 /**
@@ -33,10 +32,13 @@ export function ConditionRow({
   summary,
   details,
   onPress,
-  isMuted = false,
 }: ConditionRowProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const isExpandable = !onPress && Boolean(details);
+
+  // 이름 아래 한 줄이 더 붙는 줄은 안쪽 여백을 줄인다. 같은 12를 쓰면 두 줄짜리가 한 줄짜리보다
+  // 16 높아져 목록이 들쭉날쭉해진다(-849).
+  const rowStyle = [styles.row, caption ? styles.tightRow : null];
 
   function handlePress() {
     if (isExpandable) {
@@ -46,7 +48,7 @@ export function ConditionRow({
 
   const nameColumn = (
     <View style={styles.nameColumn}>
-      <Text style={[styles.name, isMuted && styles.mutedName]}>{name}</Text>
+      <Text style={styles.name}>{name}</Text>
       {caption ? <Text style={styles.caption}>{caption}</Text> : null}
     </View>
   );
@@ -54,7 +56,7 @@ export function ConditionRow({
   if (onPress) {
     return (
       <View>
-        <View style={styles.row}>
+        <View style={rowStyle}>
           <Pressable accessibilityRole="button" onPress={onPress} style={styles.namePressable}>
             {nameColumn}
           </Pressable>
@@ -71,7 +73,7 @@ export function ConditionRow({
         accessibilityRole="button"
         accessibilityState={isExpandable ? { expanded: isExpanded } : undefined}
         onPress={handlePress}
-        style={styles.row}
+        style={rowStyle}
       >
         {nameColumn}
         <View style={styles.trailing}>
@@ -97,6 +99,9 @@ const styles = StyleSheet.create({
     gap: fineSpacing[10],
     paddingVertical: spacing[12],
   },
+  tightRow: {
+    paddingVertical: spacing[8],
+  },
   // [입력하기] 줄의 이름 부분. 줄 높이만큼 눌리도록 위아래로 늘린다.
   namePressable: {
     flex: 1,
@@ -111,12 +116,6 @@ const styles = StyleSheet.create({
   name: {
     ...textStyles.body14Bold,
     color: colors.textPrimary,
-  },
-  // 「해당 없음」 줄은 한 걸음 물러나 보여야 한다. 이름이 Bold가 되면서 색만 흐린 어중간한
-  // 상태가 돼, 굵기도 함께 내려 같은 목록 안에서 이질적으로 보이지 않게 한다(-849).
-  mutedName: {
-    ...textStyles.body14Medium,
-    color: colors.textMuted,
   },
   // 이름 아래 딸린 말. 이름이 굵어진 만큼 같이 올리고 색도 시안의 보조 글에 맞춘다(-849).
   caption: {

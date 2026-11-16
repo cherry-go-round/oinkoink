@@ -204,9 +204,12 @@ const styles = StyleSheet.create({
     borderRadius: radius[12],
     backgroundColor: colors.bgSubtle,
   },
+  // 배지와 같은 칸이라 굵기·색을 맞춘다. 혼자 가늘고 흐리면 줄마다 오른쪽 무게가 들쭉날쭉하다.
+  // 배지는 알약 바탕이 있어 더 커 보이는데, 글자 크기를 키우면 항목 이름과 같아져 위계가 무너진다.
+  // 그래서 크기는 12로 두고 색만 한 단계 올렸다(-849).
   value: {
-    ...textStyles.caption12Regular,
-    color: colors.textSecondary,
+    ...textStyles.body14Bold,
+    color: colors.textPrimary,
   },
   // 증빙 서류 구역(Figma `2957:500`). 배점 표와 같은 흰 상자이고, 표와는 14 띄운다.
   proof: {
