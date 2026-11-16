@@ -32,7 +32,6 @@ export function TrackCard({ trackName, summary, autoTransferText, onChangePress 
           <Text style={styles.changeLabel}>변경</Text>
         </Pressable>
       </View>
-      <Text style={styles.hint}>유형을 바꾸면 아래 선정 과정 결과도 함께 바뀌어요.</Text>
     </View>
   );
 }
@@ -80,9 +79,5 @@ const styles = StyleSheet.create({
   changeLabel: {
     ...textStyles.caption12Bold,
     color: colors.textAccent,
-  },
-  hint: {
-    ...textStyles.caption12Regular,
-    color: colors.textSecondary,
   },
 });
