@@ -78,7 +78,7 @@ export function NoticeSearchStep({
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
               placeholder="공고명이나 기관"
-              placeholderTextColor={colors.iconInactive}
+              placeholderTextColor={colors.textMuted}
               returnKeyType="search"
               accessibilityLabel="공고 검색어"
               style={styles.input}

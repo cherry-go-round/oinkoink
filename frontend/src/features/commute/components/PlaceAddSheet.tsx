@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
     color: colors.textInverse,
   },
   usedChipLabel: {
-    color: colors.iconInactive,
+    color: colors.textMuted,
   },
   // 직접 입력 칸(Figma 제안 D): 아래 위치 검색창과 같은 연회색 둥근 칸 44, 테두리 없음, 오른쪽 글자 수
   labelBox: {
