@@ -107,16 +107,21 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: fineSpacing[2],
   },
+  // 시연에서 얇아 보여 Medium → Bold로 올렸다(-849). 지원 자격·순위·가점 세 구역이 같이 쓴다.
   name: {
-    ...textStyles.body14Medium,
+    ...textStyles.body14Bold,
     color: colors.textPrimary,
   },
+  // 「해당 없음」 줄은 한 걸음 물러나 보여야 한다. 이름이 Bold가 되면서 색만 흐린 어중간한
+  // 상태가 돼, 굵기도 함께 내려 같은 목록 안에서 이질적으로 보이지 않게 한다(-849).
   mutedName: {
+    ...textStyles.body14Medium,
     color: colors.textMuted,
   },
+  // 이름 아래 딸린 말. 이름이 굵어진 만큼 같이 올리고 색도 시안의 보조 글에 맞춘다(-849).
   caption: {
-    ...textStyles.caption12Regular,
-    color: colors.textMuted,
+    ...textStyles.caption12Medium,
+    color: colors.textSecondary,
   },
   trailing: {
     flexDirection: 'row',
