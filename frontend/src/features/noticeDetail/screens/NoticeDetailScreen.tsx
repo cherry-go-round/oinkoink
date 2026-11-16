@@ -467,6 +467,7 @@ export function NoticeDetailScreen({
         />
       ) : null}
 
+      {multipleApplication.sheet}
       {evidenceSheet.sheet}
 
       {detail.pendingNoMatchTrack ? (

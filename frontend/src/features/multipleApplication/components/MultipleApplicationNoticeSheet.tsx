@@ -11,6 +11,7 @@ import { textStyles } from '@/theme/typography';
 import type { HousingApplicationStatus } from '@/utils/statusFlow';
 
 import { getNoticeSheetContent, type NoticeBar, type NoticeTimelineStep } from '../cardBar';
+import type { MultipleApplicationNoticePlace } from '../types';
 
 // Figma 시트 아래 여백(34)
 const SHEET_BOTTOM_PADDING = 34;
@@ -19,6 +20,8 @@ interface MultipleApplicationNoticeSheetProps {
   bar: NoticeBar;
   /** 카드 기록의 진행 단계. 예비입주자·당첨 상태 문장을 가른다 */
   status: HousingApplicationStatus | undefined;
+  /** 문장 기준. 카드는 그 기록이, 공고 상세 내 분석(-846)은 지금 보는 공고가 주어다. 기본은 카드 */
+  place?: MultipleApplicationNoticePlace;
   /** 「공고문에서 확인하기 ›」. 조항이 있는 공고의 원문 뷰어를 바로 연다 */
   onSourcePress: (bar: NoticeBar) => void;
   onClose: () => void;
@@ -31,11 +34,12 @@ interface MultipleApplicationNoticeSheetProps {
 export function MultipleApplicationNoticeSheet({
   bar,
   status,
+  place = 'card',
   onSourcePress,
   onClose,
 }: MultipleApplicationNoticeSheetProps) {
   const insets = useSafeAreaInsets();
-  const content = getNoticeSheetContent(bar.notice, status);
+  const content = getNoticeSheetContent(bar.notice, status, place);
 
   return (
     <SheetModal

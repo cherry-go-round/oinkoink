@@ -5,47 +5,49 @@ import { colors } from '@/theme/colors';
 import { fineSpacing, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
-import type { MultipleApplicationNoticeLine } from '../types';
-import { MultipleApplicationNoticeRow } from './MultipleApplicationNoticeRow';
+import type { NoticeBar, NoticePlaceBar } from '../cardBar';
+import { MultipleApplicationNoticeBar } from './MultipleApplicationNoticeBar';
 
 interface NoticeMultipleApplicationSectionProps {
-  lines: MultipleApplicationNoticeLine[];
-  onEvidencePress: (line: MultipleApplicationNoticeLine) => void;
-  onActionPress: (line: MultipleApplicationNoticeLine) => void;
+  bars: NoticePlaceBar[];
+  /** 줄을 누르면 중복신청 안내 시트를 연다 */
+  onBarPress: (bar: NoticeBar) => void;
 }
 
 const COLLAPSED_COUNT = 2;
 
 /**
- * 02 공고 상세의 중복신청 안내(B14, DUP-01). BE 순서(지금 신청 불가 → 앞으로 영향 → 상태 확인) 그대로 그리고,
+ * 02 공고 상세 내 분석의 중복신청 안내(B14, DUP-01). 신청 관리 진행 중 카드와 같은 빨간 줄(-846, Figma 05-1
+ * 「중복신청 안내를 신청 관리 줄 모양으로 · A안 확정」 `2926:1942`)을 BE 순서대로 그리고, 누르면 같은 안내 시트를 연다.
  * 3줄 이상이면 2줄 + 「외 n건 더 보기」. 줄이 없으면 아무것도 그리지 않는다(제한 없음 문구를 만들지 않는다).
  */
 export function NoticeMultipleApplicationSection({
-  lines,
-  onEvidencePress,
-  onActionPress,
+  bars,
+  onBarPress,
 }: NoticeMultipleApplicationSectionProps) {
   const [isExpanded, setIsExpanded] = useState(false);
-  if (lines.length === 0) {
+  if (bars.length === 0) {
     return null;
   }
-  const isCollapsible = lines.length > COLLAPSED_COUNT;
-  const visibleLines = isCollapsible && !isExpanded ? lines.slice(0, COLLAPSED_COUNT) : lines;
+  const isCollapsible = bars.length > COLLAPSED_COUNT;
+  const visibleBars = isCollapsible && !isExpanded ? bars.slice(0, COLLAPSED_COUNT) : bars;
 
   return (
     <View style={styles.container}>
       <Text style={styles.title}>중복신청 안내</Text>
-      {visibleLines.map((line) => (
-        <MultipleApplicationNoticeRow
-          key={line.key}
-          line={line}
-          onEvidencePress={onEvidencePress}
-          onActionPress={onActionPress}
-        />
-      ))}
+      <View style={styles.bars}>
+        {visibleBars.map((bar) => (
+          <MultipleApplicationNoticeBar
+            key={`${bar.applicationId}-${bar.notice.restrictionId}`}
+            bar={bar}
+            message={bar.message}
+            onPress={onBarPress}
+          />
+        ))}
+      </View>
       {isCollapsible && !isExpanded ? (
         <Pressable accessibilityRole="button" onPress={() => setIsExpanded(true)} hitSlop={8}>
-          <Text style={styles.more}>외 {lines.length - COLLAPSED_COUNT}건 더 보기</Text>
+          <Text style={styles.more}>외 {bars.length - COLLAPSED_COUNT}건 더 보기</Text>
         </Pressable>
       ) : null}
     </View>
@@ -54,13 +56,16 @@ export function NoticeMultipleApplicationSection({
 
 const styles = StyleSheet.create({
   container: {
-    gap: fineSpacing[6],
+    gap: spacing[8],
     // 분석 영역이 이미 좌우 여백을 갖는다.
     paddingTop: spacing[24],
   },
   title: {
     ...textStyles.body14Bold,
     color: colors.textPrimary,
+  },
+  bars: {
+    gap: spacing[8],
   },
   more: {
     ...textStyles.caption12Medium,
