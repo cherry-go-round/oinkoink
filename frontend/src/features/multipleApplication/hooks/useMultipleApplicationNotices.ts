@@ -9,10 +9,13 @@ import {
   listApplicationMultipleApplicationNotices,
   listNoticeMultipleApplicationNotices,
 } from '../api';
-import { getNoticeBarsByApplication, type NoticeBar } from '../cardBar';
+import {
+  getNoticeBarsByApplication,
+  listNoticePlaceBars,
+  type NoticeBar,
+  type NoticePlaceBar,
+} from '../cardBar';
 import { multipleApplicationKeys } from '../queryKeys';
-import type { MultipleApplicationNoticeLine } from '../types';
-import { listNoticeLines } from '../wording';
 
 const EMPTY_BARS = new Map<string, NoticeBar>();
 
@@ -33,13 +36,16 @@ export function useApplicationNoticeBars(isEnabled = true): Map<string, NoticeBa
   );
 }
 
-/** B14. 02에 그릴 줄 목록. 불러오는 중·실패면 빈 목록이라 줄이 없다. */
-export function useNoticeLines(noticeId: string): MultipleApplicationNoticeLine[] {
+/**
+ * B14. 공고 상세 내 분석에 그릴 빨간 줄 목록(-846, 신청 관리 카드와 같은 모양). 시트가 원본 안내를 쓴다.
+ * 불러오는 중·실패면 빈 목록이라 줄이 없다.
+ */
+export function useNoticeBars(noticeId: string): NoticePlaceBar[] {
   const query = useQuery({
     queryKey: multipleApplicationKeys.notice(noticeId),
     queryFn: () => listNoticeMultipleApplicationNotices(noticeId),
   });
   // 다른 화면에서 신청 상태를 바꾸고 돌아오면 다시 부른다.
   useRefetchOnFocus(multipleApplicationKeys.notice(noticeId));
-  return useMemo(() => (query.data ? listNoticeLines(query.data.items) : []), [query.data]);
+  return useMemo(() => (query.data ? listNoticePlaceBars(query.data.items) : []), [query.data]);
 }

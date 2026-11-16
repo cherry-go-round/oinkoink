@@ -1,4 +1,10 @@
-import { getNoticeBar, getNoticeBarText, getNoticeSheetContent } from './cardBar';
+import {
+  getNoticeBar,
+  getNoticeBarText,
+  getNoticePlaceBarText,
+  getNoticeSheetContent,
+  listNoticePlaceBars,
+} from './cardBar';
 import type { MultipleApplicationNotice } from './types';
 
 function createNotice(
@@ -173,5 +179,88 @@ describe('중복신청 안내 시트(-795)', () => {
   test('풀리는 때를 정할 수 없으면 막히는 단계만 보인다', () => {
     const content = getNoticeSheetContent(createNotice({ releaseEvent: 'APPLICATION_RECORD_END' }));
     expect(content.steps.map((step) => step.kind)).toEqual(['BLOCKED']);
+  });
+});
+
+describe('공고 상세 내 분석의 중복신청 줄과 시트(-846)', () => {
+  test.each<[string, Partial<MultipleApplicationNotice>, string]>([
+    ['서류를 내면 막힘', {}, '다른 공고에 서류를 내면 이 공고에 신청할 수 없어요'],
+    [
+      '서류를 내면 막힐 수 있음',
+      { wording: 'MAY_RESTRICT' },
+      '다른 공고에 서류를 내면 이 공고 신청이 막힐 수 있어요',
+    ],
+    [
+      '지금 막힘',
+      { label: 'CURRENT_RESTRICTION', wording: 'RESTRICTED' },
+      '지금은 이 공고에 신청할 수 없어요',
+    ],
+    [
+      '지금 막힐 수 있음',
+      { label: 'CURRENT_RESTRICTION', wording: 'MAY_BE_RESTRICTED' },
+      '지금은 이 공고 신청이 막힐 수 있어요',
+    ],
+    [
+      '공고일이 같은 동일 상품',
+      { restrictionCode: 'SAME_NOTICE_DATE', label: 'CURRENT_RESTRICTION', wording: 'RESTRICTED' },
+      '함께 신청할 수 없는 공고가 있어요',
+    ],
+  ])('%s', (_, overrides, expected) => {
+    expect(getNoticePlaceBarText(createNotice(overrides))).toBe(expected);
+  });
+
+  test('상태 확인은 줄을 두지 않는다(신청 관리 카드와 같음)', () => {
+    const statusCheck = createNotice({ label: 'STATUS_CHECK', wording: 'STATUS_UNKNOWN' });
+    expect(getNoticePlaceBarText(statusCheck)).toBeNull();
+    expect(listNoticePlaceBars([statusCheck, createNotice()]).map((bar) => bar.message)).toEqual([
+      '다른 공고에 서류를 내면 이 공고에 신청할 수 없어요',
+    ]);
+  });
+
+  test('같은 문장은 첫 줄 하나만 남긴다', () => {
+    const restricted = { label: 'CURRENT_RESTRICTION', wording: 'RESTRICTED' } as const;
+    const bars = listNoticePlaceBars([
+      createNotice({
+        ...restricted,
+        applicationId: 'A',
+        sourceNoticeName: '경기 청년 매입임대 2차',
+      }),
+      createNotice({ ...restricted, applicationId: 'B', sourceNoticeName: '인천 청년 매입임대' }),
+      createNotice({ applicationId: 'C' }),
+    ]);
+    expect(bars.map((bar) => [bar.applicationId, bar.message])).toEqual([
+      ['A', '지금은 이 공고에 신청할 수 없어요'],
+      ['C', '다른 공고에 서류를 내면 이 공고에 신청할 수 없어요'],
+    ]);
+  });
+  test('시트는 조항이 있는 공고 이름과 「이 공고에」로 쓴다', () => {
+    const content = getNoticeSheetContent(createNotice(), undefined, 'notice');
+    expect(content.title).toBe('서류 제출 전에 확인해 주세요');
+    expect(content.steps).toEqual([
+      {
+        kind: 'BLOCKED',
+        heading: '제주 청년 매입임대에 서류 제출 후',
+        text: '이 공고에 신청할 수 없어요',
+      },
+      { kind: 'REOPEN', heading: '12월 14일 당첨자 발표 후', text: '다시 신청할 수 있어요' },
+    ]);
+  });
+
+  test('지금 막혀 있으면 제목이 이 공고 기준이다', () => {
+    const content = getNoticeSheetContent(
+      createNotice({ label: 'CURRENT_RESTRICTION', wording: 'MAY_BE_RESTRICTED' }),
+      undefined,
+      'notice',
+    );
+    expect(content.title).toBe('이 공고 신청을 확인해 주세요');
+    expect(content.steps[0]).toEqual({
+      kind: 'BLOCKED',
+      heading: '제주 청년 매입임대 신청 진행 중',
+      text: '이 공고에 신청하지 못할 수 있어요',
+    });
+  });
+
+  test('카드 시트 문장은 그대로다', () => {
+    expect(getNoticeSheetContent(createNotice()).steps[0].heading).toBe('서류 제출 후');
   });
 });

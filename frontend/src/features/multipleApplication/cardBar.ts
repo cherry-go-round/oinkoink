@@ -8,7 +8,7 @@
 import type { DateKey } from '@/utils/date';
 import type { HousingApplicationStatus } from '@/utils/statusFlow';
 
-import type { MultipleApplicationNotice } from './types';
+import type { MultipleApplicationNotice, MultipleApplicationNoticePlace } from './types';
 import { getNoticeLine } from './wording';
 
 export interface NoticeBar {
@@ -109,6 +109,57 @@ export function getNoticeBarText(
   return getNoticeLine(notice, 'card')?.message ?? null;
 }
 
+/**
+ * 공고 상세 내 분석의 줄 글자(-846). 카드와 같은 빨간 줄이지만 이 공고가 주어다. 상태 확인은 카드처럼 줄을 두지 않는다.
+ * 경우별 짧은 문장이 없으면 공고 상세 문장(B14 `notice` 자리)을 쓰고, 그것도 없으면 null.
+ */
+export function getNoticePlaceBarText(notice: MultipleApplicationNotice): string | null {
+  if (notice.label === 'STATUS_CHECK') {
+    return null;
+  }
+  if (RECORD_RESTRICTION_CODES.includes(notice.restrictionCode)) {
+    switch (notice.wording) {
+      case 'WILL_RESTRICT':
+        return '다른 공고에 서류를 내면 이 공고에 신청할 수 없어요';
+      case 'MAY_RESTRICT':
+        return '다른 공고에 서류를 내면 이 공고 신청이 막힐 수 있어요';
+      case 'RESTRICTED':
+        return '지금은 이 공고에 신청할 수 없어요';
+      case 'MAY_BE_RESTRICTED':
+        return '지금은 이 공고 신청이 막힐 수 있어요';
+    }
+  }
+  if (notice.restrictionCode === 'SAME_NOTICE_DATE') {
+    const text = getSameNoticeDateBarText(notice);
+    if (text) {
+      return text;
+    }
+  }
+  return getNoticeLine(notice, 'notice')?.message ?? null;
+}
+
+/** 공고 상세 줄 하나. 시트가 원본 안내를 쓴다 */
+export interface NoticePlaceBar extends NoticeBar {
+  message: string;
+}
+
+/**
+ * B14 안내 → 공고 상세 줄 목록. 그릴 수 없는 안내는 뺀다. 순서는 BE 순서(지금 신청 불가 → 앞으로 영향) 그대로.
+ * 이 공고를 막는 기록이 여럿이면 같은 문장이 겹치므로 같은 문장은 첫 줄 하나만 남긴다(11/16). 시트는 그 첫 안내로 연다.
+ */
+export function listNoticePlaceBars(
+  notices: readonly MultipleApplicationNotice[],
+): NoticePlaceBar[] {
+  const bars: NoticePlaceBar[] = [];
+  for (const notice of notices) {
+    const message = getNoticePlaceBarText(notice);
+    if (message && !bars.some((bar) => bar.message === message)) {
+      bars.push({ applicationId: notice.applicationId, notice, message });
+    }
+  }
+  return bars;
+}
+
 /** 안내 한 건 → 카드 한 줄. 상태 확인이거나 그리지 못하면 null. 그릴 수 있는지는 진행 단계와 무관하다. */
 export function getNoticeBar(notice: MultipleApplicationNotice): NoticeBar | null {
   return getNoticeBarText(notice) ? { applicationId: notice.applicationId, notice } : null;
@@ -178,6 +229,35 @@ function getBlockedHeading(
   return '현재';
 }
 
+/** 공고 상세 시트 제목(-846). 막히는 쪽이 이 공고다 */
+function getNoticePlaceTitle(notice: MultipleApplicationNotice): string {
+  if (isFutureImpact(notice)) {
+    return '서류 제출 전에 확인해 주세요';
+  }
+  if (MAYBE_WORDINGS.includes(notice.wording)) {
+    return '이 공고 신청을 확인해 주세요';
+  }
+  return '지금은 이 공고에 신청할 수 없어요';
+}
+
+/** 공고 상세 시트의 막히는 때. 조항이 있는 다른 공고 이름으로 쓴다(예: 「경기 청년 매입임대 2차에 서류 제출 후」) */
+function getNoticePlaceBlockedHeading(notice: MultipleApplicationNotice): string {
+  const name = notice.sourceNoticeName;
+  if (isFutureImpact(notice)) {
+    return `${name}에 서류 제출 후`;
+  }
+  if (notice.restrictionCode === 'RESERVE_HOLD') {
+    return `${name} 예비·당첨 상태`;
+  }
+  return `${name} 신청 진행 중`;
+}
+
+function getNoticePlaceBlockedText(notice: MultipleApplicationNotice): string {
+  return MAYBE_WORDINGS.includes(notice.wording)
+    ? '이 공고에 신청하지 못할 수 있어요'
+    : '이 공고에 신청할 수 없어요';
+}
+
 /** 「청년 매입임대 · 든든전세주택에 신청할 수 없어요」. 유형 이름이 없으면 「일부 다른 공고에」 */
 function getBlockedText(notice: MultipleApplicationNotice): string {
   const target =
@@ -222,27 +302,32 @@ function getSameNoticeDateBody(notice: MultipleApplicationNotice): string {
 /**
  * 안내 시트 내용(Figma `2680:4750`). 막히는 때(❎) → 다시 신청할 수 있는 때(✅)를 순서대로 보인다.
  * 카드 기록의 진행 단계(`status`)로 예비입주자·당첨 상태 문장을 가른다.
+ * 공고 상세 내 분석(`place: 'notice'`, -846)은 막히는 쪽이 이 공고라 조항이 있는 공고 이름과 「이 공고에」로 쓴다.
  */
 export function getNoticeSheetContent(
   notice: MultipleApplicationNotice,
   status?: HousingApplicationStatus,
+  place: MultipleApplicationNoticePlace = 'card',
 ): NoticeSheetContent {
   const regionNote = notice.regionCheckRequired ? '지역에 따라 적용 범위가 달라요.' : null;
+  const isNoticePlace = place === 'notice';
 
   if (notice.restrictionCode === 'SAME_NOTICE_DATE') {
+    // 공고 상세는 그 기록 공고 이름이 들어간 공고 상세 문장을 본문으로 쓴다
+    const noticeLine = isNoticePlace ? getNoticeLine(notice, 'notice') : null;
     return {
       title: '함께 신청할 수 없는 공고가 있어요',
-      body: getSameNoticeDateBody(notice),
+      body: noticeLine ? `${noticeLine.message}.` : getSameNoticeDateBody(notice),
       steps: [],
       regionNote,
     };
   }
 
   if (!RECORD_RESTRICTION_CODES.includes(notice.restrictionCode)) {
-    // 경우별 문장이 없는 안내는 카드 문장을 그대로 본문으로 쓴다.
-    const fallback = getNoticeLine(notice, 'card');
+    // 경우별 문장이 없는 안내는 그 자리 문장을 그대로 본문으로 쓴다.
+    const fallback = getNoticeLine(notice, place);
     return {
-      title: '다른 공고 신청을 확인해 주세요',
+      title: isNoticePlace ? '이 공고 신청을 확인해 주세요' : '다른 공고 신청을 확인해 주세요',
       body: fallback ? `${fallback.message}.` : null,
       steps: [],
       regionNote: null,
@@ -250,11 +335,22 @@ export function getNoticeSheetContent(
   }
 
   const steps: NoticeTimelineStep[] = [
-    { kind: 'BLOCKED', heading: getBlockedHeading(notice, status), text: getBlockedText(notice) },
+    isNoticePlace
+      ? {
+          kind: 'BLOCKED',
+          heading: getNoticePlaceBlockedHeading(notice),
+          text: getNoticePlaceBlockedText(notice),
+        }
+      : {
+          kind: 'BLOCKED',
+          heading: getBlockedHeading(notice, status),
+          text: getBlockedText(notice),
+        },
   ];
   const reopenHeading = getReopenHeading(notice, status);
   if (reopenHeading) {
     steps.push({ kind: 'REOPEN', heading: reopenHeading, text: '다시 신청할 수 있어요' });
   }
-  return { title: getTitle(notice, status), body: null, steps, regionNote };
+  const title = isNoticePlace ? getNoticePlaceTitle(notice) : getTitle(notice, status);
+  return { title, body: null, steps, regionNote };
 }
