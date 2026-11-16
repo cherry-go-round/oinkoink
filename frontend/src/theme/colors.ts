@@ -76,9 +76,10 @@ export const homeGradient = {
   end: { x: 0.5, y: 1 },
 } as const;
 
-// 홈 흰 카드(달력·내 공고·빈 상태)의 그림자(Figma 0 6 18 6% + 0 1 2 3%).
+// 흰 카드(홈 달력·공고 카드·신청 관리 카드·주택 탭 단지 카드·빈 상태 등)의 그림자. 화면 바탕도 흰색이라 이 그림자로만
+// 카드를 구분한다. 11/16 A안으로 한 단계 진하게(Figma 0 6 20 9% + 0 1 3 5%, 🧪 `2916:11678`, -845).
 export const cardShadow =
-  '0px 6px 18px 0px rgba(25, 36, 77, 0.06), 0px 1px 2px 0px rgba(25, 36, 77, 0.03)';
+  '0px 6px 20px 0px rgba(25, 36, 77, 0.09), 0px 1px 3px 0px rgba(25, 36, 77, 0.05)';
 
 // 공고 카드를 누르는 동안의 약한 그림자(-710, Figma 주석 ④ 「그림자 약하게」).
 export const cardPressedShadow = '0px 2px 8px 0px rgba(25, 36, 77, 0.05)';
