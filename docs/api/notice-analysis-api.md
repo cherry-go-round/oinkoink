@@ -193,7 +193,7 @@ A4 `points`를 채웠다(「BE 구현(-275)」). `itemId`는 항목 코드와 �
 
 - B17을 더했다. 07-6의 상태 안내 코드·기한과, 공고 행동·직접 추가 할 일을 한 목록으로 내린다. 저장하지 않고 조회할 때마다 계산한다. 경로는 `GET /api/me/housing-applications/{applicationId}/next-tasks`
 - 07-6 「전체 일정」은 새 API 없이 A16을 쓴다(A16 「07-6 전체 일정」). 「신청 관리 호출 구성」에 B17·A16 줄을 더했다
-- B17 `due`는 B2 `nextSchedule`과 같은 후보 규칙에 제출 기록을 더 본다. 그래서 「제출했어요」 뒤와 당첨 먼저 공고의 당첨 뒤에는 B2와 다를 수 있다(B17 「`due` 규칙」). B2를 맞출지는 -252 담당과 정한다
+- B17 `due`는 B2 `nextSchedule`과 같은 후보 규칙에 제출 기록을 더 본다. 그래서 「제출했어요」 뒤와 당첨 먼저 공고의 당첨 뒤에는 B2와 다를 수 있다(B17 「`due` 규칙」). 안내 코드는 11/16(-837)에 B2 `nextTaskGuide`로 맞췄고, 기한은 그대로 다를 수 있다
 - 화면 문장은 FE가 만든다. B17은 안내 코드 `guide`와 값만 내린다
 
 ### 11/10 SH·GH 단지 위치 (-507)
@@ -440,6 +440,32 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 수정은 모두 「현실이 바뀜」으로 보고 저장한 날부터 적용한다. 잘못 입력 정정을 묻는 화면·요청 칸은 없다. U1·U4·A23 요청·응답 모양은 그대로다
 - 기준일에 맞는 값은 판정 엔진이 고른다. BE는 판정 요청 `person.fact_history`에 값이 바뀐 칸의 시점별 값을 싣는다(BE 내부 계약, judgment README). 엔진이 이 칸을 받게 배포될 때까지 BE 설정으로 보내기를 꺼 두므로, 그 전까지 판정은 지금 값으로 한다
 
+### 11/14 저장된 주택형 키로 탭·찜·평면도 맞추기 (-799)
+
+- A15 `units[]`에 `houseTypeKeys`(주택형 → 키)를 더했다. AI가 배정 주택형을 LH 공급 주택형에 맞춰 저장한 키(-784)다. `houseTypes`에 있는 주택형 중 키가 있는 것만 들고, 키가 없는 공고(SH·GH·매입)는 `{}`다.
+- A17 `rows[]`에 `houseTypeKey`를 더했다. 공고 단위 행은 요청 모집단위가 이어진 단지의 키다. 키가 없으면 `null`이다.
+- A30 `floorPlans[]`에 `houseTypeKey`를 더했다. AI가 평면도 문서(`payload_json.house_type_key`)에 저장한 키다.
+- 키는 표기가 달라도 같은 주택형을 같은 값으로 묶는다(「16AS (주거약자)」·「16AS」 → `16AS`, 「16A」·「16(수급자,고령자)」 → `16`). 키를 `/`·`,`로 나눈 조각이 한쪽에 모두 들어 있으면 같은 주택형으로 본다(「25A」 ↔ `25A,25B`). 범위 표기 「44A-S~44R-S」는 한 조각이라 「44A」와 다르다.
+- F1 금액은 주택형 글자가 같은 행 → 키가 같은 행 → 주택형 없는 행 순서로 고른다.
+- FE 주택형 탭·찜 시트는 묶음 키가 같은 행 → 키가 같은 행 순서로 고르고, 배정에 키가 있으면 앞 숫자 규칙(「17」 ↔ 「17A1」)을 쓰지 않는다. 평면도는 묶음 키 → 키 → 주택형 없는 평면도 순서다.
+- 다른 칸은 그대로다.
+
+### 11/14 단지 순번으로 모집단위·사진·평면도 잇기 (-785)
+
+- A28 `complexes[]`에 `complexIndex`(기관 목록 순번, 0부터)를 더했다.
+- A15 `units[]`에 `complexIndex`를 더했다. AI가 적재 때 이은 기관 단지(-784)의 A28 순번이고, 잇지 못했거나 단지 목록이 없는 공고(SH·GH·매입)는 `null`이다. 화면은 이 값이 있으면 이름으로 맞추지 않고 그 단지를 쓴다.
+- A30 `floorPlans[]`에 `complexIndex`를 더했다. `complexName`이 기관 단지명과 글자까지 같을 때만 온다.
+- A28 `photo`는 단지가 여럿인 LH 공고에도 단지마다 온다. 이미지 문서의 기관 단지명(783)이 그 단지 이름과 같은 이미지에서 고른다.
+- F1 `complex`는 A15 `complexIndex`가 있으면 그 단지이고, 없으면 지금처럼 이름으로 잇는다.
+- 다른 칸은 그대로다.
+
+### 11/13 보증금 전환 방향별 끝점 (-755)
+
+- A18은 방향마다 따로 계산한다. 한 방향을 확정하지 못해도 다른 방향은 `AVAILABLE`로 보이고, 확정하지 못한 방향은 새 칸 `incompleteDirections`(방향 코드 목록)에 온다. 모든 방향을 확정하지 못해야 `RULE_INCOMPLETE`다. 지금까지는 한 방향만 실패해도 전체가 `RULE_INCOMPLETE`였다.
+- `TABLE` 한도는 그 방향의 끝점을 쓴다. 증액은 기본 보증금보다 큰 끝점, 감액은 작은 끝점이다(-754 추출의 `max_conversion_*`·`min_conversion_*`, 그 전 추출은 끝점 한 칸을 크기로 나눔).
+- A17 행에 `minConversion`(감액 끝 「최대 전환 시」 `{deposit, monthlyRent}`)을 더했다. `maxConversion`은 증액 끝이다.
+- `steps`의 끝점 단계(공고 표 끝점 보증금에 닿은 단계)는 공고 표 월임대료가 있으면 그 값이다. 계산은 원 미만 버림이라 표의 10원 끊기와 몇 원 다를 수 있어 공고를 따른다. 중간 단계는 계산값이다.
+
 ### 11/12 A28 단지 사진 (-737)
 
 - A28 `complexes[]` 끝에 `photo`(단지 사진 한 장)를 더했다. 고르는 규칙은 F1 `complex.photo`(-608)와 같아서, 단지가 하나인 LH 공고만 「전경사진」 → 「단지조감도」 첫 장이 온다. 그 밖은 생략한다. 다른 칸은 그대로다.
@@ -521,6 +547,18 @@ B9를 구현하며 정한 것을 B9 「BE 구현(-241)」에 적었다. `statusF
 - 사유 코드 표(`reasonCode`)에 `MEMBER_UNLISTED`(시스템 쪽)를 더했다. 세대범위에 들 수 있는 사람의 정보가 앱에 없을 때다(따로 등재된 배우자의 등본 사람 등). 전에는 사용자가 「모름」을 고르지 않았는데도 `USER_UNKNOWN`으로 나와 「확인 후 입력해 주세요」를 보였다
 - 화면 문구는 「판정에 들어가는 가족 중 앱에 정보가 없는 사람이 있어요」다. 이 코드를 모르는 화면은 기본 문구(「공고문 또는 기관 확인이 필요해요」)를 쓴다
 - 예비신혼부부(온보딩 3-1-1 「아직 혼인신고 전이에요」)는 예비배우자 등본의 다른 사람을 세대에 넣지 않는다(엔진 0.8.2)
+
+### 11/16 B2 다음 할 일 안내 코드 (-837)
+
+- B2 `items[]`에 `nextTaskGuide`를 더했다. 같은 기록의 B17 `guide`와 같은 값이다. 진행 중 카드의 「다음 할 일」이 상태만 보고 정해져 할 일 화면(B17)과 어긋나던 두 경우(서류제출 대상의 「제출했어요」 뒤, 당첨 먼저 공고의 당첨 뒤 서류 제출 전)를 맞춘다
+- B2 `nextSchedule`은 그대로다. 제출 기록을 보지 않아 위 두 경우에 B17 `due`와 다를 수 있다
+- FE는 `nextTaskGuide`가 없는 응답(배포 전 서버)이면 지금처럼 `status`로 문구를 정한다
+
+### 11/13 운영자가 숨긴 공고 (-762)
+
+- API 모양은 그대로다. 운영자가 잘못 적재한 공고를 숨기면(`notice.hidden_at`) 그 공고는 목록·검색·Home에서 빠지고, 상세·북마크 등록은 없는 공고와 같은 `404 NOTICE_NOT_FOUND`다
+- 그 공고로 만든 신청 기록·북마크·찜도 내 목록·상세 조회에서 빠지고 마감 알림을 보내지 않는다. 공고 없이 직접 입력한 기록은 그대로다. 기록을 바꾸는 API(상태 변경·삭제 등)는 막지 않는다(화면에서 닿을 수 없다)
+- 숨김을 풀면 기록이 그대로 다시 보인다. 숨기는 방법은 [backend README](../../backend/README.md#공고-숨김)
 
 ## 담당 표기
 
@@ -2155,7 +2193,7 @@ A8은 **항상 현재 공고 버전**으로 찾는다(-352). 공고 데이터라
 ### BE 구현(-301)
 
 - 근거 조항은 `source_evidence`, 문서는 `notice_document`. 같은 조항은 한 번만
-- `items` 거르기와 순서(-464): 문서가 처음 나온 순서, 쪽 순서로 놓는다. 다른 근거가 남을 때 제목뿐인 조항을 빼고, 쪽이 넘어가며 갈린 같은 표 행은 내용이 많은 행만 남기며, 다른 근거에 통째로 들어 있는 조항을 뺀다(엑셀 행 제외). 저장된 근거는 그대로이고 `items`가 비는 일은 없다
+- `items` 거르기와 순서(-464): 문서가 처음 나온 순서, 쪽 순서로 놓는다. 다른 근거가 남을 때 제목뿐인 조항을 빼고, 쪽이 넘어가며 갈린 같은 표 행은 내용이 많은 행만 남기며, 다른 근거에 통째로 들어 있는 조항을 뺀다(엑셀 행 제외). 같은 표의 표 전체와 행이 함께 걸리면 표마다 하나로 고른다(-694): 표+일부 행이면 그 행만, 표+모든 행이면 표만, 모든 행만이면 표 하나. 저장된 근거는 그대로이고 `items`가 비는 일은 없다
 - 각 응답의 `evidenceCount`는 저장된 근거 수이고 근거 유무 표시에만 쓴다. 시트에 보이는 개수는 `items` 수라 다를 수 있다(-464)
 - A7: 판정 기록의 그 신청 구분에서 `CONDITION`·`POST_APPLY_CONDITION` → 조건(`rule_id` = `conditionId`, 계약·입주 단계면 `POST_APPLY_CONDITION`만)의 `evidence_clause_ids`, `RANK` → 순위의 `evidence_clause_ids`, `POINTS_ITEM` → 가점 항목(-275부터 `item_code` = A4 `itemId`)의 `evidence_clause_ids`. 근거는 기록의 공고 버전 조항이고, 그 버전이 지금 버전이 아니면 `isPreviousNotice: true`
 - A8: `TRACK` → `evidence_link`(`apply_track`), `SELECTION_METHOD` → 선정 방식 `evidence_clause_ids`, `RENT_CONDITION` → `evidence_link`(`rent_condition`). 그 대상이 지금 버전에 없으면 `404 SUBJECT_NOT_FOUND`
@@ -2721,7 +2759,31 @@ GET    /api/me/notice-bookmarks?page=0&size=20
 
 세 API는 로그인 필수다. 저장과 해제는 반복 호출해도 같은 상태이며 성공 시 공통 응답의 `data`는 없다. 해당 공고가 없으면 저장과 해제 모두 404 `NOTICE_NOT_FOUND`, 비로그인은 401이다. 저장 시 공고의 최초·정정 버전을 묶는 공고를 가리키고 회원별로 분리한다.
 
-목록은 A11과 같은 카드 및 페이지 응답을 반환한다. 페이지는 0부터 시작하고 크기는 기본·최대 20이다. 저장 시각 내림차순, 동률은 내부 공고 ID 내림차순이다. 오래전에 마감된 공고도 포함한다. 반환된 카드의 `bookmarked`는 `true`다. 필터는 제공하지 않으므로 `regionUnknownCount`는 0, `resultFilter`는 비활성이다. 카드 판정은 현재 회원 기준이다.
+목록은 A11과 같은 카드 및 페이지 응답을 반환한다. 페이지는 0부터 시작하고 크기는 기본·최대 20이다. 저장 시각 내림차순, 동률은 내부 공고 ID 내림차순이다. 오래전에 마감된 공고도 포함한다. 반환된 카드의 `bookmarked`는 `true`다. `regionUnknownCount`는 0, `resultFilter`는 비활성이다. 카드 판정은 현재 회원 기준이다.
+
+### 목록 조건과 전체 스크랩 수 (-797)
+
+공고 목록의 「스크랩만 보기」가 켜진 동안에도 상태 탭·필터가 그대로 들어야 해서, 목록이 A11과 같은 조건을 받는다.
+
+| Query | 값 | 설명 |
+| --- | --- | --- |
+| `receiptStatus` | `UPCOMING` · `OPEN` · `CLOSED` | A11과 같다. 상태 탭 |
+| `region` | 5자리 지역 코드 목록 | A11과 같다 |
+| `applicantType` · `displayType` · `agency` | A11과 같다 | |
+
+- 정렬은 조건을 걸어도 **저장 시각 내림차순 그대로**다. 「최근 담은 순」이 이 목록의 성격이라 A11의 탭별 정렬을 따르지 않는다
+- 조건을 하나도 보내지 않으면 지금과 같은 전체 스크랩 목록이다
+- 응답에 `bookmarkTotalCount`를 더한다. **조건을 걸지 않은 회원의 전체 스크랩 수**이고, 조건을 걸어도 값이 변하지 않는다
+
+```json
+{
+  "totalCount": 0,
+  "bookmarkTotalCount": 5,
+  "items": []
+}
+```
+
+`totalCount`가 0일 때 FE가 빈 화면 문구를 가르는 데 쓴다. `bookmarkTotalCount`가 0이면 스크랩이 하나도 없는 것이라 「아직 스크랩한 공고가 없어요」와 북마크 안내를 보이고, 0이 아니면 이 조건에만 없는 것이라 「조건에 맞는 스크랩 공고가 없어요」를 보인다. FE는 이 칸이 없으면(`undefined`) 상세 필터 유무로 어림잡는다.
 
 ## A14 공고 요약
 
@@ -2835,13 +2897,15 @@ GET /notices/{noticeId}/recruit-units?trackId={trackId}
       "regionLabel": "경기 구리시 갈매동",
       "houseCount": 329,
       "houseTypes": ["46", "55"],
+      "houseTypeKeys": { "46": "46", "55": "55" },
       "areaRange": { "min": 46.0, "max": 55.0 },
       "depositRange": { "min": 21600000, "max": 32000000 },
       "monthlyRentRange": { "min": 240000, "max": 310000 },
       "rentStatus": "PRESENT",
       "rentConditional": false,
       "houseListPublic": null,
-      "supportLimitMax": null
+      "supportLimitMax": null,
+      "complexIndex": 0
     }
   ]
 }
@@ -2856,12 +2920,14 @@ GET /notices/{noticeId}/recruit-units?trackId={trackId}
 | `name`·`regionLabel` | `DB` | `recruitment_unit.name`, `payload_json`의 주소 |
 | `houseCount` | `DB/BE` | 공급 호수(`supply_allocation.units`, 같은 `allocation_group_id`는 한 번만) |
 | `houseTypes` | `DB/BE` | 공급 배정이 있는 주택형(`supply_allocation.house_type`, 배정 순서, 중복 없음). 찜(F2)이 받는 주택형과 같다. 공고에 배정이 하나도 없으면 그 모집단위 임대조건 행의 주택형(행 순서, -736). 그 모집단위 배정이 없거나 공고 단위 배정(물색형)뿐이면 `[]`(-560) |
+| `houseTypeKeys` | `AI` | `houseTypes`의 주택형 → 저장된 주택형 키(-799). AI가 적재 때 LH 공급 주택형에 맞춘 것만 있다(`house_type_complex_link`, -784). 같은 주택형의 배정끼리 키가 다르면 그 주택형은 뺀다. 키가 없는 공고(SH·GH·매입)는 `{}`. 비교는 A17 `houseTypeKey`와 같은 규칙(-799 변경 이력) |
 | `areaRange` | `DB` | 단지형·호별형. 그 모집단위 임대조건 행(NTC-05)의 전용면적 최소·최대. 없으면 `null` |
 | `depositRange`·`monthlyRentRange` | `DB/BE` | 단지형·호별형. 값 상태가 `PRESENT`인 임대조건 행의 보증금·월임대료 최소·최대(원). `trackId`를 주면 그 신청 구분 행만 |
 | `rentStatus` | `DB/BE` | 값 상태. 추출 코드 `PRESENT`·`NOT_APPLICABLE`·`NOT_STATED`·`INDIVIDUAL_NOTICE`·`UNVERIFIED`(NTC-05와 같음). `PRESENT` 행이 하나라도 있으면 `PRESENT`, 없으면 행들 값이 모두 같을 때 그 값, 섞이면 `UNVERIFIED` |
 | `rentConditional` | `BE` | 같은 주택형에 적용 조건이 다른 행이 둘 이상이면 `true` → 「주택형·신청 조건에 따라 달라요 · 주택 상세에서 확인」 |
 | `houseListPublic` | `DB` | 호별형. 주택목록 공개 여부. `false`면 「계약 시 안내」. 다른 형은 `null` |
 | `supportLimitMax` | `DB` | 물색형. 전세금 지원 한도 최대(원). 다른 형은 `null` |
+| `complexIndex` | `AI` | 이 모집단위에 이은 기관 단지의 A28 `complexes[]` 순번(-785). AI가 적재 때 규칙으로 이은 LH 공고만 있고(`recruitment_unit_complex_link`, -784), 잇지 못했거나 단지 목록이 없는 공고(SH·GH·매입)는 `null`. 화면은 `null`일 때만 이름으로 맞춘다 |
 
 ### A15 추가 확인
 
@@ -3012,6 +3078,7 @@ GET /notices/{noticeId}/rent-conditions?recruitUnitId={recruitUnitId}&trackId={t
       "rentConditionId": "rc-dasan-26a",
       "attachKind": "HOUSE_TYPE",
       "houseType": "26A",
+      "houseTypeKey": "26A",
       "house": null,
       "trackId": null,
       "condition": null,
@@ -3052,6 +3119,7 @@ GET /notices/{noticeId}/rent-conditions?recruitUnitId={recruitUnitId}&trackId={t
 | `rentConditionId` | `DB` | 행 ID. A18에 넘긴다 |
 | `attachKind` | `DB` | 붙는 곳 `HOUSE_TYPE`(단지형 주택형) · `HOUSE`(호별형 주택) · `RECRUIT_UNIT` · `NOTICE` |
 | `houseType` | `DB` | 주택형 원문(예: 26A). 단지형 |
+| `houseTypeKey` | `AI` | 저장된 주택형 키(-799). AI가 LH 공급 주택형에 맞춘 행만 있다. 공고 단위 행은 그 주택형이 있는 단지마다 이어져 있어 요청 모집단위가 이어진 단지(A15 `complexIndex`)의 키이고, 단지를 모르면 이은 키가 모두 같을 때만 온다. 없으면 `null` |
 | `house` | `DB` | 호별형 주택 `{houseId, address, buildingName, dong, ho}`(`recruitment_unit.houses_json`). 그 밖은 `null` |
 | `trackId` | `DB` | 신청 구분별 금액일 때만. 아니면 `null` |
 | `condition` | `DB/BE` | 적용 대상 조건. 전원이면 `null`. 아래 |
@@ -3060,7 +3128,8 @@ GET /notices/{noticeId}/rent-conditions?recruitUnitId={recruitUnitId}&trackId={t
 | `exclusiveAreaM2` | `DB` | 전용면적 ㎡, 공고 표기 그대로. FE가 소수 둘째 자리와 「약 ○평」(÷3.3058)을 만든다. 물색형은 `null` |
 | `deposit` · `monthlyRent` | `DB` | 기본 보증금·기본 월임대료(원 정수). 천 원 단위 공고도 원으로 환산된 값. 값이 없으면 `null`(0으로 채우지 않음) |
 | `depositBreakdown` | `DB` | 계약금·잔금 `{downPayment, balance}`. 없으면 `null` |
-| `maxConversion` | `DB` | 공고 표의 「최대 전환 시」 `{deposit, monthlyRent}`. 없으면 `null` |
+| `maxConversion` | `DB` | 공고 표의 「최대 전환 시」 `{deposit, monthlyRent}`(증액 끝). 없으면 `null`. -754 전 추출은 감액 끝이 들어 있을 수 있다 |
+| `minConversion` | `DB` | 감액 끝 「최대 전환 시」 `{deposit, monthlyRent}`(-755, -754 추출부터). 없으면 `null` |
 | `installmentInitial` | `DB` | 분납형 초기분납금 |
 | `marketRateRatio` | `DB` | 시세 대비 비율 `{min, max, sourceText}`(예: 「시중 시세 40~50%」). 호별형에서 금액 대신 |
 | `leaseTerm` | `DB` | 임대기간 `{initialYears, renewals, maxYears, note}`. 주택 상세 「최대 거주기간」 |
@@ -3221,25 +3290,27 @@ GET /notices/{noticeId}/rent-conditions/{rentConditionId}/conversion
     { "deposit": 20800000, "monthlyRent": 150333 },
     { "deposit": 31200000, "monthlyRent": 120000 },
     { "deposit": 46800000, "monthlyRent": 42000 }
-  ]
+  ],
+  "incompleteDirections": []
 }
 ```
 
 | 필드 | 담당 | 설명 |
 | --- | --- | --- |
 | `state` | `BE` | 아래 표. `AVAILABLE`이 아니면 `directions` · `steps`는 빈 배열 |
+| `incompleteDirections` | `BE` | 규칙은 있지만 확정하지 못한 방향 코드(-755). 그 방향은 `directions`에서 빠지고 다른 방향은 그대로 보인다. 없으면 빈 배열. FE는 「감액 전환은 공고문에서 확인」처럼 안내할 수 있다 |
 | `base` | `DB` | 기본 보증금·월임대료(A17 행과 같음) |
 | `directions[]` | `DB` | 방향별 기준(추출 `conversion_rule`). 기준이 없는 방향은 빠진다 |
 | `directions[].conversionRuleId` | `DB` | 추출 전환 규칙 ID. A8 `subjectType=CONVERSION_RULE`의 `subjectId` |
 | `directions[].direction` | `DB` | `DEPOSIT_INCREASE`(보증금 증액·월임대료 감액) · `DEPOSIT_DECREASE`(보증금 감액·월임대료 증액) |
 | `directions[].annualRate` | `DB` | 연 이율(0.06 = 6%). FE 「전환율 연 6.0%」는 방향별로 |
 | `directions[].stepAmount` | `DB` | 조정 단위(원). FE 「100만 원 단위」 |
-| `directions[].limit` | `DB` | 한도 `{kind, value}`. `TABLE`이면 공고 표 끝점(원), `RATIO_OF_RENT` · `MONTHS_OF_RENT` · `RATIO_OF_DEPOSIT`이면 비율·개월 수 |
+| `directions[].limit` | `DB` | 한도 `{kind, value}`. `TABLE`이면 그 방향의 공고 표 끝점(원, -755), `RATIO_OF_RENT` · `MONTHS_OF_RENT` · `RATIO_OF_DEPOSIT`이면 비율·개월 수 |
 | `directions[].rentFloor` | `DB` | 월임대료 하한기준액 |
 | `directions[].restricted` | `BE` | 이 방향을 못 쓰는 대상이 있다(`target_restriction`). FE는 「보증금 완화제도 적용자는 증액만 가능」 같은 안내를 근거와 함께 붙인다. 나에게 해당하는지는 판단하지 않는다 |
 | `directions[].formulaText` | `DB` | 공고 산식 원문. 있으면 FE가 그대로 보여 준다 |
 | `directions[].rounding` | `DB` | 절사 기준. 공고에 없으면 `FLOOR_WON`(원 미만 절사). FE 고지 「예상 금액이며 실제 금액과 몇십 원 차이 날 수 있어요」 |
-| `steps[]` | `BE` | 고를 수 있는 보증금(원)과 그때 예상 월임대료(원). 보증금 오름차순, 기본 금액 포함. 첫 항목·끝 항목이 슬라이더 최소·최대. 한도·하한을 넘는 단계는 넣지 않는다 |
+| `steps[]` | `BE` | 고를 수 있는 보증금(원)과 그때 예상 월임대료(원). 보증금 오름차순, 기본 금액 포함. 첫 항목·끝 항목이 슬라이더 최소·최대. 한도·하한을 넘는 단계는 넣지 않는다. 공고 표 끝점에 닿은 단계는 표의 월임대료를 쓴다(-755) |
 
 FE: 「100만 원 올리면 월 5천 원 줄어요」, 「기본보다 월 7만 8천 원 줄었어요」는 `steps`와 `base`의 차로 만든다. 직접 입력은 가장 가까운 단계로 맞추고, 범위 밖이면 끝 단계로 고정하고 「공고 한도를 넘어요」를 보인다.
 
@@ -3265,9 +3336,9 @@ FE: 「100만 원 올리면 월 5천 원 줄어요」, 「기본보다 월 7만 
 - 응답은 공통 `ApiResponse.data` 안에 들어간다. 없는 공고는 `404 NOTICE_NOT_FOUND`, 현재 공고·차수에 없는 임대조건은 `404 RENT_CONDITION_NOT_FOUND`다. 로그인하지 않으면 `401`이다.
 - 상태 우선순위는 `NO_BASE_AMOUNT` → `NO_RULE` → `RULE_INCOMPLETE` → `AVAILABLE`다. 기본금액이 PRESENT여도 deposit·monthlyRent 중 하나가 null이면 NO_BASE_AMOUNT다. 이때 base는 null이다. 공고일을 확인하지 못했으면 noticeDate도 null이다.
 - 적용 범위는 현재 공고 버전의 NOTICE·해당 모집단위·주택형만 인정한다. 같은 방향은 임대조건 applies_if_key와 일치하는 대상 조건을 ALL보다 우선하며, 이어 HOUSE_TYPE → RECRUIT_UNIT → NOTICE 순이다. 동순위 후보가 여러 개거나 대상 조건을 확정하지 못하면 RULE_INCOMPLETE다. 개인 판정을 호출하지 않는다.
-- 존재하지 않는 방향은 생략한다. 존재하는 방향의 필수값이 누락되거나 기준이 해석 불가능하면 전체를 RULE_INCOMPLETE로 반환한다(부분 계산 결과 없음).
+- 존재하지 않는 방향은 생략한다. 방향마다 따로 계산해, 필수값이 누락되거나 기준을 해석하지 못하거나 동순위 후보가 여럿인 방향은 `incompleteDirections`에 넣고 다른 방향은 보인다. 모든 방향을 확정하지 못하면 RULE_INCOMPLETE다(-755. 그 전에는 한 방향만 실패해도 전체 RULE_INCOMPLETE).
 - 비율 규정과 같은 방향의 공고 표 끝점이 함께 있으면 두 한도를 모두 적용한다.
-- TABLE은 해당 행의 max_conversion_deposit를 끝점으로 쓴다. 행에 끝점이 없으면 숫자 TABLE.value만 사용할 수 있고, 표 조항 ID만 있으면 RULE_INCOMPLETE다. 공개 limit.value는 해석한 보증금 끝점(숫자)이다.
+- TABLE은 해당 행의 그 방향 끝점을 쓴다(-755, `ConversionEndpoints`). 행의 `max_conversion_deposit`·`min_conversion_deposit` 중 기본 보증금보다 큰 것이 증액 끝, 작은 것이 감액 끝이다(-754 전 추출은 끝점 한 칸에 두 방향이 섞여 있어 칸 이름이 아니라 크기로 나눈다). 그 방향 끝점이 없으면 숫자 TABLE.value만 사용할 수 있고, 표 조항 ID만 있으면 그 방향은 확정하지 못한다. 공개 limit.value는 해석한 보증금 끝점(숫자)이다.
 - RATIO_OF_RENT는 기본 월임대료 × 비율에 해당하는 월 감소액을 이율로 보증금 증액 한도로 환산한다. MONTHS_OF_RENT는 기본 월임대료 × 개월 수, RATIO_OF_DEPOSIT는 기본 보증금 × 비율을 조정액 한도로 사용한다. 비율은 0 초과 1 이하, 개월 수·이율·단위는 양수여야 한다.
 - 증액은 rentFloor(없으면 0) 아래로 월임대료가 내려가지 않도록, 감액은 보증금이 0 미만이 되지 않도록 제한한다. 조정액은 원 단위까지 계산하고 단위 미정렬 끝점도 포함한다. 기본 단계는 A17 금액 그대로다.
 - 지원하는 절사 코드는 FLOOR_WON·ROUND_WON이다. ROUND_WON은 최종 월임대료에서 원 미만 사사오입한다. 누락·빈 값·NOT_STATED는 FLOOR_WON이며, 그 외 미확인 문자열은 RULE_INCOMPLETE다. 10원·100원 단위 등 원문 패턴은 AI 담당자 확인 후 목록을 확장해야 한다.
@@ -4135,6 +4206,7 @@ GET /notices/{noticeId}/complexes
   "noticeId": "N-LH-2015122300020987",
   "complexes": [
     {
+      "complexIndex": 0,
       "name": "인천논현3단지",
       "address": "인천광역시 남동구 논현로 45",
       "latitude": 37.4007,
@@ -4178,6 +4250,7 @@ GET /notices/{noticeId}/complexes
 | 필드 | 출처 | 설명 |
 | --- | --- | --- |
 | `complexes` | `DB` | `notice_complex`. LH는 기관 단지(-505), GH는 공고 상세의 지구(-507), SH는 SH주택정보에서 찾은 모집단위 단지(-507), 매입임대는 주택목록 주택의 건물(도로명+건물번호마다 한 곳, -506)이다. 어느 것도 없는 공고(전세임대, 주택목록 없는 매입임대, SH주택정보에 없는 SH 단지)는 빈 배열 |
+| `complexIndex` | `DB` | 기관 목록 순번(0부터, -785). A15 `units[].complexIndex`·A30 `floorPlans[].complexIndex`가 이 값을 가리킨다 |
 | `name` | `DB` | 기관이 준 단지명. A15 `name`과 다를 수 있다. 매입임대 건물은 주택목록의 건물 이름(SH `주택명`)이고 없으면 생략 |
 | `address` | `DB` | 표준 도로명주소. 찾지 못했으면 기관 원문 주소(상세주소를 이음). 둘 다 없으면 생략 |
 | `latitude`·`longitude` | `AI` | WGS84 좌표. 위치를 찾지 못했으면 둘 다 생략 |
@@ -4186,7 +4259,7 @@ GET /notices/{noticeId}/complexes
 | `nearby` | `AI` | 반경 생활시설. 구하지 않았으면 생략 |
 | `nearby.categories[]` | `AI` | 지하철역 `SW8`·버스 정류장 `BUS`·대형마트 `MT1`·편의점 `CS2`·카페 `CE7`·병원 `HP8`·약국 `PM9`·은행 `BK9`·공공기관 `PO3`·학교 `SC4`·어린이집·유치원 `PS3` 순서(화면 칩 순서, -520·-522). `count`는 반경 안 전체 개수, `places`는 가까운 순 최대 5곳. 버스 정류장은 0곳이거나 정보가 없는 지역이면 빠진다 |
 | `nearby.categories[].radiusM` | `AI` | 이 종류만의 반경(m). 버스 정류장 `500`, 그 밖은 `null`(`nearby.radiusM`을 쓴다) (-522) |
-| `photo` | `DB` | 단지 사진 한 장(-737). LH 상세 API 단지 이미지 중 「전경사진」, 없으면 「단지조감도」 첫 장이다(F1 `complex.photo`와 같은 규칙, -608). 이미지가 어느 단지 것인지 저장돼 있지 않아 **단지가 하나인 공고만** 온다. 단지가 여럿이거나 사진이 없거나 SH·GH·매입임대 공고면 생략 |
+| `photo` | `DB` | 단지 사진 한 장(-737). LH 상세 API 단지 이미지 중 「전경사진」, 없으면 「단지조감도」 첫 장이다(F1 `complex.photo`와 같은 규칙, -608). 단지가 하나면 공고 이미지 전부에서, 여럿이면 이미지 문서의 기관 단지명(783)이 그 단지 이름과 같은 이미지에서 고른다(-785). 사진이 없거나 SH·GH·매입임대 공고면 생략 |
 | `photo.fileId` | `DB` | 문서 id. 서명 주소가 닫히면 A9 `GET /files/{fileId}/access`로 새 주소를 받는다 |
 | `photo.label` | `DB` | 기관 분류 이름(「전경사진」·「단지조감도」) |
 | `photo.url`·`photo.expiresAt` | `BE` | A9와 같은 5분 서명 주소와 닫히는 시각(KST). 서명 설정이 없으면 생략 |
@@ -4210,7 +4283,7 @@ POST /me/commutes
 
 ### 역할
 
-매물(주택) 상세·공고 상세 지도 아래 생활정보의 「출퇴근」 칩(FUT, 개발 순서 S4-B). 단지·매물 좌표에서 회원이 저장한 장소(U6~U9, 직장·학교 등)까지 대중교통 경로를 보여 준다. 이상형 월드컵 어필 한 마디(-534)도 같은 API를 쓸 수 있다. 로그인 필요. FE는 저장한 장소가 없으면 먼저 장소를 받는다(U7).
+매물(주택) 상세·공고 상세 지도 아래 단지 카드 밑에 늘 펼쳐 두는 「출퇴근 시간」(FUT, 개발 순서 S4-B. 칩에서 옮김 -746). 단지·매물 좌표에서 회원이 저장한 장소(U6~U9, 직장·학교 등)까지 대중교통 경로를 보여 준다. 이상형 월드컵 어필 한 마디(-534)도 같은 API를 쓸 수 있다. 로그인 필요. FE는 저장한 장소가 없으면 먼저 장소를 받는다(U7).
 
 ### Request
 
@@ -4270,7 +4343,7 @@ POST /me/commutes
 
 | 필드 | 출처 | 설명 |
 | --- | --- | --- |
-| `provider` | `BE` | 경로 출처. FE가 결과 아래에 「대중교통 정보: TMAP」으로 표시한다 |
+| `provider` | `BE` | 경로 출처. FE는 화면에 따로 표시하지 않는다(-746) |
 | `departAt` | `BE` | 실제로 찾은 출발 시각 |
 | `place` | `DB` | 도착 장소(U6과 같은 `placeId`·`label`·`name`). 카드 문장 「직장까지 27분 걸려요」에 쓴다 |
 | `items[]` | `BE` | `origins` 순서 그대로 |
@@ -4299,11 +4372,11 @@ POST /me/commutes
 
 | 상황 | 표시 |
 | --- | --- |
-| `OK` | 「{label}까지 {totalMinutes}분 걸려요」, 「최소 시간 · 요금 {fare}원」, 구간 막대(`legs[].minutes` 비율, 도보는 회색), 구간 목록(수단 아이콘 · 노선 · `startName`) |
+| `OK` | 「{label}까지 {totalMinutes}분 걸려요」, 「환승 n회 · 도보 n분 · 요금 {fare}원」, 구간 막대(`legs[].minutes` 비율, 도보는 회색), 구간 목록(수단 아이콘 · 노선 · `startName`) |
 | `NO_ROUTE` | 「대중교통 경로를 찾지 못했어요」 |
 | `UNAVAILABLE` | 「지금은 경로를 불러올 수 없어요」. 다시 시도 버튼 |
-| 저장한 장소 없음 | 출퇴근 칩을 누르면 장소 입력(U7) |
-| 단지 좌표 없음(SH·GH·매입 등) | 출퇴근 칩을 숨긴다 |
+| 저장한 장소 없음 | 안내와 「장소 추가」(장소 입력 U7) |
+| 단지 좌표 없음(SH·GH·매입 등) | 출퇴근 시간 칸을 숨긴다 |
 
 ### BE 구현(-508)
 
@@ -4338,6 +4411,8 @@ GET /notices/{noticeId}/floor-plans
       "fileId": "DOC-b6fa6e2ef4c60045",
       "houseType": "31A(청년)",
       "complexName": "정선사북 행복주택",
+      "complexIndex": 0,
+      "houseTypeKey": "31A",
       "fileName": "31A_평면도정선사북1029.jpg",
       "sourceName": "LH청약플러스",
       "sourceUrl": "https://apply.lh.or.kr/upload/Files/upload_dec/2025/LSE/10/30/2025103064124842.jpg",
@@ -4353,6 +4428,8 @@ GET /notices/{noticeId}/floor-plans
 | `fileId` | `DB` | 문서 id. A9로도 열 수 있다 |
 | `houseType` | `DB` | 주택형 기관 원값(`payload_json.house_type`). 예: 31A(청년)·49A·36L·20평형A·29S. 한 장에 모든 형이 있으면 `null` |
 | `complexName` | `DB` | 평면도가 속한 단지 이름 원값(`payload_json.complex_name`). SH는 모집단위 이름, 마이홈포털·LH는 기관 단지명, GH는 지구명. 모르면 `null` |
+| `complexIndex` | `DB` | `complexName`이 글자까지 같은 기관 단지(A28)의 순번(-785). 같은 이름 단지가 없거나 둘 이상이면 `null`. 화면은 모집단위 단지의 순번과 같은 평면도를 먼저 쓴다 |
+| `houseTypeKey` | `AI` | 저장된 주택형 키(`payload_json.house_type_key`, -799). AI가 평면도 주택형을 그 단지(단지를 모르면 공고 모든 단지)의 LH 공급 주택형에 맞춰 저장한다. 못 맞췄거나 LH가 아닌 공고면 `null` |
 | `fileName` | `DB` | 원문 파일명이나 탭 이름 |
 | `sourceName` | `BE` | 출처 이름. 원문 주소 호스트로 정한다(apply.lh.or.kr → LH청약플러스, apply.gh.or.kr·apply-cdn.gh.or.kr → GH주택청약센터, www.myhome.go.kr → 마이홈포털, www.i-sh.co.kr → SH주택정보, 그 밖은 호스트) |
 | `sourceUrl` | `DB` | 기관 원문 이미지 주소. 화면의 「원문 보기」 |
@@ -4363,7 +4440,7 @@ GET /notices/{noticeId}/floor-plans
 ### FE 규칙
 
 - **모집단위 평면도**: `complexName`이 있으면 모집단위 이름과 지명 부분이 서로 포함되는 평면도만 보인다(A28 단지 맞추기와 같은 규칙). 공고의 평면도에 `complexName`이 하나도 없으면(단지 하나 공고) 전부 보인다.
-- **주택형 맞추기**: 괄호 안·대괄호 안·공백·「형」·「㎡」·「타입」을 빼고 대문자로 바꾼 값이 A17 `houseType`과 같으면 같은 주택형이다. 맞는 평면도를 임대 조건 순서대로 앞에 두고, 못 맞춘 평면도는 뒤에 둔다. `houseType`이 없으면 「단지 평면도」로 적는다.
+- **주택형 맞추기**: 괄호 안·대괄호 안·공백·「형」·「㎡」·「타입」을 빼고 대문자로 바꾼 값이 A17 `houseType`과 같으면 같은 주택형이다. 그렇게 맞는 평면도가 없으면 `houseTypeKey`가 A15 `houseTypeKeys`·A17 `houseTypeKey`와 같은 평면도다(-799). 맞는 평면도를 임대 조건 순서대로 앞에 두고, 못 맞춘 평면도는 뒤에 둔다. `houseType`이 없으면 「단지 평면도」로 적는다.
 - **표시**: 이미지 아래에 「출처: {sourceName} · 원문 보기」(`sourceUrl`)를 붙인다. `imageUrl`이 없으면 이미지 대신 원문 링크만 둔다. 누르면 크게 본다. 평면도가 없으면 「평면도가 없어요」.
 - 서명 주소는 5분이라 FE는 4분이 지나면 다시 받는다.
 
@@ -4654,6 +4731,7 @@ GET /me/housing-applications
         "date": "2026-11-10",
         "time": null
       },
+      "nextTaskGuide": "SUBMIT_DOCUMENTS",
       "house": null
     }
   ]
@@ -4676,6 +4754,7 @@ GET /me/housing-applications
 | `priorityCategory` | `DB` | 회원이 등록할 때 고른 선정순위(B10) `{answerState, rank}`. `answerState`는 `ANSWERED`·`UNKNOWN`·`NOT_PROVIDED`, `rank`는 `ANSWERED`일 때만 있다. 직접 입력이면 `null`. 예상 순위(`assessment.rank`)와 다르다. 칸별 답이 없는 기록(-310 전에 만든 기록)도 `null`이다 |
 | `assessment` | `AI·BE` | B1과 같다. 종료 기록·공고 미연결·신청 구분 미기록이면 `null` |
 | `nextSchedule` | `DB/BE` | 지금 신청 상태 다음의 공고 일정 하나(아래 규칙). `dateStatus`는 날짜 상태 `FIXED` · `TBD` · `INDIVIDUAL_NOTICE`, 확정이 아니면 `date`·`time`이 `null`. `time`은 `HH:mm`. 「다음 행동」(신청 상태별 할 일 안내)과 다르다. 종료 기록·공고 미연결이면 `null` |
+| `nextTaskGuide` | `BE` | 카드 「다음 할 일」의 안내 코드(-837). 같은 기록의 B17 `guide`와 같은 값·같은 규칙이다(제출 기록·공고 절차·공고 행동을 본다). 값은 B17 「상태별 안내」의 코드(`WAIT_DOC_TARGET_ANNOUNCE` · `WAIT_RESULT_ANNOUNCE` · `SUBMIT_DOCUMENTS` · `SELECT_HOUSE_AND_CONTRACT` · `WAIT_RESERVE_TURN` · `SEARCH_HOUSE` · `CONTRACTED` · `REGISTER_STATUS` · `CLOSED`). 종료 기록은 `CLOSED`. `nextSchedule`과 달리 제출 기록을 보므로, 날짜 줄과 안내가 가리키는 일이 다를 수 있다 |
 | `house` | `DB/BE` | 「주택 바로보기 ›」의 주택 `{recruitUnitId, houseType}`(-535). 등록(B10) 때 그 공고의 저장한 주택(F4)을 기록에 옮겨 적은 것이고, 지금 차수의 모집단위 id로 바꿔 준다. 주택 이름은 싣지 않는다(FE가 A15로 연다). 저장한 주택 없이 등록했거나, 직접 입력이거나, 지금 공고에 그 주택이 없으면 `null` → 버튼을 숨긴다. 진행 중·종료 모두 같다 |
 
 ### `nextSchedule` 규칙
@@ -6078,7 +6157,8 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
 
 - `guide`가 `SUBMIT_DOCUMENTS`이면 서류 제출(`DOC_SUBMIT`)을 먼저 본다. 당첨 먼저 공고의 당첨 기록이 여기에 해당한다
 - `REVIEW` 제출 기록이 있으면 서류 제출을 건너뛰고 다음 발표일을 고른다
-- 그래서 위 두 경우에는 B2 `nextSchedule`과 다를 수 있다. B2는 제출 기록을 보지 않는다
+- 그래서 위 두 경우에는 B2 `nextSchedule`과 다를 수 있다. B2 `nextSchedule`은 제출 기록을 보지 않는다
+- 안내 코드는 B2 `nextTaskGuide`가 `guide`와 같은 값을 내린다(-837). 기한은 맞추지 않았다
 
 ### 오류
 
@@ -6097,7 +6177,7 @@ B2 `nextSchedule`과 같은 후보(상태마다 앞에서부터 보고 지나지
 | 확인 사항 | 담당 |
 | --- | --- |
 | `guide` 코드로 문장 만들기, 첫 할 일을 「바로 다음 할 일」로 보이기, `verified: false` 처리 | `FE`(-324) |
-| B2 `nextSchedule`도 제출 기록을 볼지 | `BE`(-252) |
+| B2 `nextSchedule`도 제출 기록을 볼지 | 안내 코드만 B2 `nextTaskGuide`로 맞춤(-837). `nextSchedule`은 그대로 |
 | 공고 할 일 완료 체크 저장(`PROCEDURE`) 담당 티켓 | 미정 |
 
 ---
@@ -6638,7 +6718,7 @@ DELETE /me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}?trackId={t
 
 | 필드 | 출처 | 설명 |
 | --- | --- | --- |
-| `complex` | `BE` | 모집단위(A15 `name`)를 기관 단지(A28)에 이은 결과. LH·SH·GH 공고에서 채워진다(SH·GH -636). 공고에 기관 단지 목록이 없거나(매입·전세임대, SH 매입임대) 이을 수 없으면 `null` |
+| `complex` | `BE` | 모집단위를 기관 단지(A28)에 이은 결과. A15 `complexIndex`가 있으면 그 단지(-785)이고, 없으면 모집단위 이름(A15 `name`)으로 잇는다. LH·SH·GH 공고에서 채워진다(SH·GH -636). 공고에 기관 단지 목록이 없거나(매입·전세임대, SH 매입임대) 이을 수 없으면 `null` |
 | `complex.name`·`address` | `DB` | A28 `name`·`address`와 같다. 기관 단지명은 A15 `name`과 다를 수 있다. 없으면 `null` |
 | `complex.latitude`·`longitude` | `AI` | A28과 같은 WGS84 좌표. 위치를 못 찾았으면 둘 다 `null`. 출퇴근 경로(A29) `origins[]`에 그대로 쓸 수 있다 |
 | `complex.nearby[]` | `AI/BE` | A28 `nearby.categories[]`를 종류마다 한 줄로 줄인 것. 순서·종류 코드는 A28과 같다(`SW8` 지하철역 · `BUS` 버스 정류장 · `MT1` 대형마트 · `CS2` 편의점 · `CE7` 카페 · `HP8` 병원 · `PM9` 약국 · `BK9` 은행 · `PO3` 공공기관 · `SC4` 학교 · `PS3` 어린이집·유치원). 주변 시설을 구하지 않았으면 빈 배열. 버스 정류장은 0곳이거나 정보가 없는 지역이면 빠진다 |
@@ -6671,7 +6751,7 @@ SH·GH 단지는 -507이 넣는다(GH는 공고 상세 지구 소재지, SH는 S
 
 ### 금액 고르기
 
-그 주택형 임대조건 행(A17 `rows[]` 중 `houseType`이 같은 행, 없으면 주택형이 없는 행)에서 고른다. 금액 값이 있는 행(`valueStatus: PRESENT`)만 본다.
+그 주택형 임대조건 행(A17 `rows[]` 중 `houseType`이 같은 행, 없으면 A15 `houseTypeKeys`의 키와 `houseTypeKey`가 같은 행(-799), 그것도 없으면 주택형이 없는 행)에서 고른다. 금액 값이 있는 행(`valueStatus: PRESENT`)만 본다.
 
 | 경우 | `rent` | `rentRange` | `rentConditional` |
 | --- | --- | --- | --- |

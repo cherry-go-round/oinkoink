@@ -53,6 +53,7 @@ class GlobalExceptionHandlerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @SuppressWarnings("LoggerInitializedWithForeignClass") // 테스트 대상 로거의 출력을 수집한다.
     private final Logger logger = (Logger)LoggerFactory.getLogger(ApiErrorLogger.class);
     private final Logger pageNotFoundLogger =
         (Logger)LoggerFactory.getLogger("org.springframework.web.servlet.PageNotFound");

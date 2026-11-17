@@ -82,7 +82,7 @@ public class RestrictionMatchService {
         var candidates = records.stream().map(matchRecord -> new SameNoticeDateRule.Candidate(
             matchRecord.applicationId(), matchRecord.record(), new SameNoticeDateRule.Facts(
                 matchRecord.facts().noticeDate(), matchRecord.facts().noticeDateConfirmed()),
-            findSameNoticeEvidence(matchRecord, "SAME_NOTICE_DATE"))).toList();
+            findSameNoticeEvidence(matchRecord))).toList();
         return toSameNoticeMatches(SameNoticeDateRule.pair(candidates), records);
     }
 
@@ -90,17 +90,16 @@ public class RestrictionMatchService {
         var candidates = records.stream().map(matchRecord -> new SameNoticeDateRule.Candidate(
             matchRecord.applicationId(), matchRecord.record(), new SameNoticeDateRule.Facts(
                 matchRecord.facts().noticeDate(), matchRecord.facts().noticeDateConfirmed()),
-            findSameNoticeEvidence(matchRecord, "SAME_NOTICE_DATE"))).toList();
+            findSameNoticeEvidence(matchRecord))).toList();
         var targetCandidate = new SameNoticeDateRule.Candidate(0, target.record(), new SameNoticeDateRule.Facts(
-            target.facts().noticeDate(), target.facts().noticeDateConfirmed()), findSameNoticeEvidence(target,
-                "SAME_NOTICE_DATE"));
+            target.facts().noticeDate(), target.facts().noticeDateConfirmed()), findSameNoticeEvidence(target));
         return toSameNoticeMatches(SameNoticeDateRule.pair(candidates, targetCandidate), records);
     }
 
     private static List<RestrictionMatch> toSameNoticeMatches(List<SameNoticeDateRule.Pairing> pairings,
         List<MatchRecord> records) {
         Map<Long, MatchRecord> byId = records.stream()
-            .collect(Collectors.toMap(MatchRecord::applicationId, Function.identity(), (first, next) -> first));
+            .collect(Collectors.toMap(MatchRecord::applicationId, Function.identity(), (first, _) -> first));
         return pairings.stream().map(pairing -> {
             MatchRecord record = Objects.requireNonNull(byId.get(pairing.applicationId()));
             var guidance = pairing.guidance();
@@ -128,7 +127,7 @@ public class RestrictionMatchService {
     private static List<RestrictionMatch> toNoticeMatches(List<ReserveReplacementRule.Pairing> pairings,
         List<MatchRecord> records, MatchRecord target) {
         Map<Long, MatchRecord> byId = records.stream()
-            .collect(Collectors.toMap(MatchRecord::applicationId, Function.identity(), (first, next) -> first));
+            .collect(Collectors.toMap(MatchRecord::applicationId, Function.identity(), (first, _) -> first));
         return pairings.stream().map(pairing -> {
             MatchRecord owner = pairing.evidenceApplicationId() == 0 ? target
                 : Objects.requireNonNull(byId.get(pairing.evidenceApplicationId()));
@@ -155,7 +154,7 @@ public class RestrictionMatchService {
     private static List<RestrictionMatch> toMatches(List<ReserveReplacementRule.Pairing> pairings,
         List<MatchRecord> records) {
         Map<Long, MatchRecord> byId = records.stream()
-            .collect(Collectors.toMap(MatchRecord::applicationId, Function.identity(), (first, next) -> first));
+            .collect(Collectors.toMap(MatchRecord::applicationId, Function.identity(), (first, _) -> first));
         return pairings.stream().map(pairing -> {
             MatchRecord owner = Objects.requireNonNull(byId.get(pairing.evidenceApplicationId()));
             return new RestrictionMatch(pairing.applicationId(), owner.sourceVersionId(), owner.ruleRevision(),
@@ -174,11 +173,10 @@ public class RestrictionMatchService {
         return null;
     }
 
-    private static SameNoticeDateRule.@Nullable Evidence findSameNoticeEvidence(MatchRecord matchRecord,
-        String code) {
+    private static SameNoticeDateRule.@Nullable Evidence findSameNoticeEvidence(MatchRecord matchRecord) {
         for (var source : matchRecord.restrictions()) {
             var rule = source.rule();
-            if (rule.codes().contains(code) && rule.validated() && !rule.evidenceClauseIds().isEmpty()) {
+            if (rule.codes().contains("SAME_NOTICE_DATE") && rule.validated() && !rule.evidenceClauseIds().isEmpty()) {
                 return new SameNoticeDateRule.Evidence(source.restrictionId(), rule.evidenceClauseIds(),
                     rule.conflict());
             }

@@ -2,9 +2,9 @@
 // 문구는 Jira -538 「11/09 화면 결정」·「11/10 카드 항목 결정」을 따른다.
 
 import { ApiError } from '@/api/apiError';
-import { getHouseTypeKey, listUnitFloorPlans } from '@/features/announcementDetail/floorPlans';
-import { formatWon, formatWonRange } from '@/features/announcementDetail/labels';
-import type { FloorPlanItem } from '@/features/announcementDetail/types';
+import { calculatePyeong } from '@/features/noticeDetail/areaUnit';
+import { getUnitDisplayName } from '@/features/noticeDetail/complexMap';
+import { formatWon, formatWonRange } from '@/features/noticeDetail/labels';
 import { getAsOfDate, getDayDiff } from '@/utils/date';
 
 import type { HouseLike, MoneyRange, SavedHouseItem } from './types';
@@ -82,42 +82,8 @@ export function getWorldCupRoundLabel(state: WorldCupState): string {
   return `${state.roundSize}강 · ${state.matchIndex + 1}/${state.matches.length}`;
 }
 
-/** 시작 버튼. 예: 「4강 시작하기」, 둘이면 「결승 시작하기」 */
-export function getWorldCupStartLabel(likeCount: number): string {
-  const roundSize = getBracketSize(likeCount);
-  return roundSize <= 2 ? '결승 시작하기' : `${roundSize}강 시작하기`;
-}
-
-/** 어필 한 마디에서 비교하는 생활환경(-538: 지하철역·버스 정류장·편의점·병원 가장 가까운 곳 거리). */
-const APPEAL_CODES = ['SW8', 'BUS', 'CS2', 'HP8'];
-
-function findNearestDistance(house: HouseLike, code: string): number | null {
-  return house.complex?.nearby.find((item) => item.code === code)?.nearestDistanceM ?? null;
-}
-
-/**
- * 어필 한 마디(A안, 템플릿). 두 주택의 같은 종류 가장 가까운 곳 거리를 비교해 이 주택이 가장 크게 이긴 항목 하나로
- * 「제가 지하철역이 300m 더 가까워요!」를 만든다. 이긴 항목이 없거나 한쪽 값이 없으면 null(말풍선 없음).
- * 비교 종류 이름은 모두 받침으로 끝나 「이」를 붙인다.
- */
-export function getAppealText(house: HouseLike, rival: HouseLike): string | null {
-  let best: { label: string; difference: number } | null = null;
-  for (const code of APPEAL_CODES) {
-    const mine = findNearestDistance(house, code);
-    const theirs = findNearestDistance(rival, code);
-    if (mine === null || theirs === null || mine >= theirs) {
-      continue;
-    }
-    const difference = Math.round(theirs - mine);
-    const label = house.complex?.nearby.find((item) => item.code === code)?.label;
-    if (label && difference > 0 && (best === null || difference > best.difference)) {
-      best = { label, difference };
-    }
-  }
-  return best
-    ? `제가 ${best.label}이 ${best.difference.toLocaleString('ko-KR')}m 더 가까워요!`
-    : null;
-}
+/** 시작 버튼. 찜 개수와 상관없이 「시작하기」다(11/13: 「8강 시작하기」처럼 회차를 쓰지 않는다). */
+export const WORLD_CUP_START_LABEL = '시작하기';
 
 export interface HouseRentText {
   deposit: string;
@@ -165,12 +131,18 @@ export function getHouseRentLine(house: HouseLike): string {
 }
 
 /**
- * 카드 제목 「단지 · 주택형」. 예: 「방화스카이포레 · 29㎡」, 「B04-1 · 16A」.
+ * 카드 제목 「단지 · 주택형」. 예: 「방화스카이포레 · 29㎡」, 「과천지식정보타운 S12블록 행복주택 B04-1 · 16A」.
+ * 단지는 화면 이름(`getUnitDisplayName`, -767)이라 코드뿐인 이름에는 F1이 이어 준 기관 단지명이 앞에 붙는다.
  * 찜 하나가 단지 × 주택형이라(-538 「11/09 결정」, Figma 09 04~04-3) 실제 전용면적이 아니라 주택형으로 가른다.
  * 실제 전용면적은 저장 확인의 「전용면적」 줄에 따로 보인다(-560).
  */
 export function getHouseTitle(house: HouseLike): string {
-  return `${house.name} · ${getHouseTypeLabel(house.houseType)}`;
+  return `${getHouseName(house)} · ${getHouseTypeLabel(house.houseType)}`;
+}
+
+/** 주택형 없이 단지 이름만. 찜 1개 팝업 한 줄에 쓴다(Figma 05-2 확정 `2311:21057`, -769) */
+export function getHouseName(house: HouseLike): string {
+  return getUnitDisplayName(house.name, house.complex?.name);
 }
 
 /** 주택형 표기. 숫자뿐이면(「29」) 「29㎡」, 그 밖(「26A」·「29S」)은 원문 그대로 */
@@ -178,30 +150,25 @@ function getHouseTypeLabel(houseType: string): string {
   return /^\d+(\.\d+)?$/.test(houseType) ? `${houseType}㎡` : houseType;
 }
 
-/**
- * 카드 사진 묶음에 넣을 평면도 한 장(-739, -608 FE 안내 5-1절). 주택 상세와 같은 규칙으로 이 모집단위 단지의 평면도를
- * 고르고(`listUnitFloorPlans`), 평면도에 단지 이름이 있으면 F1이 이어 준 단지(`complex.name`)와 같은 것만 남긴 뒤,
- * 주택형이 같은 첫 장이다. 주택형 없는 「단지 평면도」와 받지 못한 평면도(`imageUrl` 없음)는 쓰지 않는다.
- */
-export function findCardFloorPlan(
-  floorPlans: readonly FloorPlanItem[],
-  house: HouseLike,
-): FloorPlanItem | undefined {
-  let plans = listUnitFloorPlans(floorPlans, house.name);
-  const complexName = house.complex?.name;
-  if (complexName && plans.some((plan) => plan.complexName)) {
-    plans = plans.filter((plan) => plan.complexName === complexName);
-  }
-  const key = getHouseTypeKey(house.houseType);
-  return plans.find(
-    (plan) => plan.imageUrl && plan.houseType && getHouseTypeKey(plan.houseType) === key,
-  );
-}
-
 /** 제목 오른쪽 자치구. 「서울특별시 강서구」 → 「강서구」. 모르면 null */
 export function getHouseDistrict(house: HouseLike): string | null {
   const parts = house.regionLabel?.split(' ').filter(Boolean) ?? [];
   return parts.length > 1 ? parts[parts.length - 1] : (parts[0] ?? null);
+}
+
+/**
+ * 찜 1개 팝업의 주택 한 줄(-769). 「강동구 · 전용 36.71㎡ · 11평」. 값이 없는 칸은 뺀다.
+ * 찜(F1)에는 동이 없어 자치구까지만 쓴다.
+ */
+export function getHouseSummaryLine(house: HouseLike): string {
+  const area = house.exclusiveAreaM2;
+  return [
+    getHouseDistrict(house),
+    area !== null ? `전용 ${area}㎡` : null,
+    area !== null ? `${calculatePyeong(area)}평` : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(' · ');
 }
 
 /**

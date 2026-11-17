@@ -1,5 +1,6 @@
 // 출퇴근 경로 카드의 문장과 구간 막대 계산(-627). 화면 문장은 FE가 만든다(명세 A29 「화면 표시」).
 
+import type { TossfaceName } from '@/components/Tossface';
 import { colors } from '@/theme/colors';
 
 import type { CommuteLeg, MemberPlace, PlaceCandidate } from './types';
@@ -59,9 +60,29 @@ export function getInitialPlaceForm(
 /** 도보 구간 막대 색 */
 const WALK_COLOR = '#C5CAD1';
 
-/** 「직장까지 27분 걸려요」 */
+const MINUTES_PER_HOUR = 60;
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
+
+/**
+ * 걸리는 시간 글자(-752). 59분까지 「27분」, 60분부터 「1시간 44분」, 24시간부터 「1일 2시간 5분」.
+ * 0인 단위는 뺀다(「2시간」·「1일」·「1일 3시간」). 0분이면 「0분」.
+ */
+export function formatDuration(totalMinutes: number): string {
+  const minutes = Math.max(0, Math.round(totalMinutes));
+  const days = Math.floor(minutes / MINUTES_PER_DAY);
+  const hours = Math.floor((minutes % MINUTES_PER_DAY) / MINUTES_PER_HOUR);
+  const restMinutes = minutes % MINUTES_PER_HOUR;
+  const parts = [
+    days > 0 ? `${days}일` : null,
+    hours > 0 ? `${hours}시간` : null,
+    restMinutes > 0 ? `${restMinutes}분` : null,
+  ].filter((part): part is string => part !== null);
+  return parts.length > 0 ? parts.join(' ') : '0분';
+}
+
+/** 「직장까지 27분 걸려요」, 「직장까지 1시간 44분 걸려요」 */
 export function getRouteTitle(label: string, totalMinutes: number): string {
-  return `${label}까지 ${totalMinutes}분 걸려요`;
+  return `${label}까지 ${formatDuration(totalMinutes)} 걸려요`;
 }
 
 /** 「요금 1,550원」. 요금을 모르면(null) 줄을 숨기도록 null. */
@@ -73,9 +94,25 @@ export function getFareText(fare: number | null): string | null {
 export function getRouteSummary(transferCount: number | null, walkMinutes: number | null): string {
   const parts = [
     transferCount == null ? null : transferCount === 0 ? '환승 없음' : `환승 ${transferCount}회`,
-    walkMinutes == null ? null : `도보 ${walkMinutes}분`,
+    walkMinutes == null ? null : `도보 ${formatDuration(walkMinutes)}`,
   ];
   return parts.filter(Boolean).join(' · ');
+}
+
+/** 수단별 경로 타임라인 그림(토스페이스, Figma 제안 E `2184:457`) */
+const MODE_TOSSFACE: Record<string, TossfaceName> = {
+  WALK: 'walk',
+  SUBWAY: 'station',
+  BUS: 'bus',
+  TRAIN: 'train',
+  EXPRESSBUS: 'side-bus',
+  FERRY: 'ferry',
+  AIRPLANE: 'airplane',
+};
+
+/** 수단 그림 이름. 모르는 수단이면 null(그림 자리만 비운다) */
+export function getModeTossface(mode: string): TossfaceName | null {
+  return MODE_TOSSFACE[mode] ?? null;
 }
 
 /** 수단 이름. 모르는 값이면 「이동」 */
@@ -110,4 +147,21 @@ export function getLegColor(leg: CommuteLeg): string {
 /** 구간 막대 칸의 비율. 0분 구간도 보이게 1분으로 센다 */
 export function getLegWeight(leg: CommuteLeg): number {
   return Math.max(leg.minutes, 1);
+}
+
+/** 구간 막대 칸 안 시간 글자(Caption/11 Medium)의 폭 어림값(px). 숫자 7·한글 11·빈칸 3에 좌우 여유 8을 더한다 */
+export function getSegmentLabelWidth(label: string): number {
+  let width = 8;
+  for (const char of label) {
+    width += /\d/.test(char) ? 7 : char === ' ' ? 3 : 11;
+  }
+  return width;
+}
+
+/**
+ * 구간 막대 칸에 시간 글자를 넣을지. 칸 폭은 시간에 비례해 경로가 길면 좁아지므로, 글자가 다 들어갈 때만 넣고
+ * 아니면 색만 둔다(「1…」로 잘리지 않게, -788). 폭을 아직 모르면(0) 넣지 않는다
+ */
+export function canShowSegmentLabel(label: string, segmentWidth: number): boolean {
+  return segmentWidth >= getSegmentLabelWidth(label);
 }

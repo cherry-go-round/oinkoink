@@ -132,7 +132,7 @@ class _DocConverter:
     def add_doc(self, doc: LLMDocRequirement, doc_id: str) -> None:
         detail = self.load_detail(doc_id, doc.detail_json)
         method = doc.method.strip().upper()
-        if method == JudgmentMethod.SELF_CHECK:  # 자가 확인은 없앴다(-392)
+        if method == JudgmentMethod.SELF_CHECK:  # 자가 확인은 쓰지 않는다(-392)
             method = JudgmentMethod.UNSUPPORTED
             detail.setdefault("reason_text", doc.source_label)
         condition = None

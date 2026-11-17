@@ -115,8 +115,8 @@ class ProfileRowMapper {
     private @Nullable Map<String, Integer> readCounts(ResultSet rs) throws SQLException {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : catalog.getCountColumns().entrySet()) {
-            Integer count = rs.getObject(entry.getValue(), Integer.class);
-            if (count == null) {
+            int count = rs.getInt(entry.getValue());
+            if (rs.wasNull()) {
                 return null;
             }
             counts.put(entry.getKey(), count);

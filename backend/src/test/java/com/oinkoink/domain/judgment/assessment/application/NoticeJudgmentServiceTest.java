@@ -67,7 +67,6 @@ class NoticeJudgmentServiceTest {
     private final JsonMapper mapper = JudgmentJsonMapper.create();
     private JudgmentClient judgmentClient;
     private NoticeTrackQueryRepository noticeTrackQuery;
-    private MemberProfileQueryService memberProfiles;
     private MyTrackQueryRepository myTrackQuery;
     private MemberProfileSnapshotService profileReader;
     private NoticeJudgmentService service;
@@ -76,7 +75,7 @@ class NoticeJudgmentServiceTest {
     void setUp() {
         judgmentClient = mock(JudgmentClient.class);
         noticeTrackQuery = mock(NoticeTrackQueryRepository.class);
-        memberProfiles = mock(MemberProfileQueryService.class);
+        MemberProfileQueryService memberProfiles = mock(MemberProfileQueryService.class);
         myTrackQuery = mock(MyTrackQueryRepository.class);
         profileReader = mock(MemberProfileSnapshotService.class);
         when(memberProfiles.findInputVersion(MINSU)).thenReturn(Optional.of(7L));

@@ -1,4 +1,4 @@
-"""묶음 분류(P3 ①②)와 추출 단위 묶기(P4). 파이프라인 ver1.3, PoC 154 `poc_bundle.py`를 옮겼다.
+"""묶음 분류(P3 ①②)와 추출 단위 묶기(P4). 파이프라인 ver1.3.
 
 입력은 225가 만든 조항(공고문 + 같은 공고 버전의 Q&A·별표 문서)이고, LLM을 부르지 않는다.
 - 단위: 기호 2단계(SH ○, LH ■)까지를 경계로 한 제목 아래 글. 5쪽을 넘으면 쪼개고, 300자 미만
@@ -9,7 +9,7 @@
 - 참조(조건 묶음만): 공통 기준 절, 용어 정의, 같은 쪽 각주, 명시 참조(별표·붙임·Q&A·○쪽·
   "공고문(절 이름) 참고"). 데이터·안내 묶음에는 명시 참조만 붙인다. 못 찾은 명시 참조는
   `unresolved_refs`로 남기고, 그 말이 나온 조항을 근거로 쓴 규칙이 REF_UNRESOLVED가 된다.
-- 공통 기준 절은 따로 추출하지 않고 다른 조건 묶음의 참조로만 넣는다(154, 10/28 결정).
+- 공통 기준 절은 따로 추출하지 않고 다른 조건 묶음의 참조로만 넣는다(154).
 - 서류 목록 절은 `DOC-{묶음}`, 전환 기준·중복 제한·공고 행동 조항은 공고당 1개씩 `CONVERSION`·
   `DUPLICATE`·`ACTIONS` 묶음으로 따로 뽑는다(286).
 - 제목 낱말로 조건이 된 일정 표("■ 순위별 신청일정")는 `SCH-{묶음}`으로 데이터도 뽑는다(286).
@@ -168,6 +168,25 @@ _LAW_NOTICE_POINTER = re.compile(
 # (712). 기호 제목 + 짧은 이름 + 「*」·「※」 뒤 법령 인용이 줄 끝까지 가고, 기준은 그 아래에 있다
 _LAW_HEADING_NOTE_BEFORE = re.compile(r"^\s*[■□▪▫◆◇○●]\s*[^\n*※]{1,30}[*※]\s*[^\n*※]{0,60}$")
 _LAW_HEADING_NOTE_AFTER = re.compile(_LAW_CITE_TAIL + r"\s*(?:\n|$)")
+# ⑦ 인용 뒤 목마다 괄호 이름을 세워 풀어 씀: "…가목부터 마목, …카목에 해당하는 자 (가목) 「국민기초
+# 생활보장법」 … (나목) 국가유공자 …"(800 GH 다산메트로3 배점). ③의 「※ 가.」와 같은 꼴이다
+_LAW_ITEM_PAREN = re.compile(r"[(（]\s*가\s*목\s*[)）]")
+# ⑧ 소득·자산 기준을 법령 별표로 밝혔지만 같은 묶음에 그 금액표가 있음(800). 두 꼴만 본다.
+# 재계약·할증 안내(「별표 4호에 따른 본래 입주자격 요건으로 재계약 판단」)는 법령 내용이
+# 필요해 남긴다
+# - 제목 줄: 「■ 소득 및 자산 보유기준 * …별표3 제1호 나목, 차목에 해당하는 자」(LH 인제서화).
+#   제목에 소득·자산이 있고 목 목록 뒤 「에 해당하는 자」로 줄이 끝나며, 금액표가 있어야 한다
+# - 출생자녀 가산: 「[별표4]제3호사목에 따라 … 출생한 자녀가 있는 경우 … 소득기준 … 가산 비율을
+#   적용」(GH 다산). 표에 가산 칸(「+10%」)이 있어야 한다
+_LAW_INCOME_WORD = re.compile(r"소득|자산")
+_LAW_ITEM_LIST_TAIL = re.compile(
+    r"^(?:\s*의\s*\d+)?\s*[\]］]?\s*(?:제\s*\d+\s*호)?\s*[가-힣]\s*목(?:\s*[,·및]\s*[가-힣]\s*목)*"
+    r"\s*에\s*해당하는\s*(?:자|사람)\s*(?:\n|$)"
+)
+_LAW_BONUS_WORDS = (re.compile(r"가산"), re.compile(r"출생|자녀"), re.compile(r"소득"))
+_AMOUNT_TABLE_SIZE = re.compile(r"(\d)\s*인(?!\s*이상)")
+_AMOUNT_TABLE_WON = re.compile(r"\d{1,3}(?:,\d{3}){2,}")
+_AMOUNT_TABLE_BONUS = re.compile(r"\+\s*\d+\s*%")
 _SENTENCE_END = re.compile(r"다\s*\.")
 # 조항이 별표·붙임 자신의 제목으로 시작할 때 그 앞에 오는 글자(341): "[붙임1] 주택 소유여부…".
 # 같은 줄 앞부분만 본다. 목차 줄과 표 칸("| [ 붙임 4] …")도 자기 제목이다(512 40행)
@@ -209,6 +228,11 @@ _DOC_PROOF_TITLE = re.compile(r"증명서|확인서|입증|증빙")
 _DOC_HEAD_MAX_CHARS = 80
 _DOC_HEAD_AT = 30  # 빈칸 지운 머리 줄에서 서류 목록 제목이 시작하는 자리 상한
 _DOC_HEAD_TABLE_WITHIN = 3  # 머리 줄 뒤 이 조항 수 안에 표가 있어야 한다
+# 본문 문단 머리 줄은 뒤 목록 항목을 세지 않는다(806 LH 61190 「예비입주자 제출서류」
+# 뒤 「- …」 안내 8줄 다음에 표). 제목 머리 줄은 세는다(제주 청년매입
+# 「4 서류제출 대상자 접수서류 안내」 뒤 MyMy 그림 표)
+_DOC_HEAD_SKIP_AFTER = "paragraph"
+_DOC_HEAD_SKIPPED = "list"
 _DOC_HEAD_SUFFIX = "-H"
 # 머리 줄이 아닌 것: 주석 줄(「* 세대구성원의 범위를 확인하신 후 제출 서류 시 …」 LH 931), 서식 제목
 # (「심사서류제출 신청서」 SH 299476), 제출 방법·작성 안내(「■ 심사서류 제출방법」 SH 310650)
@@ -269,10 +293,12 @@ _ACTION = re.compile(
 )
 # 안내 절 안의 일정 줄: "■ 신청기간 : …", "○ 서류심사대상자 발표 : …", "입주대상자 선정안내 : …"
 # "- 발표일 : 2027. 1. 29.", "◦ 온라인(전자)계약 기간 : 2027. 2. 10. …"(487 SH 2차 행복 「◯ 당첨자
-# 발표」). 「계약기간 : 2년」 같은 임대 조건은 날짜가 바로 뒤에 와야 올린다
+# 발표」). 「계약기간 : 2년」 같은 임대 조건은 날짜가 바로 뒤에 와야 올린다. 절차 안내 절의
+# 「• 일정 : ‘26.10.19.(월) ~ 11.12.(목)」(812 익산)도 날짜가 바로 뒤에 와야 올린다
 _SCHEDULE_LINE = re.compile(
     r"^[\s■□○◯▶▷•\-]*(?:신청|접수|청약|모집)\s*(?:기간|일정|일시)\s*[:：]"
     r"|(?:발표|선정\s*안내)\s*[:：]"
+    r"|^[\s■□○◯▶▷•\-※]*일\s*정\s*[:：]\s*['‘’]?\d{2,4}\s*\.\s*\d{1,2}\s*\."
     r"|(?:발표\s*일|계약\s*(?:체결\s*)?(?:기간|일정|일시))\s*[:：]\s*['‘’]?\d{2,4}\s*\.\s*\d{1,2}\s*\.",
     re.MULTILINE,
 )
@@ -441,7 +467,7 @@ def build_bundles(
             bundle, index, titles, title_runs, definitions, own_text, notice.document_kind
         )
         bundles.append(bundle)
-    _mark_skips(bundles, titles)
+    _mark_skips(bundles)
     for bundle in image_only:
         bundle.skip_reason = "이미지뿐인 묶음(S15P31A303-656)"
     _promote_schedule_guides(bundles, index)
@@ -697,9 +723,10 @@ def _build_doc_bundles(
 def _list_doc_head_tail(bundle: Bundle, index: _Index) -> list[str] | None:
     """서류 목록 머리 줄부터 묶음 끝까지의 조항. 없으면 None.
 
-    머리 줄은 짧고 앞부분에 서류 목록 제목이 있으며, 바로 뒤 몇 조항 안에 표가 있다. 뒤 조항에
-    서류 이름이 여럿 나올 때만 본다. 서식 절은 보지 않는다. 유의사항 문장(「제출서류 미비 시 …」)이
-    머리 줄로 잡히지 않게 한다.
+    머리 줄은 짧고 앞부분에 서류 목록 제목이 있으며, 바로 뒤 몇 조항 안에 표가 있다. 머리 줄이
+    본문 문단이면 그 사이의 목록 항목은 세지 않는다(806). 뒤 조항에 서류 이름이 여럿 나올 때만
+    본다. 서식 절은 보지 않는다. 유의사항 문장(「제출서류 미비 시 …」)이 머리 줄로 잡히지 않게
+    한다.
     """
     if not bundle.section_path or _is_form_title(bundle.section_path[-1]):
         return None
@@ -713,7 +740,10 @@ def _list_doc_head_tail(bundle: Bundle, index: _Index) -> list[str] | None:
         if _DOC_HEAD_NOTE.match(compact) or _DOC_HEAD_NOT_LIST.match(rest):
             continue
         tail = bundle.clause_ids[n:]
-        near = tail[1 : 1 + _DOC_HEAD_TABLE_WITHIN]
+        after = tail[1:]
+        if index.extras[clause_id].category == _DOC_HEAD_SKIP_AFTER:
+            after = [cid for cid in after if index.extras[cid].category != _DOC_HEAD_SKIPPED]
+        near = after[:_DOC_HEAD_TABLE_WITHIN]
         if not any(index.extras[cid].category == "table" for cid in near):
             continue
         names = "\n".join(
@@ -1132,11 +1162,14 @@ def _attach_references(
             if not found:
                 bundle.unresolved_refs.append(UnresolvedRef(kind, target, why, source_id))
     sources = {*bundle.clause_ids, *(a.clause_id for a in bundle.attachments)}
-    bundle.law_ref_clause_ids = frozenset(
-        clause_id
+    texts = {
+        clause_id: clause.text
         for clause_id, clause in index.clauses.items()
-        if (clause_id in sources or clause.parent_clause_id in sources)
-        and _cites_law_appendix(clause.text)
+        if clause_id in sources or clause.parent_clause_id in sources
+    }
+    tables = _find_amount_tables(texts.values())
+    bundle.law_ref_clause_ids = frozenset(
+        clause_id for clause_id, text in texts.items() if _cites_law_appendix(text, tables)
     )
 
 
@@ -1226,27 +1259,62 @@ def _looks_like_title_line(text: str) -> bool:
     )
 
 
-def _cites_law_appendix(text: str) -> bool:
-    """법령 내용을 위임한 별표 인용이 하나라도 있으면 참(341). 출처 표기만 있으면 거짓(412)."""
+def _cites_law_appendix(text: str, tables: Sequence[str] = ()) -> bool:
+    """법령 내용을 위임한 별표 인용이 하나라도 있으면 참(341). 출처 표기만 있으면 거짓(412).
+
+    `tables`는 같은 묶음의 금액표 글이다(800 ⑧).
+    """
     return any(
-        _LAW_BEFORE_APPENDIX.search(text[: m.start()]) and not _is_law_source_note(text, m)
+        _LAW_BEFORE_APPENDIX.search(text[: m.start()]) and not _is_law_source_note(text, m, tables)
         for m in _APPENDIX.finditer(text)
     )
 
 
-def _is_law_source_note(text: str, match: re.Match[str]) -> bool:
-    """기준이 공고에 적혀 있고 별표는 출처로만 적었는지(412 ①~④, 656 ⑤, 712 ⑥, 상수 주석 참고)."""
+def _is_law_source_note(text: str, match: re.Match[str], tables: Sequence[str] = ()) -> bool:
+    """기준이 공고에 적혀 있고 별표는 출처로만 적었는지(412 ①~④, 656 ⑤, 712 ⑥, 800 ⑦·⑧)."""
     before, after = text[: match.start()], text[match.end() :]
     if _LAW_OPEN_PAREN.search(before) and _LAW_CLOSE_PAREN.match(after):
         return True
-    if _LAW_NAMED_ITEM.match(after) or _LAW_ITEM_FOOTNOTE.search(after):
+    if (
+        _LAW_NAMED_ITEM.match(after)
+        or _LAW_ITEM_FOOTNOTE.search(after)
+        or _LAW_ITEM_PAREN.search(after)
+    ):
         return True
     line = before[before.rfind("\n") + 1 :]
     if _LAW_HEADING_NOTE_BEFORE.match(line) and _LAW_HEADING_NOTE_AFTER.match(after):
         return True
     end = _SENTENCE_END.search(after)
     sentence = after[: end.start()] if end else after
-    return bool(_LAW_SECTION_POINTER.search(sentence) or _LAW_NOTICE_POINTER.search(sentence))
+    if _LAW_SECTION_POINTER.search(sentence) or _LAW_NOTICE_POINTER.search(sentence):
+        return True
+    return _is_income_note_with_table(line, after, sentence, tables)
+
+
+def _is_income_note_with_table(line: str, after: str, sentence: str, tables: Sequence[str]) -> bool:
+    """⑧: 소득·자산 제목 줄의 목 목록이나 출생자녀 가산 문장이고, 묶음에 맞는 금액표가 있는지."""
+    if not tables:
+        return False
+    if (
+        _LAW_HEADING_NOTE_BEFORE.match(line)
+        and _LAW_INCOME_WORD.search(line)
+        and _LAW_ITEM_LIST_TAIL.match(after)
+    ):
+        return True
+    context = line + sentence
+    return all(word.search(context) for word in _LAW_BONUS_WORDS) and any(
+        _AMOUNT_TABLE_BONUS.search(table) for table in tables
+    )
+
+
+def _find_amount_tables(texts: Iterable[str]) -> list[str]:
+    """가구원 수가 둘 이상이고 원 단위 금액이 둘 이상 적힌 조항(800 ⑧의 금액표)."""
+    return [
+        text
+        for text in texts
+        if len(set(_AMOUNT_TABLE_SIZE.findall(text))) >= 2
+        and len(_AMOUNT_TABLE_WON.findall(text)) >= 2
+    ]
 
 
 def _find_explicit_refs(text: str) -> list[tuple[str, str]]:
@@ -1464,7 +1532,7 @@ def _split_long_data(bundles: list[Bundle], index: _Index) -> list[Bundle]:
     return result
 
 
-def _mark_skips(bundles: list[Bundle], titles: dict[str, list[str]]) -> None:
+def _mark_skips(bundles: list[Bundle]) -> None:
     """추출하지 않는 묶음에 이유를 단다. 데이터 묶음은 일정·임대조건·공급 절만 뽑는다(230)."""
     for bundle in bundles:
         if bundle.clause_kind == ClauseKind.DATA:

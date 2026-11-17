@@ -9,6 +9,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchService.RestrictionMatch;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.dto.response.MultipleApplicationGuidanceResponse.Item;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Guidance;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.multipleapplication.MultipleApplicationRule.Label;
@@ -25,7 +26,7 @@ class MultipleApplicationGuidanceAssemblerTest {
 
         var response = MultipleApplicationGuidanceAssembler.toResponse(List.of(moveIn, replaced), Map.of());
 
-        assertThat(response.items()).extracting(item -> item.restrictionCode())
+        assertThat(response.items()).extracting(Item::restrictionCode)
             .containsExactly("RESERVE_REPLACED", "MOVE_IN_CLEAR");
     }
 

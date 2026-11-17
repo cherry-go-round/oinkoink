@@ -1,8 +1,8 @@
 import {
-  getAnnouncementPath,
+  getNoticePath,
   getNoticeIdFromKakaoLink,
   setPendingSharedNoticeId,
-} from '@/features/announcementDetail/sharedNoticeLink';
+} from '@/features/noticeDetail/sharedNoticeLink';
 import { KAKAO_CALLBACK_PATH } from '@/features/auth/kakaoAuthorization';
 
 /**
@@ -23,7 +23,7 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
         return '/';
       }
       setPendingSharedNoticeId(sharedNoticeId);
-      return getAnnouncementPath(sharedNoticeId);
+      return getNoticePath(sharedNoticeId);
     }
     return path;
   } catch {

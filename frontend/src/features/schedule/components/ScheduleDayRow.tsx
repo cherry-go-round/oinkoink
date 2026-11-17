@@ -35,7 +35,7 @@ const EMPTY_APPLICATION_IDS: ReadonlyMap<string, string> = new Map();
 
 /**
  * 그날 일정 줄 하나(Figma M6-b). 홈 공고 일정과 일정 탭 그날 카드가 같이 쓴다.
- * 누르면 내 신청은 신청 상세(서류 제출은 서류 체크), 관심 지역 공고는 공고 상세로 간다.
+ * 누르면 내 신청은 공고 상세 일정 탭(서류 제출은 할 일 화면 「서류」 탭), 관심 지역 공고는 공고 상세로 간다.
  */
 export function ScheduleDayRow({
   item,

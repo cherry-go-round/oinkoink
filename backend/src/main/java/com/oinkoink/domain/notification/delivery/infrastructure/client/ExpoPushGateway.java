@@ -32,7 +32,7 @@ public class ExpoPushGateway implements PushGateway {
 
     @Override
     public Result send(String token, PushNotification notification) {
-        Map<String, Object> data = new HashMap<>();
+        Map<String, @Nullable Object> data = new HashMap<>();
         data.put("version", 1);
         data.put("type", notification.type().name());
         data.put("applicationId", notification.applicationId());
@@ -69,14 +69,14 @@ public class ExpoPushGateway implements PushGateway {
             if (result.isMissingNode() || result.isNull()) {
                 return new Result(receiptId == null ? Status.RETRY : Status.PENDING, "MISSING_RESULT");
             }
-            if ("ok".equals(result.path("status").asText())) {
+            if ("ok".equals(result.path("status").asString())) {
                 if (receiptId != null) {
                     return new Result(Status.DELIVERED, "OK");
                 }
-                String id = result.path("id").asText("");
+                String id = result.path("id").asString("");
                 return id.isBlank() ? new Result(Status.RETRY, "MISSING_TICKET") : new Result(Status.ACCEPTED, id);
             }
-            String error = result.path("details").path("error").asText("");
+            String error = result.path("details").path("error").asString("");
             return switch (error) {
                 case "DeviceNotRegistered" -> new Result(Status.INVALID_DEVICE, error);
                 case "MessageRateExceeded" -> new Result(Status.RETRY, error);

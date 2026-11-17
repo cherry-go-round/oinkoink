@@ -10,11 +10,12 @@ interface PdfViewerCommandsOptions {
   pdfData: string | ArrayBuffer | null;
   pageIndex: number;
   highlight: PdfHighlight | null;
-  highlightColor: string;
+  /** 해당 부분 밖을 가릴지(「전체 보기」로 끈다) */
+  isSpotlightOn: boolean;
 }
 
 /**
- * 뷰어가 준비되고 PDF를 읽으면 open을 한 번 보내고, 그 뒤로는 바뀐 것만 focus·color로 보낸다.
+ * 뷰어가 준비되고 PDF를 읽으면 open을 한 번 보내고, 그 뒤로는 바뀐 것만 focus·spotlight로 보낸다.
  * 앱(WebView)과 웹(iframe)의 PdfViewer가 같이 쓴다.
  */
 export function usePdfViewerCommands({
@@ -23,11 +24,11 @@ export function usePdfViewerCommands({
   pdfData,
   pageIndex,
   highlight,
-  highlightColor,
+  isSpotlightOn,
 }: PdfViewerCommandsOptions) {
   const isOpenedRef = useRef(false);
 
-  // focus·color 효과를 open 효과보다 먼저 둔다. open을 보낸 렌더에서 같은 내용을 한 번 더 보내지 않게 하기 위해서다.
+  // focus·spotlight 효과를 open 효과보다 먼저 둔다. open을 보낸 렌더에서 같은 내용을 한 번 더 보내지 않게 하기 위해서다.
   useEffect(() => {
     if (isOpenedRef.current) {
       sendCommand({ type: 'focus', pageIndex, highlight });
@@ -36,15 +37,15 @@ export function usePdfViewerCommands({
 
   useEffect(() => {
     if (isOpenedRef.current) {
-      sendCommand({ type: 'color', color: highlightColor });
+      sendCommand({ type: 'spotlight', isOn: isSpotlightOn });
     }
-  }, [sendCommand, highlightColor]);
+  }, [sendCommand, isSpotlightOn]);
 
   useEffect(() => {
     if (!isViewerReady || pdfData === null || isOpenedRef.current) {
       return;
     }
     isOpenedRef.current = true;
-    sendCommand({ type: 'open', data: pdfData, pageIndex, highlight, color: highlightColor });
-  }, [sendCommand, isViewerReady, pdfData, pageIndex, highlight, highlightColor]);
+    sendCommand({ type: 'open', data: pdfData, pageIndex, highlight, isSpotlightOn });
+  }, [sendCommand, isViewerReady, pdfData, pageIndex, highlight, isSpotlightOn]);
 }

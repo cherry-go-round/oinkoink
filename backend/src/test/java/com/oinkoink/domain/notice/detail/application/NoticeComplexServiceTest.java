@@ -2,9 +2,8 @@ package com.oinkoink.domain.notice.detail.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.OffsetDateTime;
@@ -45,25 +44,43 @@ class NoticeComplexServiceTest {
         NearbyPlace station = new NearbyPlace("논현역", 246, 37.40, 126.72);
         Nearby nearby = new Nearby(1000, List.of(new NearbyCategory("SW8", "지하철역", null, 1, List.of(station))));
         when(complexQuery.findComplexes(VERSION_ID)).thenReturn(List.of(
-            new NoticeComplex("인천논현3단지", "인천광역시 남동구 논현로 45", new Coordinates(37.4, 126.72), 1094,
+            new NoticeComplex(0, "인천논현3단지", "인천광역시 남동구 논현로 45", new Coordinates(37.4, 126.72), 1094,
                 "2006.04", nearby),
-            new NoticeComplex("찾지 못한 단지", "부산광역시 사상구 모라동 656-6", null, null, null, null)));
+            new NoticeComplex(1, "찾지 못한 단지", "부산광역시 사상구 모라동 656-6", null, null, null, null)));
 
         NoticeComplexesResponse response = service.getComplexes("N-LH-1");
 
         assertThat(response.noticeId()).isEqualTo("N-LH-1");
-        Complex located = response.complexes().get(0);
+        Complex located = response.complexes().getFirst();
         assertThat(located.latitude()).isEqualTo(37.4);
         assertThat(located.nearby()).isNotNull();
-        assertThat(located.nearby().categories().get(0).places().get(0).distanceM()).isEqualTo(246);
+        assertThat(located.nearby().categories().getFirst().places().getFirst().distanceM()).isEqualTo(246);
         Complex missing = response.complexes().get(1);
         assertThat(missing.latitude()).isNull();
         assertThat(missing.longitude()).isNull();
         assertThat(missing.nearby()).isNull();
         assertThat(missing.address()).isEqualTo("부산광역시 사상구 모라동 656-6");
-        // 단지가 둘이면 어느 단지 사진인지 몰라 고르지 않는다
+        assertThat(response.complexes()).extracting(Complex::complexIndex).containsExactly(0, 1);
+        // 단지명이 붙은 이미지가 없으면 단지가 둘일 때 사진을 고르지 않는다
         assertThat(response.complexes()).allSatisfy(complex -> assertThat(complex.photo()).isNull());
-        verify(complexQuery, never()).findComplexImages(VERSION_ID);
+    }
+
+    @Test
+    void severalComplexesGetPhotosFromImagesOfTheSameName() {
+        when(noticeQuery.findCurrentVersion("N-LH-6")).thenReturn(Optional.of(version()));
+        when(complexQuery.findComplexes(VERSION_ID)).thenReturn(List.of(
+            new NoticeComplex(0, "화성동탄2 A4-1블록 행복주택", null, null, null, null, null),
+            new NoticeComplex(1, "화성동탄2 A-53블록 행복주택", null, null, null, null, null)));
+        when(complexQuery.findComplexImages(VERSION_ID)).thenReturn(List.of(
+            new ComplexImage("DOC-a53", "전경사진", "raw/a53.jpg", "화성동탄2 A-53블록 행복주택"),
+            new ComplexImage("DOC-a41", "단지조감도", "raw/a41.jpg", "화성동탄2 A4-1블록 행복주택"),
+            new ComplexImage("DOC-none", "전경사진", "raw/none.jpg", null)));
+        when(signer.sign(anyString())).thenReturn(Optional.empty());
+
+        List<Complex> complexes = service.getComplexes("N-LH-6").complexes();
+
+        assertThat(complexes).extracting(complex -> complex.photo() == null ? null : complex.photo().fileId())
+            .containsExactly("DOC-a41", "DOC-a53");
     }
 
     @Test
@@ -71,13 +88,13 @@ class NoticeComplexServiceTest {
         when(noticeQuery.findCurrentVersion("N-LH-3")).thenReturn(Optional.of(version()));
         when(complexQuery.findComplexes(VERSION_ID)).thenReturn(List.of(complex("과천 S12")));
         when(complexQuery.findComplexImages(VERSION_ID)).thenReturn(List.of(
-            new ComplexImage("DOC-plan", "단지배치도", "raw/plan.jpg"),
-            new ComplexImage("DOC-bird", "단지조감도", "raw/bird.jpg"),
-            new ComplexImage("DOC-view", "전경사진", "raw/view.jpg")));
+            new ComplexImage("DOC-plan", "단지배치도", "raw/plan.jpg", null),
+            new ComplexImage("DOC-bird", "단지조감도", "raw/bird.jpg", null),
+            new ComplexImage("DOC-view", "전경사진", "raw/view.jpg", null)));
         OffsetDateTime expiresAt = OffsetDateTime.parse("2026-11-12T10:05:00+09:00");
         when(signer.sign("raw/view.jpg")).thenReturn(Optional.of(new SignedUrl("https://s3/raw/view.jpg", expiresAt)));
 
-        NoticeComplexesResponse.Photo photo = service.getComplexes("N-LH-3").complexes().get(0).photo();
+        NoticeComplexesResponse.Photo photo = service.getComplexes("N-LH-3").complexes().getFirst().photo();
 
         assertThat(photo).isNotNull();
         assertThat(photo.fileId()).isEqualTo("DOC-view");
@@ -91,9 +108,9 @@ class NoticeComplexServiceTest {
         when(noticeQuery.findCurrentVersion("N-LH-4")).thenReturn(Optional.of(version()));
         when(complexQuery.findComplexes(VERSION_ID)).thenReturn(List.of(complex("정선사북")));
         when(complexQuery.findComplexImages(VERSION_ID)).thenReturn(List.of(
-            new ComplexImage("DOC-plan", "평면도", "raw/plan.jpg")));
+            new ComplexImage("DOC-plan", "평면도", "raw/plan.jpg", null)));
 
-        assertThat(service.getComplexes("N-LH-4").complexes().get(0).photo()).isNull();
+        assertThat(service.getComplexes("N-LH-4").complexes().getFirst().photo()).isNull();
     }
 
     @Test
@@ -101,10 +118,10 @@ class NoticeComplexServiceTest {
         when(noticeQuery.findCurrentVersion("N-LH-5")).thenReturn(Optional.of(version()));
         when(complexQuery.findComplexes(VERSION_ID)).thenReturn(List.of(complex("과천 S12")));
         when(complexQuery.findComplexImages(VERSION_ID)).thenReturn(List.of(
-            new ComplexImage("DOC-bird", "단지조감도", "raw/bird.jpg")));
+            new ComplexImage("DOC-bird", "단지조감도", "raw/bird.jpg", null)));
         when(signer.sign("raw/bird.jpg")).thenReturn(Optional.empty());
 
-        NoticeComplexesResponse.Photo photo = service.getComplexes("N-LH-5").complexes().get(0).photo();
+        NoticeComplexesResponse.Photo photo = service.getComplexes("N-LH-5").complexes().getFirst().photo();
 
         assertThat(photo).isNotNull();
         assertThat(photo.fileId()).isEqualTo("DOC-bird");
@@ -129,7 +146,7 @@ class NoticeComplexServiceTest {
     }
 
     private static NoticeComplex complex(String name) {
-        return new NoticeComplex(name, null, null, null, null, null);
+        return new NoticeComplex(0, name, null, null, null, null, null);
     }
 
     private static NoticeVersion version() {

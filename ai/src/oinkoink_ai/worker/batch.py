@@ -89,6 +89,7 @@ from oinkoink_ai.store.collect_store import (
     list_supply_type_mappings,
     update_post_status,
 )
+from oinkoink_ai.store.complex_links import save_complex_links
 from oinkoink_ai.store.jobs import BatchJob, finish_batch_job
 from oinkoink_ai.store.notice_store import (
     SavedRevision,
@@ -96,6 +97,7 @@ from oinkoink_ai.store.notice_store import (
     save_notice_revision,
 )
 from oinkoink_ai.store.rows import KST
+from oinkoink_ai.store.source_response_store import save_source_responses
 from oinkoink_ai.worker.complexes import (
     update_house_complexes,
     update_notice_complexes,
@@ -375,6 +377,9 @@ def _save_complexes(
     counts: Counter[str],
 ) -> None:
     try:
+        if notice.source_responses:  # 기관 API 응답 원본(783)
+            with connect() as conn:
+                save_source_responses(conn, notice_version_id, notice.source_responses)
         if notice.complexes:
             found = update_notice_complexes(connect, geo, notice_version_id, notice.complexes)
             found["buildings"] = len(notice.complexes)
@@ -393,6 +398,28 @@ def _save_complexes(
     if found["buildings"]:
         counts["complexes"] += found["buildings"]
         counts["complexes_located"] += found["located"]
+    # SH 단지(507·814)도 저장했으면 잇는다. 매입임대 주택목록 건물(506)은 잇지 않는다
+    if notice.complexes or (notice.agency is Agency.SH and found["buildings"]):
+        _save_complex_links(notice_version_id, connect, counts)
+
+
+def _save_complex_links(
+    notice_version_id: str, connect: OpenConnection, counts: Counter[str]
+) -> None:
+    """단지를 저장한 뒤 공개 차수의 모집단위·주택형을 단지에 잇는다(784).
+
+    실패해도 공고 처리는 그대로다.
+    """
+    try:
+        with connect() as conn:
+            summary = save_complex_links(conn, notice_version_id)
+    except Exception as error:  # 연결은 부가 정보라 공고 처리 결과를 바꾸지 않는다
+        counts["complex_link_failed"] += 1
+        logger.exception("%s 단지 연결 실패 (%s)", notice_version_id, type(error).__name__)
+        return
+    if summary is not None:
+        counts["complex_unit_links"] += len(summary.unit_links)
+        counts["complex_house_type_links"] += len(summary.house_type_links)
 
 
 def _save_floor_plans(
@@ -774,6 +801,7 @@ def _build_extra_documents(notice: CollectedNotice, version_id: str) -> list[Doc
                 source_url=file.source_url,
                 s3_key=file.s3_key,
                 content_hash=file.content_hash,
+                complex_name=file.complex_name,  # 단지 이미지가 속한 단지(783)
                 collected_at=notice.collected_at,
             ),
         )

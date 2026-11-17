@@ -1,5 +1,5 @@
 // 공고별 찜 F1~F3(-593)·저장한 주택 F4~F6(-594) mock. 앱이 켜져 있는 동안 메모리에 저장한다.
-// 주택은 공고 상세 주택 탭 mock(A15·A17, features/announcementDetail/mocks.ts)과 같은 모집단위·주택형을 쓴다.
+// 주택은 공고 상세 주택 탭 mock(A15·A17, features/noticeDetail/mocks.ts)과 같은 모집단위·주택형을 쓴다.
 // mock 주택은 공고마다 같아서 찜은 공고를 나누지 않고, 저장한 주택만 공고마다 하나씩 둔다.
 
 import { ApiError } from '@/api/apiError';
@@ -7,7 +7,9 @@ import {
   findMockRecruitUnits,
   findMockRentConditions,
   findMockSummary,
-} from '@/features/announcementDetail/mocks';
+  MOCK_SAVED_CLOSED_NOTICE_ID,
+  MOCK_SAVED_UPCOMING_NOTICE_ID,
+} from '@/features/noticeDetail/mocks';
 import { getAsOfDate, shiftDate } from '@/utils/date';
 
 import type {
@@ -35,15 +37,24 @@ interface MockSavedState {
 // 「찜할 수 없는 주택형」(F2 404). 화면이 주택형을 받은 뒤 재추출 등으로 배정이 사라진 경우를 흉내 낸다.
 const UNAVAILABLE_HOUSE_TYPES = new Set(['unit-guri-a1|59B']);
 
-// 공고 상세 mock 공고(gh-dasan-happy)에 수원광교 21A를 찜·저장해 둔다. 공고 상세 06·신청 관리 저장됨 카드와
+// 공고 상세 mock 공고(gh-dasan-happy)에 수원광교 21A를 찜·저장해 둔다. 공고 상세 06·신청 관리 신청 전 카드와
 // 찜을 풀 때 확인 창을 바로 볼 수 있다.
 const SEEDED_NOTICE_ID = 'gh-dasan-happy';
 
 let mockLikes: MockLikeState[] = [
   { recruitUnitId: 'unit-suwon', houseType: '21A', likedAt: '2026-11-10T10:00:00+09:00' },
 ];
+// 신청 관리 「신청 전」 탭에서 접수 전·접수 중·마감 세 카드를 함께 볼 수 있게 두 공고를 더 둔다(-795).
 const mockSavedHouses = new Map<string, MockSavedState>([
+  [
+    MOCK_SAVED_UPCOMING_NOTICE_ID,
+    { likeKey: 'unit-suwon|21A', savedAt: '2026-11-09T10:05:00+09:00' },
+  ],
   [SEEDED_NOTICE_ID, { likeKey: 'unit-suwon|21A', savedAt: '2026-11-10T10:05:00+09:00' }],
+  [
+    MOCK_SAVED_CLOSED_NOTICE_ID,
+    { likeKey: 'unit-suwon|21A', savedAt: '2026-11-11T10:05:00+09:00' },
+  ],
 ]);
 
 function createNearby(
@@ -262,14 +273,17 @@ export function listMockSavedHouses(): SavedHousesResponse {
         recruitUnitId,
         houseType,
         savedAt: saved.savedAt,
-        nextSchedule: {
-          event: 'APPLY',
-          point: 'END',
-          sourceLabel: '청약 접수',
-          dateStatus: 'FIXED',
-          date: shiftDate(today, 12),
-          time: '17:00',
-        },
+        nextSchedule:
+          summary.receipt.status === 'CLOSED'
+            ? null
+            : {
+                event: 'APPLY',
+                point: 'END',
+                sourceLabel: '청약 접수',
+                dateStatus: 'FIXED',
+                date: shiftDate(today, 12),
+                time: '17:00',
+              },
       };
     }),
   };

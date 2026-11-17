@@ -220,7 +220,7 @@ class DocumentCheckReconcileIntegrationTest {
             select rule_revision, preparation_state, is_current from housing.preparation_item
             where housing_application_record_id = :application order by rule_revision
             """).param("application", APPLICATION)
-            .query((row, index) -> tuple(row.getInt(1), row.getString(2), row.getBoolean(3))).list();
+            .query((row, _) -> tuple(row.getInt(1), row.getString(2), row.getBoolean(3))).list();
     }
 
     private long countCheckRows() {

@@ -20,7 +20,7 @@ export function PdfViewer({
   source,
   pageIndex,
   highlight,
-  highlightColor,
+  isSpotlightOn,
   onLoad,
   onPageChange,
   onError,
@@ -32,8 +32,7 @@ export function PdfViewer({
     () =>
       getPdfViewerHtml({
         backgroundColor: colors.bgSubtle,
-        labelColor: colors.textAccent,
-        labelTextColor: colors.textInverse,
+        dimColor: colors.documentDim,
       }),
     [],
   );
@@ -94,7 +93,7 @@ export function PdfViewer({
     pdfData,
     pageIndex,
     highlight,
-    highlightColor,
+    isSpotlightOn,
   });
 
   return (

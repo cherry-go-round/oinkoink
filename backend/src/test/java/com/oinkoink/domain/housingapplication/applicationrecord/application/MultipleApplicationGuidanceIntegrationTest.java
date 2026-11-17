@@ -197,7 +197,10 @@ class MultipleApplicationGuidanceIntegrationTest {
         var items = home.findApplications(OWNER).items();
 
         assertThat(items).filteredOn(item -> item.applicationId().equals(JEJU_ID)).singleElement()
-            .satisfies(item -> assertThat(item.multipleApplicationNotice().restrictionId()).isEqualTo("dx-jeju"));
+            .satisfies(item -> {
+                assertThat(item.multipleApplicationNotice()).isNotNull();
+                assertThat(item.multipleApplicationNotice().restrictionId()).isEqualTo("dx-jeju");
+            });
         assertThat(items).filteredOn(item -> !item.applicationId().equals(JEJU_ID))
             .isNotEmpty().allSatisfy(item -> assertThat(item.multipleApplicationNotice()).isNull());
         assertThat(wiredNotices.findActiveNotices(OWNER).totalCount()).isEqualTo(1);
@@ -329,10 +332,13 @@ class MultipleApplicationGuidanceIntegrationTest {
     private void newVersion(long id, int number, String sourceId) {
         jdbc.update("""
             insert into housing.notice_version overriding system value
-            select (jsonb_populate_record(null::housing.notice_version,to_jsonb(v) ||
+            select copied.*
+            from housing.notice_version v
+            cross join lateral jsonb_populate_record(null::housing.notice_version,to_jsonb(v) ||
                 jsonb_build_object('notice_version_id',cast(? as bigint),'version_no',cast(? as integer),
-                    'source_notice_version_id',cast(? as text),'previous_version_id',900001,'rule_revision',null))).*
-            from housing.notice_version v where notice_version_id=900001
+                    'source_notice_version_id',cast(? as text),'previous_version_id',900001,
+                    'rule_revision',null)) copied
+            where v.notice_version_id=900001
             """, id, number, sourceId);
         jdbc.update("""
             insert into housing.notice_document

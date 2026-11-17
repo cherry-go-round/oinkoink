@@ -18,7 +18,8 @@ final class NoticeDetailExamples {
     static final String RECRUIT_UNITS = """
         {"success":true,"data":{"noticeId":"N-SH428","supplyFrame":"COMPLEX","trackId":null,"totalUnitCount":2,
         "units":[{"recruitUnitId":"RU-SH428-gangdong-11","recruitGroup":null,"unitKind":"COMPLEX",
-        "name":"강동리엔파크 11단지","regionLabel":"서울특별시 강동구","houseCount":9,"houseTypes":["29S"],"areaRange":null,
+        "name":"강동리엔파크 11단지","regionLabel":"서울특별시 강동구","houseCount":9,"houseTypes":["29S"],"houseTypeKeys":{},
+        "areaRange":null,
         "depositRange":{"min":84960000,"max":84960000},"monthlyRentRange":{"min":340000,"max":340000},
         "rentStatus":"PRESENT","rentConditional":true,"houseListPublic":null,"supportLimitMax":null}]}}
         """;
@@ -37,7 +38,8 @@ final class NoticeDetailExamples {
     static final String RENT_CONDITIONS = """
         {"success":true,"data":{"noticeId":"N-SH428","noticeDate":"2026-08-28",
         "recruitUnitId":"RU-SH428-gangdong-11","trackId":null,"supplyFrame":"COMPLEX","rows":[
-        {"rentConditionId":"RC-SH428-02","attachKind":"HOUSE_TYPE","houseType":"29","house":null,"trackId":null,
+        {"rentConditionId":"RC-SH428-02","attachKind":"HOUSE_TYPE","houseType":"29","houseTypeKey":null,"house":null,
+        "trackId":null,
         "condition":{"key":"INCOME=PRESENT","appliesToMe":null,"missingFields":[]},
         "rentStructure":"DEPOSIT_MONTHLY","valueStatus":"PRESENT","exclusiveAreaM2":null,"deposit":84960000,
         "monthlyRent":340000,"depositBreakdown":{"downPayment":16992000,"balance":67968000},"maxConversion":null,

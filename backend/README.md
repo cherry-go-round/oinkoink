@@ -105,6 +105,25 @@ Nginx 연결은 [설정 안내](../infra/nginx/README.md#api-문서-REDACTED-178
 - 엔티티를 추가·변경하면 대응하는 마이그레이션을 같은 MR에 넣는다. `./gradlew test`(`FlywayMigrationTest` 등)가 테스트 DB에 적용하고 검사한다
 - 개발 서버 DB 접속 정보는 서버의 `backend.env`에만 있다([infra/db/README.md](../infra/db/README.md) "백엔드가 연결할 때")
 
+### 공고 숨김
+
+잘못 적재한 공고는 지우지 않고 숨긴다(S15P31A303-762). 공개한 차수·판정 기록·신청 기록이 공고를 `RESTRICT`로 참조하고 보존 트리거가 삭제를 막기 때문이다.
+
+```sql
+-- 숨기기
+UPDATE housing.notice SET hidden_at = now(), hidden_reason = '<이유>'
+WHERE service_notice_id = '<공고 ID>';
+
+-- 되돌리기
+UPDATE housing.notice SET hidden_at = NULL, hidden_reason = NULL
+WHERE service_notice_id = '<공고 ID>';
+```
+
+- 빠지는 곳: 공고 목록·검색·Home·상세(없는 공고와 같은 404), 북마크 등록·목록, 그 공고로 만든 신청 기록·찜 목록, 마감 알림, 판정에 싣는 종료 목록·중복 신청 대조
+- 남는 것: 공고·버전·차수·판정 기록·신청 기록·북마크 행. 공고 없이 직접 입력한 기록. 이미 보낸 알림
+- AI 배치는 숨긴 공고의 새 정정도 계속 적재한다. 적재는 `hidden_at`을 바꾸지 않아 숨김이 유지된다
+- DB 쓰기라 대상 공고 ID를 확인받은 뒤 소유자 계정으로 한다
+
 ## 검사 명령
 
 | 명령 | 역할 | CI (`be-check` job의 로그 구역) |

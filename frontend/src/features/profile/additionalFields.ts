@@ -72,7 +72,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       op: 'GT',
       value: 0,
     },
-    aliases: ['본인 근무지 시·군·구', '소득근거지', '소득이 발생하는 근무지는 어느 시·도인가요?'],
+    aliases: ['본인 근무지 시·군·구', '소득근거지', '현재 직장이 있는 시·도를 알려주세요.'],
   },
   university_location_sigungu: {
     group: 'Q03',
@@ -95,7 +95,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['다니는 학교(캠퍼스)는 어느 시·도에 있나요?', '대학', '대학 소재 시·군·구'],
+    aliases: ['현재 다니는 학교(캠퍼스)가 있는 시·도를 알려주세요.', '대학', '대학 소재 시·군·구'],
   },
   university_school_type: {
     group: 'Q03',
@@ -151,7 +151,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['다니는 학교는 어떤 유형인가요?'],
+    aliases: ['현재 다니는 학교는 어떤 유형인가요?'],
   },
   last_school_type: {
     group: 'Q04',
@@ -223,7 +223,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['마지막으로 졸업·중퇴한 학교는 어떤 유형인가요?'],
+    aliases: ['가장 최근에 졸업하거나 중퇴한 학교는 어떤 유형인가요?'],
   },
   'gate:Q06-1p': {
     group: 'Q06',
@@ -232,7 +232,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     type: 'YES_NO',
     allowUnknown: true,
     dependentKeys: ['last_house_disposal_date'],
-    aliases: ['주택을 처분한 적이 있나요?'],
+    aliases: ['이전에 소유했던 주택을 팔거나 다른 사람에게 넘긴 적이 있나요?'],
   },
   last_house_disposal_date: {
     group: 'Q06',
@@ -244,7 +244,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'gate:Q06-1p',
       opensOn: [true],
     },
-    aliases: ['본인·배우자 주택 처분일', '주택을 마지막으로 처분한 날은 언제인가요?'],
+    aliases: ['본인·배우자 주택 처분일', '가장 최근에 소유한 주택을 처분한 날짜는 언제인가요?'],
   },
   senior_parent_support_start_date: {
     group: 'Q07',
@@ -266,7 +266,10 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['직계존속 부양 시작일', '직계존속이 같은 등본에 함께 등재된 날은 언제인가요?'],
+    aliases: [
+      '직계존속 부양 시작일',
+      '부모님·조부모님 등 직계존속이 같은 주민등록등본에 등록된 날짜는 언제인가요?',
+    ],
   },
   disability_severity: {
     group: 'Q08',
@@ -298,7 +301,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['장애 정도를 알려주세요'],
+    aliases: ['등록된 장애 정도는 어떻게 되나요?'],
   },
   is_severely_disabled_employment_act: {
     group: 'Q08',
@@ -320,7 +323,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['장애인고용촉진법상 중증장애인에 해당하나요?', '중증장애인 확인'],
+    aliases: ['장애인고용촉진법에 따른 중증장애인에 해당하나요?', '중증장애인 확인'],
   },
   household_has_wheelchair_user: {
     group: 'Q08',
@@ -358,7 +361,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['세대 내 휠체어 사용자', '세대에 휠체어를 사용하는 장애인이 있나요?'],
+    aliases: ['세대 내 휠체어 사용자', '세대원 중 휠체어를 사용하는 장애인이 있나요?'],
   },
   resides_in_disability_facility: {
     group: 'Q08',
@@ -380,7 +383,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['서울시 운영 장애인 거주시설에 입소해 있나요?', '장애인 거주시설 입소'],
+    aliases: ['현재 서울시에서 운영하는 장애인 거주시설에 입소 중인가요?', '장애인 거주시설 입소'],
   },
   spouse_owns_house: {
     group: 'Q09',
@@ -420,7 +423,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['배우자 명의의 주택이 있나요?', '배우자 주택 소유 여부'],
+    aliases: ['배우자 명의로 소유한 주택이 있나요?', '배우자 주택 소유 여부'],
   },
   spouse_disability_type: {
     group: 'Q09',
@@ -460,7 +463,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['배우자의 장애 유형을 알려주세요'],
+    aliases: ['배우자의 장애 유형은 무엇인가요?'],
   },
   'gate:Q09-3p': {
     group: 'Q09',
@@ -474,7 +477,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       value: true,
     },
     dependentKeys: ['spouse_subscription_payment_count'],
-    aliases: ['배우자에게 청약통장이 있나요?'],
+    aliases: ['배우자 명의의 청약통장이 있나요?'],
   },
   spouse_subscription_payment_count: {
     group: 'Q09',
@@ -514,7 +517,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['(예비)배우자는 어느 시·군·구에 살고 있나요?', '배우자 거주 시·군·구'],
+    aliases: ['(예비)배우자는 현재 어느 시·군·구에 거주하나요?', '배우자 거주 시·군·구'],
   },
   spouse_workplace_sigungu: {
     group: 'Q09',
@@ -554,7 +557,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['(예비)배우자의 근무지는 어느 시·군·구인가요?', '배우자 근무지 시·군·구'],
+    aliases: ['(예비)배우자의 직장은 어느 시·군·구에 있나요?', '배우자 근무지 시·군·구'],
   },
   parents_recipient_status: {
     group: 'Q10',
@@ -576,7 +579,10 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       },
     ],
     allowUnknown: true,
-    aliases: ['부모 수급·차상위·한부모 자격', '부모님이 수급자나 차상위계층인가요?'],
+    aliases: [
+      '부모 수급·차상위·한부모 자격',
+      '부모님 중 기초생활수급자·차상위계층·지원대상 한부모가족에 해당하는 분이 있나요?',
+    ],
   },
   parents_recipient_benefit_types: {
     group: 'Q10',
@@ -606,7 +612,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'parents_recipient_status',
       opensOn: ['RECIPIENT'],
     },
-    aliases: ['부모님이 받는 급여를 모두 골라주세요'],
+    aliases: ['부모님이 받고 있는 기초생활보장 급여를 모두 선택해주세요.'],
   },
   parents_residence_sigungu: {
     group: 'Q10',
@@ -615,7 +621,11 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     type: 'REGION',
     sidoKey: 'parents_residence_sido',
     allowUnknown: true,
-    aliases: ['부모 거주 시·군·구', '부모 거주 시·도', '부모님은 어느 시·도에 살고 있나요?'],
+    aliases: [
+      '부모 거주 시·군·구',
+      '부모 거주 시·도',
+      '부모님이 현재 거주하는 시·도를 알려주세요.',
+    ],
   },
   'gate:Q11-1p': {
     group: 'Q11',
@@ -624,7 +634,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     type: 'YES_NO',
     allowUnknown: true,
     dependentKeys: ['existing_same_type_contract_sigungu'],
-    aliases: ['같은 유형 주택을 계약 중인가요?'],
+    aliases: ['현재 이 공고와 같은 유형의 임대주택을 계약한 상태인가요?'],
   },
   existing_same_type_contract_sigungu: {
     group: 'Q11',
@@ -636,7 +646,10 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'gate:Q11-1p',
       opensOn: [true],
     },
-    aliases: ['기계약 주택 소재 시·군·구', '이미 계약한 같은 유형 주택은 어느 시·군·구에 있나요?'],
+    aliases: [
+      '기계약 주택 소재 시·군·구',
+      '현재 계약한 같은 유형의 임대주택은 어느 시·군·구에 있나요?',
+    ],
   },
   'gate:Q11-2p': {
     group: 'Q11',
@@ -645,7 +658,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     type: 'YES_NO',
     allowUnknown: true,
     dependentKeys: ['last_national_rental_contract_date'],
-    aliases: ['국민임대를 계약한 적이 있나요?'],
+    aliases: ['국민임대주택을 계약한 적이 있나요?'],
   },
   last_national_rental_contract_date: {
     group: 'Q11',
@@ -657,7 +670,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'gate:Q11-2p',
       opensOn: [true],
     },
-    aliases: ['가장 최근 국민임대 계약일은 언제인가요?', '최근 국민임대 계약일'],
+    aliases: ['가장 최근에 국민임대주택을 계약한 날짜는 언제인가요?', '최근 국민임대 계약일'],
   },
   'gate:Q11-3p': {
     group: 'Q11',
@@ -666,7 +679,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     type: 'YES_NO',
     allowUnknown: true,
     dependentKeys: ['last_long_jeonse_contract_date'],
-    aliases: ['장기전세를 계약한 적이 있나요?'],
+    aliases: ['장기전세주택을 계약한 적이 있나요?'],
   },
   last_long_jeonse_contract_date: {
     group: 'Q11',
@@ -678,7 +691,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'gate:Q11-3p',
       opensOn: [true],
     },
-    aliases: ['가장 최근 장기전세주택 계약일은 언제인가요?', '최근 GH 장기전세 계약일'],
+    aliases: ['가장 최근에 장기전세주택을 계약한 날짜는 언제인가요?', '최근 GH 장기전세 계약일'],
   },
   'gate:Q11-4p': {
     group: 'Q11',
@@ -687,7 +700,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     type: 'YES_NO',
     allowUnknown: true,
     dependentKeys: ['last_gh_integrated_rental_contract_date'],
-    aliases: ['통합공공임대를 계약한 적이 있나요?'],
+    aliases: ['통합공공임대주택을 계약한 적이 있나요?'],
   },
   last_gh_integrated_rental_contract_date: {
     group: 'Q11',
@@ -699,7 +712,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'gate:Q11-4p',
       opensOn: [true],
     },
-    aliases: ['가장 최근 통합공공임대 계약일은 언제인가요?'],
+    aliases: ['가장 최근에 통합공공임대주택을 계약한 날짜는 언제인가요?'],
   },
   rental_move_reason: {
     group: 'Q11',
@@ -729,7 +742,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       },
     ],
     allowUnknown: true,
-    aliases: ['가족 수가 바뀌어 다른 면적으로 옮기나요?'],
+    aliases: ['가족 수가 달라져 다른 면적의 주택으로 이사하려는 건가요?'],
   },
   long_jeonse_minus_exception: {
     group: 'Q11',
@@ -737,7 +750,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '재당첨 감점 적용 예외 해당',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['재당첨 감점 예외', '재당첨 감점 예외에 해당하나요?'],
+    aliases: ['재당첨 감점 예외', '공고에서 정한 재당첨 감점 제외 대상에 해당하나요?'],
   },
   subscription_account_used_for_winning: {
     group: 'Q11',
@@ -759,7 +772,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['청약통장 사용 당첨 이력', '청약통장을 사용해 분양에 당첨된 적이 있나요?'],
+    aliases: ['청약통장 사용 당첨 이력', '청약통장을 사용해 분양주택에 당첨된 적이 있나요?'],
   },
   is_national_merit: {
     group: 'Q12',
@@ -767,7 +780,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '국가유공자 등 해당 여부',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['국가유공자나 보훈보상대상자 등에 해당하나요?'],
+    aliases: ['국가유공자 또는 보훈보상대상자 등에 해당하나요?'],
   },
   national_merit_category: {
     group: 'Q12',
@@ -814,7 +827,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'is_national_merit',
       opensOn: [true],
     },
-    aliases: ['국가유공자 등 구분을 알려주세요'],
+    aliases: ['해당하는 국가유공자·보훈대상자 유형을 선택해주세요.'],
   },
   national_merit_injury_grade: {
     group: 'Q12',
@@ -865,7 +878,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'is_national_merit',
       opensOn: [true],
     },
-    aliases: ['부상·장해 등급을 알려주세요', '상이·장해 등급'],
+    aliases: ['인정받은 상이(부상·장해) 등급은 무엇인가요?', '상이·장해 등급'],
   },
   national_merit_mpva_rank: {
     group: 'Q12',
@@ -888,7 +901,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['국가보훈부에서 통보받은 순위를 알려주세요'],
+    aliases: ['국가보훈부에서 통보받은 순위는 몇 순위인가요?'],
   },
   is_independence_merit: {
     group: 'Q12',
@@ -912,7 +925,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '장기복무 제대군인',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['장기복무 제대군인에 해당하나요?'],
+    aliases: ['장기복무 후 제대한 군인에 해당하나요?'],
   },
   is_injured_discharged_veteran: {
     group: 'Q12',
@@ -920,7 +933,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '군 복무 중 부상 제대',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['군 복무 중 부상 제대군인', '군 복무 중 부상으로 제대했나요?'],
+    aliases: ['군 복무 중 부상 제대군인', '군 복무 중 입은 부상으로 제대한 경우인가요?'],
   },
   is_comfort_woman_victim: {
     group: 'Q13',
@@ -928,7 +941,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '일본군위안부 피해자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['일본군위안부 피해자에 해당하나요?'],
+    aliases: ["일본군 '위안부' 피해자에 해당하나요?"],
   },
   is_abductee_victim: {
     group: 'Q13',
@@ -936,7 +949,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '납북피해자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['납북피해자에 해당하나요?'],
+    aliases: ['납북 피해자에 해당하나요?'],
   },
   is_crime_victim: {
     group: 'Q13',
@@ -944,7 +957,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '범죄피해자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['범죄피해자에 해당하나요?'],
+    aliases: ['범죄 피해자에 해당하나요?'],
   },
   is_sexual_violence_victim: {
     group: 'Q13',
@@ -952,7 +965,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '성폭력피해자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['성폭력피해자(보호가족 포함)에 해당하나요?'],
+    aliases: ['성폭력 피해자 또는 보호 대상 가족에 해당하나요?'],
   },
   is_domestic_violence_victim: {
     group: 'Q13',
@@ -968,7 +981,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '아동복지시설 퇴소자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['아동복지시설에서 퇴소했나요?'],
+    aliases: ['아동복지시설에서 보호받다가 퇴소한 적이 있나요?'],
   },
   child_welfare_facility_leave_date: {
     group: 'Q14',
@@ -985,7 +998,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'is_child_welfare_facility_leaver',
       opensOn: [true],
     },
-    aliases: ['보호종료일 또는 시설 퇴소일은 언제인가요?'],
+    aliases: ['보호가 종료되거나 시설에서 퇴소한 날짜는 언제인가요?'],
   },
   is_youth_welfare_facility_leaver: {
     group: 'Q14',
@@ -1011,7 +1024,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'is_youth_welfare_facility_leaver',
       opensOn: [true],
     },
-    aliases: ['청소년쉼터를 이용한 기간은 얼마나 되나요?'],
+    aliases: ['청소년쉼터를 이용한 기간은 총 얼마나 되나요?'],
   },
   is_child_headed_household: {
     group: 'Q14',
@@ -1027,7 +1040,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '아동위탁가정',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['아동위탁가정에 해당하나요?'],
+    aliases: ['아동위탁가정에서 보호받는 아동에 해당하나요?'],
   },
   is_grandparent_headed_family: {
     group: 'Q14',
@@ -1035,7 +1048,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '조손가정',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['조손가정에 해당하나요?'],
+    aliases: ['조부모와 손자녀로 구성된 조손가정에 해당하나요?'],
   },
   minor_head_exception_type: {
     group: 'Q14',
@@ -1061,7 +1074,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       },
     ],
     allowUnknown: false,
-    aliases: ['미성년 세대주 예외 중 해당하는 것을 골라주세요'],
+    aliases: ['미성년 세대주로 신청할 수 있는 다음 사유 중 해당하는 것을 선택해주세요.'],
   },
   has_housing_vulnerable_certificate: {
     group: 'Q15',
@@ -1069,7 +1082,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '주거취약계층 확인서',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['주거취약계층 주거지원 대상자 확인서가 있나요?'],
+    aliases: ['주거취약계층 주거지원 대상자 확인서를 가지고 있나요?'],
   },
   is_vinyl_house_resident: {
     group: 'Q15',
@@ -1077,7 +1090,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '비닐간이공작물 거주자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['비닐간이공작물에 거주하고 있나요?'],
+    aliases: ['비닐하우스 등 비닐로 만든 임시 건축물(비닐간이공작물)에 거주하고 있나요?'],
   },
   is_demolition_or_disaster_relocatee: {
     group: 'Q15',
@@ -1085,7 +1098,10 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '철거·재해 이주자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['철거지역·재해 이주자', '철거지역·재해·위험건물 철거로 이주했나요?'],
+    aliases: [
+      '철거지역·재해 이주자',
+      '철거지역 지정, 재해 또는 위험건물 철거로 이주한 적이 있나요?',
+    ],
   },
   is_unlicensed_building_tenant_compensated: {
     group: 'Q15',
@@ -1093,7 +1109,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '무허가건축물 세입자 보상',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['무허가 건물 세입자로 이사 비용을 보상받았나요?'],
+    aliases: ['무허가 건물에 세입자로 살다가 이사 비용을 보상받은 적이 있나요?'],
   },
   is_permanent_rental_disqualified_leaver: {
     group: 'Q15',
@@ -1101,7 +1117,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '영구임대 자격상실 퇴거자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['영구임대에 살다가 입주 자격을 잃어 나가야 하나요?'],
+    aliases: ['영구임대주택에 살다가 입주 자격을 잃어 퇴거해야 하는 상황인가요?'],
   },
   is_permanent_rental_need_recognized: {
     group: 'Q15',
@@ -1109,7 +1125,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '영구임대 입주 필요 인정자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['장관이나 시·도지사에게 영구임대 입주가 필요하다고 인정받았나요?'],
+    aliases: ['장관 또는 시·도지사로부터 영구임대주택 입주가 필요하다는 인정을 받았나요?'],
   },
   'gate:Q15-7p': {
     group: 'Q15',
@@ -1118,7 +1134,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     type: 'YES_NO',
     allowUnknown: true,
     dependentKeys: ['non_housing_residence_type'],
-    aliases: ['주택이 아닌 곳에 살고 있나요?'],
+    aliases: ['현재 고시원·쪽방 등 일반적인 주택이 아닌 곳에 거주하고 있나요?'],
   },
   non_housing_residence_type: {
     group: 'Q15',
@@ -1164,7 +1180,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'gate:Q15-7p',
       opensOn: [true],
     },
-    aliases: ['지금 살고 있는 곳의 유형을 골라주세요'],
+    aliases: ['현재 거주하는 곳은 다음 중 어디에 해당하나요?'],
   },
   'gate:Q15-8p': {
     group: 'Q15',
@@ -1173,7 +1189,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     type: 'YES_NO',
     allowUnknown: true,
     dependentKeys: ['vulnerable_housing_type', 'vulnerable_housing_start_date'],
-    aliases: ['주거취약 거처에 살고 있나요?'],
+    aliases: ['현재 고시원·쪽방 등 주거취약 거처에 거주하고 있나요?'],
   },
   vulnerable_housing_type: {
     group: 'Q15',
@@ -1207,7 +1223,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'gate:Q15-8p',
       opensOn: [true],
     },
-    aliases: ['주거취약 거처 유형을 골라주세요'],
+    aliases: ['현재 거주하는 주거취약 거처의 유형을 선택해주세요.'],
   },
   vulnerable_housing_start_date: {
     group: 'Q15',
@@ -1219,7 +1235,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'gate:Q15-8p',
       opensOn: [true],
     },
-    aliases: ['그 거처에 살기 시작한 날은 언제인가요?'],
+    aliases: ['현재 살고 있는 곳에는 언제부터 거주하고 있나요?'],
   },
   is_sme_worker: {
     group: 'Q16',
@@ -1227,7 +1243,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '중소기업 근로자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['중소기업 근로자인가요?'],
+    aliases: ['현재 중소기업에 근무하고 있나요?'],
   },
   sme_employment_months: {
     group: 'Q16',
@@ -1245,7 +1261,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'is_sme_worker',
       opensOn: [true],
     },
-    aliases: ['중소기업 근무 기간은 얼마나 되나요?'],
+    aliases: ['중소기업에서 근무한 기간은 총 얼마나 되나요?'],
   },
   is_sme_manufacturing_worker: {
     group: 'Q16',
@@ -1253,7 +1269,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '중소기업 제조업체 근로자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['중소기업 제조업체 근로자인가요?'],
+    aliases: ['현재 중소기업 중 제조업체에 근무하고 있나요?'],
   },
   has_sme_long_tenure_certificate: {
     group: 'Q16',
@@ -1261,7 +1277,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '중소기업 장기근속 확인서',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['중소기업 장기근속 우선공급 확인서가 있나요?'],
+    aliases: ['중소기업 장기근속 우선공급 확인서를 가지고 있나요?'],
   },
   is_non_regular_worker: {
     group: 'Q16',
@@ -1269,7 +1285,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '비정규직 근로자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['비정규직 근로자 우선공급 대상', '비정규직 근로자 우선공급 대상인가요?'],
+    aliases: ['비정규직 근로자 우선공급 대상', '비정규직 근로자 우선공급 대상에 해당하나요?'],
   },
   is_construction_worker_1yr: {
     group: 'Q16',
@@ -1277,7 +1293,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '건설근로자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['건설근로자로 1년 이상 이력이 있나요?'],
+    aliases: ['건설근로자로 일한 경력이 1년 이상인가요?'],
   },
   construction_mutual_aid_period: {
     group: 'Q16',
@@ -1295,7 +1311,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'is_construction_worker_1yr',
       opensOn: [true],
     },
-    aliases: ['건설근로자 퇴직공제금이 적립된 기간은 며칠인가요?'],
+    aliases: ['건설근로자 퇴직공제금이 적립된 기간은 총 며칠인가요?'],
   },
   construction_daily_worker_insured_period: {
     group: 'Q16',
@@ -1313,7 +1329,10 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'is_construction_worker_1yr',
       opensOn: [true],
     },
-    aliases: ['건설일용근로자 고용보험 가입 기간은 얼마나 되나요?', '건설일용근로자 고용보험 기간'],
+    aliases: [
+      '건설일용근로자로 고용보험에 가입된 기간은 총 얼마나 되나요?',
+      '건설일용근로자 고용보험 기간',
+    ],
   },
   is_artist: {
     group: 'Q16',
@@ -1321,7 +1340,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '예술인',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['예술활동증명이 있는 예술인인가요?'],
+    aliases: ['예술활동증명을 받은 예술인인가요?'],
   },
   is_germany_dispatched_worker: {
     group: 'Q16',
@@ -1329,7 +1348,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '파독근로자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['1963~1977년에 독일에서 간호사·광부 등으로 일했나요?'],
+    aliases: ['1963~1977년 사이 독일에서 간호사·광부 등으로 일한 적이 있나요?'],
   },
   is_coal_miner: {
     group: 'Q16',
@@ -1337,7 +1356,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '탄광근로자',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['탄광에서 일했거나 탄광근로자의 유족인가요?'],
+    aliases: ['탄광에서 근무한 적이 있거나 탄광근로자의 유족에 해당하나요?'],
   },
   is_unemployment_benefit_eligible: {
     group: 'Q17',
@@ -1345,7 +1364,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '구직급여 수급자격 인정 여부',
     type: 'YES_NO',
     allowUnknown: true,
-    aliases: ['구직급여 수급자격 인정', '실업급여(구직급여) 수급자격을 인정받았나요?'],
+    aliases: ['구직급여 수급자격 인정', '실업급여(구직급여)를 받을 자격을 인정받았나요?'],
   },
   retirement_date: {
     group: 'Q17',
@@ -1353,7 +1372,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     label: '최종 퇴직일',
     type: 'DATE',
     allowUnknown: true,
-    aliases: ['최종 퇴직일은 언제인가요?'],
+    aliases: ['가장 최근에 퇴직한 날짜는 언제인가요?'],
   },
   is_north_korean_defector: {
     group: 'Q18',
@@ -1371,7 +1390,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     allowUnknown: true,
     aliases: [
       '장기 해외거주 후 영구귀국 재외동포',
-      '해외에 15년 이상 거주한 뒤 영구귀국한 재외동포인가요?',
+      '해외에서 15년 이상 거주한 후 영구 귀국한 재외동포인가요?',
     ],
   },
   long_term_care_grade: {
@@ -1410,7 +1429,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       },
     ],
     allowUnknown: true,
-    aliases: ['노인장기요양 등급을 알려주세요'],
+    aliases: ['현재 인정받은 노인장기요양 등급은 무엇인가요?'],
   },
   spouse_total_assets: {
     group: 'Q22',
@@ -1432,7 +1451,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['배우자의 총자산은 얼마인가요?'],
+    aliases: ['배우자가 보유한 총자산은 얼마인가요?'],
   },
   'gate:Q22-7p': {
     group: 'Q22',
@@ -1463,7 +1482,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
       id: 'gate:Q22-7p',
       opensOn: [true],
     },
-    aliases: ['배우자의 자동차가액은 얼마인가요?'],
+    aliases: ['배우자 명의 자동차의 차량가액은 얼마인가요?'],
   },
   supported_ascendant_owns_house: {
     group: 'Q22',
@@ -1472,7 +1491,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
     type: 'YES_NO',
     allowUnknown: true,
     aliases: [
-      '부양하는 직계존속과 그 배우자 명의의 주택이 있나요?',
+      '부양 중인 부모님·조부모님 등 직계존속이나 그 배우자가 주택을 소유하고 있나요?',
       '부양하는 직계존속과 그 배우자의 주택 소유 여부',
     ],
   },
@@ -1514,7 +1533,7 @@ export const ADDITIONAL_FIELDS: Record<string, AdditionalField> = {
         },
       ],
     },
-    aliases: ['청약통장 종류를 알려주세요'],
+    aliases: ['현재 보유한 청약통장의 종류는 무엇인가요?'],
   },
   co_registered_parents_monthly_income: {
     group: 'Q22',

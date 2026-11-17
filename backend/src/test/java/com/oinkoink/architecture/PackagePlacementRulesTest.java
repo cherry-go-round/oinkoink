@@ -22,6 +22,7 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
  * 규칙은 실패한다. 기존 위반은 동결하지 않고 코드를 옮겨서 없앤다.
  */
 @AnalyzeClasses(packages = "com.oinkoink", importOptions = ImportOption.DoNotIncludeTests.class)
+@SuppressWarnings("unused") // ArchUnit이 @ArchTest 선언을 리플렉션으로 실행한다.
 class PackagePlacementRulesTest {
 
     private static final String BUSINESS_MODULES = "com.oinkoink.domain";

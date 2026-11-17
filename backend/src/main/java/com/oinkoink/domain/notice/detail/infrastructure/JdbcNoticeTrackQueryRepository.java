@@ -49,12 +49,12 @@ public class JdbcNoticeTrackQueryRepository implements NoticeTrackQueryRepositor
                 select n.notice_id, nv.notice_version_id, nv.source_notice_version_id
                 from housing.notice n
                 join housing.notice_version nv on nv.notice_id = n.notice_id
-                where n.service_notice_id = :noticeId
+                where n.service_notice_id = :noticeId and n.hidden_at is null
                 order by (nv.notice_version_id = n.current_notice_version_id) desc, nv.version_no desc
                 limit 1
                 """)
             .param("noticeId", noticeId)
-            .query((rs, rowNum) -> new CurrentNoticeVersion(rs.getLong("notice_id"),
+            .query((rs, _) -> new CurrentNoticeVersion(rs.getLong("notice_id"),
                 rs.getLong("notice_version_id"), rs.getString("source_notice_version_id")))
             .optional();
     }
@@ -63,7 +63,7 @@ public class JdbcNoticeTrackQueryRepository implements NoticeTrackQueryRepositor
     public Optional<JudgmentVersion> findJudgmentVersion(String sourceNoticeVersionId) {
         return jdbcClient.sql(JUDGMENT_VERSION_SELECT + "where nv.source_notice_version_id = :sourceId")
             .param("sourceId", sourceNoticeVersionId)
-            .query((rs, rowNum) -> toJudgmentVersion(rs))
+            .query((rs, _) -> toJudgmentVersion(rs))
             .optional();
     }
 
@@ -75,7 +75,7 @@ public class JdbcNoticeTrackQueryRepository implements NoticeTrackQueryRepositor
         Map<String, JudgmentVersion> found = jdbcClient
             .sql(JUDGMENT_VERSION_SELECT + "where nv.source_notice_version_id in (:sourceIds)")
             .param("sourceIds", sourceNoticeVersionIds)
-            .query((rs, rowNum) -> toJudgmentVersion(rs))
+            .query((rs, _) -> toJudgmentVersion(rs))
             .list()
             .stream()
             .collect(Collectors.toMap(JudgmentVersion::sourceNoticeVersionId, Function.identity()));
@@ -109,7 +109,7 @@ public class JdbcNoticeTrackQueryRepository implements NoticeTrackQueryRepositor
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> {
+            .query((rs, _) -> {
                 String applyUnit = rs.getString("apply_unit");
                 int count = rs.getInt("allocation_count");
                 TrackAllocation allocation = count == 0
@@ -128,7 +128,7 @@ public class JdbcNoticeTrackQueryRepository implements NoticeTrackQueryRepositor
     public Optional<NoticeVersionDates> findVersionDates(long noticeVersionId) {
         return jdbcClient.sql("""
                 select nv.notice_date, nv.version_no,
-                       cur.notice_version_id as current_id, cur.notice_date as current_date
+                       cur.notice_version_id as current_id, cur.notice_date as "current_date"
                 from housing.notice_version nv
                 join housing.notice n on n.notice_id = nv.notice_id
                 join lateral (
@@ -141,7 +141,7 @@ public class JdbcNoticeTrackQueryRepository implements NoticeTrackQueryRepositor
                 where nv.notice_version_id = :noticeVersionId
                 """)
             .param("noticeVersionId", noticeVersionId)
-            .query((rs, rowNum) -> new NoticeVersionDates(
+            .query((rs, _) -> new NoticeVersionDates(
                 rs.getObject("notice_date", LocalDate.class),
                 rs.getInt("version_no") > 1,
                 rs.getLong("current_id") == noticeVersionId,
@@ -161,7 +161,7 @@ public class JdbcNoticeTrackQueryRepository implements NoticeTrackQueryRepositor
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("trackId", trackId)
-            .query((rs, rowNum) -> new TrackKey(rs.getInt("rule_revision"), rs.getLong("apply_track_id")))
+            .query((rs, _) -> new TrackKey(rs.getInt("rule_revision"), rs.getLong("apply_track_id")))
             .optional();
     }
 
@@ -196,12 +196,12 @@ public class JdbcNoticeTrackQueryRepository implements NoticeTrackQueryRepositor
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
             .param("ids", docRequirementIds)
-            .query((rs, rowNum) -> Map.entry(
+            .query((rs, _) -> Map.entry(
                 Objects.requireNonNull(rs.getString("source_doc_requirement_id")),
                 Objects.requireNonNullElse(rs.getString("label"), "")))
             .list()
             .stream()
-            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (first, second) -> first));
+            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (first, _) -> first));
     }
 
     @Override
@@ -223,7 +223,7 @@ public class JdbcNoticeTrackQueryRepository implements NoticeTrackQueryRepositor
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
             .param("ids", ruleIds)
-            .query((rs, rowNum) -> {
+            .query((rs, _) -> {
                 int points = Objects.requireNonNull(rs.getBigDecimal("points")).intValue();
                 return new PointsRule(
                     Objects.requireNonNull(rs.getString("source_rule_id")),
@@ -262,7 +262,7 @@ public class JdbcNoticeTrackQueryRepository implements NoticeTrackQueryRepositor
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> new NoticeRegion(
+            .query((rs, _) -> new NoticeRegion(
                 Objects.requireNonNull(rs.getString("region_code")),
                 Objects.requireNonNull(rs.getString("province_code")),
                 rs.getString("parent_code"),

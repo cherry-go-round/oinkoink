@@ -111,6 +111,7 @@ class RestrictionMatchServiceTest {
             assertThat(result.guidance().counterpartNoticeId()).isEqualTo("N-A");
             assertThat(result.guidance().recordNoticeId()).isEqualTo("N-A");
             assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_MAY_BE_REPLACED);
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-A");
             assertThat(result.sourceVersionId()).isEqualTo("NV-N-B");
         });
@@ -132,6 +133,7 @@ class RestrictionMatchServiceTest {
                 assertThat(result.applicationId()).isEqualTo(10);
                 assertThat(result.sourceVersionId()).isEqualTo("NV-N-A");
                 assertThat(result.restrictionId()).isEqualTo("DR-N-A");
+                assertThat(result.guidance().futureReserveImpact()).isNotNull();
                 assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-B");
                 assertThat(result.guidance().futureReserveImpact().affectedNoticeName()).isEqualTo("공고 N-B");
             });

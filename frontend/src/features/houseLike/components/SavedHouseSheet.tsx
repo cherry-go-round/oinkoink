@@ -1,51 +1,83 @@
-import { Image } from 'expo-image';
-import { useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Badge } from '@/components/Badge';
 import { SheetModal } from '@/components/SheetModal';
-import { Icon } from '@/components/Icon';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
 import { colors } from '@/theme/colors';
 import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 
+import { SAVED_HOUSE_MANAGE_ACTION } from '../savedHouseSheet';
+import type { SavedHouseNextKind, SavedHouseNextStep } from '../savedHouseSheet';
 import type { HouseLike } from '../types';
 import { getHouseTitle } from '../worldCup';
+
+/** 글자 버튼 누름(확정 메모 ⑩): 0.96배, 120ms */
+const TEXT_BUTTON_PRESSED_SCALE = 0.96;
+const TEXT_BUTTON_PRESS_DURATION = 120;
 
 interface SavedHouseSheetProps {
   noticeTitle: string | null;
   house: HouseLike;
-  /** 「접수 마감 D-12」. F6 항목을 받지 못했으면 null */
-  deadlineText: string | null;
-  /** 공고 신청 페이지(A14 `applyUrl`)가 있을 때만 「바로 신청하러 가기」를 보인다 */
-  onApplyPress: (() => void) | null;
+  /** 요약 셋째 줄. 「접수 마감 D-12」·「접수 시작 D-8」·「접수 마감」. 모르면 null */
+  receiptText: string | null;
+  /** 「다음에 할 일」 첫 줄. 접수 중인데 공급기관 주소가 없으면 null이라 둘째 줄만 둔다 */
+  nextStep: SavedHouseNextStep | null;
+  onNextStepPress: (kind: SavedHouseNextKind) => void;
   onApplicationsPress: () => void;
+  /** 글자 버튼 「다른 공고 더 둘러보기」 */
   onBrowsePress: () => void;
+  /** 막·뒤로 가기로 닫았을 때. 글자 버튼과 달리 화면을 옮기지 않는다 */
+  onDismiss: () => void;
 }
 
 /**
- * 04-3 저장 완료(Figma 09 `1776:879`). 「저장했어요」, 공고·주택·「저장됨」·접수 마감, 다음에 할 일
- * (바로 신청하러 가기 · 신청 관리에서 보기), 「다른 공고 더 둘러보기」. 버튼은 시트가 닫힌 뒤 화면을 옮긴다.
+ * 04-3 정하기 완료 시트(Figma 05-2 확정 `2368:5446`·`2399:2`·`2399:65`, 11/14).
+ * 「신청할 주택으로 정했어요」 → 공고·주택·접수 글자(평면) → 구분선 → 「다음에 할 일」 두 줄 → 「다른 공고 더 둘러보기」.
+ * 정보는 평면으로 두고 누를 수 있는 줄만 면으로 띄운다. 첫 줄은 접수 상태로 갈린다(`getSavedHouseNextStep`).
+ * 화면을 옮기는 줄은 시트를 먼저 닫은 뒤 옮긴다.
  */
 export function SavedHouseSheet({
   noticeTitle,
   house,
-  deadlineText,
-  onApplyPress,
+  receiptText,
+  nextStep,
+  onNextStepPress,
   onApplicationsPress,
   onBrowsePress,
+  onDismiss,
 }: SavedHouseSheetProps) {
   const insets = useSafeAreaInsets();
-  // 화면을 옮기는 버튼은 시트를 먼저 닫은 뒤 옮긴다(열린 시트가 다음 화면 위에 남지 않게). 막·뒤로 가기로 닫으면 둘러보기다.
-  // 시트가 닫힘 애니메이션을 시작할 때의 onClose를 부르므로, 고른 버튼은 상태가 아니라 ref로 넘긴다.
-  const isApplicationsNextRef = useRef(false);
+  const isReduceMotion = useReduceMotion();
+  // 글자 버튼 누름: 0.96로 120ms(확정 메모 ⑩). 주 버튼과 같은 리듬이다
+  const [browseScale] = useState(() => new Animated.Value(1));
+
+  function animateBrowseScale(toValue: number) {
+    if (isReduceMotion) {
+      return;
+    }
+    Animated.timing(browseScale, {
+      toValue,
+      duration: TEXT_BUTTON_PRESS_DURATION,
+      useNativeDriver: true,
+    }).start();
+  }
+
+  // 시트가 닫힘 애니메이션을 시작할 때 onClose를 부르므로, 고른 줄은 상태가 아니라 ref로 넘긴다.
+  // 아무것도 고르지 않고 막·뒤로 가기로 닫았으면 화면을 옮기지 않는다.
+  const nextRef = useRef<'APPLICATIONS' | 'BROWSE' | SavedHouseNextKind | null>(null);
 
   function handleClose() {
-    if (isApplicationsNextRef.current) {
+    const next = nextRef.current;
+    if (next === 'APPLICATIONS') {
       onApplicationsPress();
-    } else {
+    } else if (next === 'BROWSE') {
       onBrowsePress();
+    } else if (next) {
+      onNextStepPress(next);
+    } else {
+      onDismiss();
     }
   }
 
@@ -58,54 +90,74 @@ export function SavedHouseSheet({
       {(close) => (
         <>
           <View style={styles.handle} />
-          <View style={styles.header}>
-            <View style={styles.check}>
-              <Image source={require('@/assets/icons/step-check.svg')} style={styles.checkIcon} />
-            </View>
-            <Text style={styles.title}>저장했어요</Text>
-          </View>
+          <Text style={styles.title}>신청할 주택으로 정했어요</Text>
           <View style={styles.summary}>
             {noticeTitle ? <Text style={styles.noticeTitle}>{noticeTitle}</Text> : null}
             <Text style={styles.houseTitle}>{getHouseTitle(house)}</Text>
-            <View style={styles.statusRow}>
-              <Badge label="저장됨" />
-              {deadlineText ? <Text style={styles.deadline}>{deadlineText}</Text> : null}
-            </View>
+            {receiptText ? <Text style={styles.receipt}>{receiptText}</Text> : null}
           </View>
+          <View style={styles.divider} />
           <Text style={styles.sectionTitle}>다음에 할 일</Text>
-          {onApplyPress ? (
+          <View style={styles.rows}>
+            {nextStep ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  // 앱 밖으로 나가는 줄은 시트를 닫지 않고 바로 연다(돌아오면 시트가 그대로 있다).
+                  if (nextStep.isExternal) {
+                    onNextStepPress(nextStep.kind);
+                    return;
+                  }
+                  nextRef.current = nextStep.kind;
+                  close();
+                }}
+                style={({ pressed }) => [
+                  styles.action,
+                  styles.primaryAction,
+                  pressed && styles.primaryActionPressed,
+                ]}
+              >
+                <View style={styles.actionCopy}>
+                  <Text style={[styles.actionTitle, styles.primaryText]}>{nextStep.title}</Text>
+                  <Text style={[styles.actionCaption, styles.primaryCaption]}>
+                    {nextStep.caption}
+                  </Text>
+                </View>
+                <Text style={[styles.actionMark, styles.primaryText]}>
+                  {nextStep.isExternal ? '↗' : '›'}
+                </Text>
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
-              onPress={onApplyPress}
-              style={[styles.action, styles.primaryAction]}
+              onPress={() => {
+                nextRef.current = 'APPLICATIONS';
+                close();
+              }}
+              style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
             >
               <View style={styles.actionCopy}>
-                <Text style={[styles.actionTitle, styles.primaryText]}>바로 신청하러 가기</Text>
-                <Text style={[styles.actionCaption, styles.primaryCaption]}>
-                  공고의 신청 페이지를 열어요
-                </Text>
+                <Text style={styles.actionTitle}>{SAVED_HOUSE_MANAGE_ACTION.title}</Text>
+                <Text style={styles.actionCaption}>{SAVED_HOUSE_MANAGE_ACTION.caption}</Text>
               </View>
-              <Icon name="chevron-right" size={16} color={colors.textInverse} />
+              <Text style={styles.actionMark}>›</Text>
             </Pressable>
-          ) : null}
+          </View>
           <Pressable
             accessibilityRole="button"
             onPress={() => {
-              isApplicationsNextRef.current = true;
+              nextRef.current = 'BROWSE';
               close();
             }}
-            style={styles.action}
+            onPressIn={() => animateBrowseScale(TEXT_BUTTON_PRESSED_SCALE)}
+            onPressOut={() => animateBrowseScale(1)}
+            style={styles.textButton}
           >
-            <View style={styles.actionCopy}>
-              <Text style={styles.actionTitle}>신청 관리에서 보기</Text>
-              <Text style={styles.actionCaption}>
-                신청 관리 탭의 진행 중 목록에 「저장됨」으로 들어갔어요
-              </Text>
-            </View>
-            <Icon name="chevron-right" size={16} color={colors.textPrimary} />
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={close} style={styles.textButton}>
-            <Text style={styles.textButtonLabel}>다른 공고 더 둘러보기</Text>
+            <Animated.Text
+              style={[styles.textButtonLabel, { transform: [{ scale: browseScale }] }]}
+            >
+              다른 공고 더 둘러보기
+            </Animated.Text>
           </Pressable>
         </>
       )}
@@ -119,7 +171,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    gap: spacing[12],
     paddingTop: spacing[8],
     paddingHorizontal: spacing[20],
     borderTopLeftRadius: radius[24],
@@ -133,70 +184,61 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: colors.border,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[12],
-    marginTop: spacing[8],
-  },
-  check: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: sizes.likeBadge,
-    height: sizes.likeBadge,
-    borderRadius: radius.full,
-    backgroundColor: colors.textAccent,
-  },
-  checkIcon: {
-    width: sizes.iconMedium,
-    height: sizes.iconMedium,
-    tintColor: colors.textInverse,
-  },
   title: {
     ...textStyles.title22Bold,
+    marginTop: spacing[16],
     color: colors.textPrimary,
   },
+  // 요약은 제목과 같은 왼쪽 선에 평면으로 둔다(11/14: 회색 면은 누를 수 있는 줄에만)
   summary: {
-    gap: fineSpacing[6],
-    padding: spacing[16],
-    borderRadius: radius[12],
-    backgroundColor: colors.bgSubtle,
+    gap: spacing[4],
+    marginTop: spacing[16],
   },
   noticeTitle: {
-    ...textStyles.caption12Regular,
+    ...textStyles.caption12Medium,
     color: colors.textSecondary,
   },
   houseTitle: {
     ...textStyles.body16Bold,
     color: colors.textPrimary,
   },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[8],
-  },
-  deadline: {
+  receipt: {
     ...textStyles.caption12Medium,
     color: colors.textSecondary,
   },
+  divider: {
+    height: 1,
+    marginTop: spacing[16],
+    backgroundColor: colors.divider,
+  },
   sectionTitle: {
     ...textStyles.body14Bold,
-    marginTop: spacing[4],
+    marginTop: spacing[16],
     color: colors.textPrimary,
+  },
+  rows: {
+    gap: spacing[16],
+    marginTop: spacing[8],
   },
   action: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[12],
-    padding: spacing[16],
-    borderWidth: 1,
-    borderColor: colors.border,
+    paddingVertical: fineSpacing[14],
+    paddingHorizontal: spacing[16],
+    // 시안 모서리는 14지만 Foundations에 없는 값이라 12를 쓴다
     borderRadius: radius[12],
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bgSubtle,
   },
   primaryAction: {
-    borderColor: colors.textAccent,
     backgroundColor: colors.textAccent,
+  },
+  // 누르는 동안 바탕만 한 단계 어둡게(확정 메모 ⑪)
+  actionPressed: {
+    backgroundColor: colors.surfaceSelected,
+  },
+  primaryActionPressed: {
+    backgroundColor: colors.actionPressed,
   },
   actionCopy: {
     flex: 1,
@@ -210,6 +252,10 @@ const styles = StyleSheet.create({
     ...textStyles.caption12Regular,
     color: colors.textSecondary,
   },
+  actionMark: {
+    ...textStyles.body14Regular,
+    color: colors.textSecondary,
+  },
   primaryText: {
     color: colors.textInverse,
   },
@@ -221,6 +267,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     height: sizes.likeTouch,
+    marginTop: spacing[16],
   },
   textButtonLabel: {
     ...textStyles.body14Medium,

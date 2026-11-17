@@ -2,8 +2,8 @@
 
 import { ApiError } from '@/api/apiError';
 import { requestApi } from '@/api/client';
-import { getAnalysis } from '@/features/announcementDetail/api';
-import type { MockAnalysisScenarioKey } from '@/features/announcementDetail/mocks';
+import { getAssessment } from '@/features/noticeDetail/api';
+import type { MockAssessmentScenarioKey } from '@/features/noticeDetail/mocks';
 
 import { findMockCatalogQuestions } from './mocks';
 import type {
@@ -28,7 +28,7 @@ function getQuestionsPath(noticeId: string): string {
 export async function getAdditionalQuestions(
   noticeId: string,
   questionIds?: readonly string[],
-  scenario: MockAnalysisScenarioKey = 'ready',
+  scenario: MockAssessmentScenarioKey = 'ready',
 ): Promise<AdditionalQuestionsResponse> {
   if (scenario === 'allQuestions' && !questionIds) {
     return findMockCatalogQuestions();
@@ -43,7 +43,7 @@ export async function getAdditionalQuestions(
     if (!(error instanceof ApiError && error.code === 'ASSESSMENT_NOT_FOUND')) {
       throw error;
     }
-    await getAnalysis(noticeId, 'ready');
+    await getAssessment(noticeId, 'ready');
     return requestQuestions();
   }
 }

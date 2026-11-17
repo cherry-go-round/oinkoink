@@ -27,7 +27,7 @@ def test_catalog_loads_without_problems() -> None:
 
 def test_section_counts_match_confirmed_catalog() -> None:
     # 노션 「컬럼 카탈로그 상세 정리본」 2026-11-04 확정본의 절별 개수. 2-1은 -456 15개를 더했다.
-    # 2-4 income_work_period는 -495에서 2-2로 옮겼다
+    # income_work_period는 2-4가 아니라 2-2에 센다(-495)
     counts = Counter(c.section for c in get_column_catalog().columns)
     onboarding = sum(counts[f"{n}/8"] for n in range(1, 9))
 
@@ -138,7 +138,7 @@ ONBOARDING_CODE_COLUMNS = {
     "registered_disabled_relations",
 }
 # -447이 비워 둔 코드 칼럼 6개 중 4개는 추가 질문 엑셀의 선택지로 코드를 제안했다(-454 D5, 제안값).
-# 나머지 2개는 질문이 숫자·예/아니오라 타입을 INT·BOOL로 바꿨다
+# 나머지 2개는 질문이 숫자·예/아니오라 타입이 INT·BOOL이다
 XLSX_PROPOSED_OPTIONS = {
     "non_housing_residence_type",
     "vulnerable_housing_type",
@@ -162,7 +162,7 @@ def test_code_column_options_have_labels() -> None:
         "parents_family_status"
     }
     for column in drafts:
-        # -447 선택지는 지영 확인을 마쳐 확정이고(11/05), 엑셀 초안 선택지는 제안값으로 남는다
+        # -447 선택지는 확정이고, 엑셀 초안 선택지는 제안값으로 남는다
         proposed = column.key in XLSX_PROPOSED_OPTIONS
         assert ("value" in column.unconfirmed) == proposed, column.key
         assert tuple(column.value.option_labels) == column.value.options, column.key

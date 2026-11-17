@@ -2,9 +2,11 @@ package com.oinkoink.domain.notice.detail.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -209,6 +211,55 @@ class NoticeDetailServiceTest {
         assertThat(jeonse.lookupTables()).extracting(RentConditionsResponse.LookupTable::tableKind)
             .containsExactly("SUPPORT_LIMIT", "LEASE_INTEREST_RATE");
         assertThat(jeonse.lookupTables().getFirst().axes()).hasSize(2);
+    }
+
+    /**
+     * AI가 저장한 주택형 키(-799)를 A15 {@code houseTypeKeys}·A17 {@code houseTypeKey}로 내린다. 임대조건 행이 여러 단지에
+     * 이어져 있으면 모집단위가 이어진 단지의 키다. 키가 없는 행은 null이다.
+     */
+    @Test
+    void savedHouseTypeKeysFollowTheUnitComplex() {
+        jdbc.sql("""
+                insert into housing.notice_complex (notice_version_id, complex_order, name, source_address,
+                    locate_status, nearby_json)
+                values (900002, 0, '강동리엔파크 11단지', '서울특별시', 'NOT_FOUND', '{}'),
+                       (900002, 1, '디에이치 아너힐즈', '서울특별시', 'NOT_FOUND', '{}')
+                """)
+            .update();
+        jdbc.sql("""
+                insert into housing.recruitment_unit_complex_link (recruit_unit_id, notice_complex_id, match_method,
+                    complex_name)
+                select 900003, notice_complex_id, 'FULL_NAME', name from housing.notice_complex
+                where notice_version_id = 900002 and complex_order = 0
+                """)
+            .update();
+        jdbc.sql("""
+                insert into housing.house_type_complex_link (supply_allocation_id, rent_condition_id,
+                    notice_complex_id, house_type_key, match_method)
+                select a.supply_allocation_id, null, c.notice_complex_id, '29S', 'SAME_TEXT'
+                from housing.supply_allocation a
+                join housing.notice_complex c on c.notice_version_id = 900002 and c.complex_order = 0
+                where a.recruit_unit_id = 900003
+                union all
+                select null, 900004, c.notice_complex_id, case c.complex_order when 0 then '29' else '29A' end,
+                    'SAME_KEY'
+                from housing.notice_complex c where c.notice_version_id = 900002
+                """)
+            .update();
+
+        Unit gangdong = service.getRecruitUnits(SH, null).units().stream()
+            .filter(unit -> unit.recruitUnitId().equals(GANGDONG)).findFirst().orElseThrow();
+        assertThat(gangdong.houseTypeKeys()).containsExactly(Map.entry("29S", "29S"));
+
+        RentConditionsResponse rows = service.getRentConditions(MEMBER_ID, SH, GANGDONG, null);
+        assertThat(rows.rows()).extracting(Row::rentConditionId, Row::houseTypeKey)
+            .containsExactly(
+                tuple("RC-SH428-02", "29"),
+                tuple("RC-SH428-03", null),
+                tuple("RC-SH428-04", null));
+        Unit honorHills = service.getRecruitUnits(SH, null).units().stream()
+            .filter(unit -> !unit.recruitUnitId().equals(GANGDONG)).findFirst().orElseThrow();
+        assertThat(honorHills.houseTypeKeys()).as("키가 없는 모집단위").isEmpty();
     }
 
     /** 공개 차수 행은 트리거가 막아, 이 테스트 트랜잭션 안에서만 트리거를 끄고 지운다(끝나면 되돌린다). */

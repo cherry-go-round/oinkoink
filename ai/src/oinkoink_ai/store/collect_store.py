@@ -22,6 +22,7 @@ from oinkoink_ai.schema.codes import (
     PostStatus,
     SupplyFrame,
 )
+from oinkoink_ai.store.floor_plan_store import FLOOR_PLAN_LABEL
 
 
 @dataclass(frozen=True)
@@ -187,6 +188,8 @@ class RecheckNotice:
 
     `document_urls`는 현재 버전의 문서 행 주소와 성공한 첨부 수집시도 주소를 합친 것이다(548).
     내용이 같은 첨부는 문서 행이 하나만 남고, 받지 않는 링크 첨부는 수집시도가 없기 때문이다.
+    평면도 행(623)은 게시글 첨부가 아니라 다른 화면에서 찾아 붙인 것이라 뺀다. 넣으면 게시글
+    첨부에 없는 주소라서 「빠진 첨부」로 보이고 가짜 정정 버전이 생긴다(792).
     """
 
     saved: SavedNotice
@@ -213,6 +216,8 @@ def list_recheck_notices(
                    ARRAY(SELECT d.source_url FROM notice_document d
                           WHERE d.notice_version_id = v.notice_version_id
                             AND d.source_url IS NOT NULL
+                            AND d.payload_json->>'source_category_label'
+                                IS DISTINCT FROM %(floor_plan)s
                          UNION
                          SELECT c.source_url FROM collect_attempt c
                           WHERE c.notice_version_id = v.notice_version_id
@@ -238,7 +243,13 @@ def list_recheck_notices(
             ORDER BY attempt.last_detail NULLS FIRST, n.notice_id
             LIMIT %(limit)s
             """,
-            {"agency": str(agency), "today": today, "recent_days": recent_days, "limit": limit},
+            {
+                "agency": str(agency),
+                "today": today,
+                "recent_days": recent_days,
+                "limit": limit,
+                "floor_plan": FLOOR_PLAN_LABEL,
+            },
         )
         rows = cur.fetchall()
     return [

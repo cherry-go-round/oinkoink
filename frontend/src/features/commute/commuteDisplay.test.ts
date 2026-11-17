@@ -1,9 +1,12 @@
 import {
+  canShowSegmentLabel,
+  formatDuration,
   getFareText,
   getInitialPlaceForm,
   getLegColor,
   getLegWeight,
   getModeLabel,
+  getModeTossface,
   getRouteBadge,
   getRouteSummary,
   getRouteTitle,
@@ -31,6 +34,7 @@ const walk: CommuteLeg = {
 describe('경로 카드 문장', () => {
   test('시간 문장은 장소 이름과 분이다', () => {
     expect(getRouteTitle('직장', 27)).toBe('직장까지 27분 걸려요');
+    expect(getRouteTitle('직장', 104)).toBe('직장까지 1시간 44분 걸려요');
   });
 
   test('요금을 모르면 줄을 숨긴다', () => {
@@ -41,6 +45,15 @@ describe('경로 카드 문장', () => {
   test('환승·도보 요약', () => {
     expect(getRouteSummary(0, 5)).toBe('환승 없음 · 도보 5분');
     expect(getRouteSummary(2, 14)).toBe('환승 2회 · 도보 14분');
+    expect(getRouteSummary(1, 75)).toBe('환승 1회 · 도보 1시간 15분');
+  });
+
+  test('수단 그림. 모르는 수단은 null', () => {
+    expect(getModeTossface('WALK')).toBe('walk');
+    expect(getModeTossface('SUBWAY')).toBe('station');
+    expect(getModeTossface('BUS')).toBe('bus');
+    expect(getModeTossface('EXPRESSBUS')).toBe('side-bus');
+    expect(getModeTossface('UFO')).toBeNull();
   });
 
   test('수단 이름과 노선 배지', () => {
@@ -156,5 +169,44 @@ describe('장소 고치기·지우기 mock(-637)', () => {
     const office = createMockPlace(request('직장'));
     deleteMockPlace(office.placeId);
     expect(listMockPlaces().places).toEqual([]);
+  });
+});
+
+describe('formatDuration', () => {
+  it('59분까지는 분만 쓴다', () => {
+    expect(formatDuration(0)).toBe('0분');
+    expect(formatDuration(27)).toBe('27분');
+    expect(formatDuration(59)).toBe('59분');
+  });
+
+  it('60분부터는 시간과 분, 0인 분은 뺀다', () => {
+    expect(formatDuration(60)).toBe('1시간');
+    expect(formatDuration(104)).toBe('1시간 44분');
+    expect(formatDuration(120)).toBe('2시간');
+  });
+
+  it('24시간부터는 일까지 붙이고 0인 단위는 뺀다', () => {
+    expect(formatDuration(1440)).toBe('1일');
+    expect(formatDuration(1620)).toBe('1일 3시간');
+    expect(formatDuration(1565)).toBe('1일 2시간 5분');
+    expect(formatDuration(1445)).toBe('1일 5분');
+  });
+});
+
+describe('구간 막대 시간 글자(-788)', () => {
+  it('칸이 글자보다 좁으면 넣지 않는다', () => {
+    // 「13분」은 7 + 7 + 11 + 여유 8 = 33
+    expect(canShowSegmentLabel('13분', 32)).toBe(false);
+    expect(canShowSegmentLabel('13분', 33)).toBe(true);
+  });
+
+  it('긴 글자는 그만큼 넓은 칸이 있어야 넣는다', () => {
+    // 「1시간 2분」은 7 + 11 + 11 + 3 + 7 + 11 + 여유 8 = 58
+    expect(canShowSegmentLabel('1시간 2분', 57)).toBe(false);
+    expect(canShowSegmentLabel('1시간 2분', 58)).toBe(true);
+  });
+
+  it('칸 폭을 아직 모르면(0) 넣지 않는다', () => {
+    expect(canShowSegmentLabel('6분', 0)).toBe(false);
   });
 });

@@ -4,14 +4,15 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { queryClient } from '@/api/queryClient';
 import { LaunchSplash } from '@/components/LaunchSplash';
 import {
-  getAnnouncementPath,
+  getNoticePath,
   getPendingSharedNoticeId,
   setPendingSharedNoticeId,
-} from '@/features/announcementDetail/sharedNoticeLink';
+} from '@/features/noticeDetail/sharedNoticeLink';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { KAKAO_CALLBACK_PATH } from '@/features/auth/kakaoAuthorization';
@@ -33,12 +34,16 @@ export default function RootLayout() {
   useAppStateFocus();
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <RootNavigator />
-        <StatusBar style="auto" />
-      </AuthProvider>
-    </QueryClientProvider>
+    // 키보드 위치를 시트(SheetModal avoidsKeyboard)에 알려 준다(-735). Modal 창의 키보드까지 따라가려면
+    // 앱 시작부터 켜 둬야 한다. 시트를 열 때 켜면 Modal이 뜨는 순간을 놓쳐 Android에서 시트가 올라오지 않았다.
+    <KeyboardProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <RootNavigator />
+          <StatusBar style="auto" />
+        </AuthProvider>
+      </QueryClientProvider>
+    </KeyboardProvider>
   );
 }
 
@@ -81,7 +86,7 @@ function RootNavigator() {
       return;
     }
     setPendingSharedNoticeId(null);
-    const path = getAnnouncementPath(noticeId);
+    const path = getNoticePath(noticeId);
     if (pathname !== path) {
       router.push(path as Href);
     }
@@ -109,6 +114,11 @@ function RootNavigator() {
             <Stack.Screen name="announcements/[id]" />
             <Stack.Screen name="announcements/[id]/houses/[unitId]" />
             <Stack.Screen name="announcements/[id]/world-cup" />
+            {/* 생활환경 비교는 오른쪽에서 밀고 들어온다(Figma 확정 메모 ⑫, -796) */}
+            <Stack.Screen
+              name="announcements/[id]/lifestyle-compare"
+              options={{ animation: 'slide_from_right' }}
+            />
             <Stack.Screen name="documents/[documentId]" />
             <Stack.Screen name="applications/new" />
             <Stack.Screen name="applications/[applicationId]" />
@@ -119,6 +129,7 @@ function RootNavigator() {
             <Stack.Screen name="my-info/search" />
             <Stack.Screen name="my-info/edit/[step]" />
             <Stack.Screen name="my-info/terms/[termId]" />
+            <Stack.Screen name="my-info/credits" />
             <Stack.Screen name="notifications" />
           </Stack.Protected>
           <Stack.Screen name="auth/kakao/callback" />

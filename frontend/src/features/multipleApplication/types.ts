@@ -51,7 +51,7 @@ export interface MultipleApplicationNoticesResponse {
 export type MultipleApplicationNoticePlace = 'notice' | 'card';
 
 /**
- * 문장 아래 버튼. 모두 그 기록의 07-6으로 간다. STATUS는 상태를 모를 때 등록,
+ * 문장 아래 버튼. 모두 신청 관리 진행 중 탭으로 간다(07-6은 -821에서 없앴다). STATUS는 상태를 모를 때 등록,
  * CHECK는 이미 등록한 상태(예비 등)가 바뀌었을 수 있을 때 확인이다(-555).
  */
 export type MultipleApplicationNoticeAction = 'STATUS' | 'RESULT' | 'CHECK' | null;

@@ -53,6 +53,25 @@ export function getDocumentRouteParams(
   };
 }
 
+/**
+ * 관련 내용을 찾지 못해 공고문을 처음부터 열 때의 쿼리(-813). 근거 대상은 넘겨 아래 시트에 「찾지 못했어요」를 보이고,
+ * 근거 id는 넣지 않는다.
+ */
+export function getSubjectDocumentRouteParams(
+  subject: EvidenceSubject,
+  documentId: string,
+): DocumentRouteParams {
+  return {
+    documentId,
+    subjectType: subject.subjectType,
+    title: subject.title,
+    ...(subject.subjectId ? { subjectId: subject.subjectId } : {}),
+    ...(subject.assessmentId ? { assessmentId: subject.assessmentId } : {}),
+    ...(subject.noticeId ? { noticeId: subject.noticeId } : {}),
+    ...(subject.result ? { result: subject.result } : {}),
+  };
+}
+
 /** 쿼리의 근거 대상. 근거 없이 첨부를 연 것이거나 값이 맞지 않으면 null. */
 export function readEvidenceSubject(params: DocumentRouteParams): EvidenceSubject | null {
   const subjectType = SUBJECT_TYPES.find((type) => type === params.subjectType);

@@ -18,7 +18,8 @@ const TABS: { key: BottomNavigationTab; label: string }[] = [
 ];
 
 // 선택·기본 아이콘(Figma `Bottom Navigation · 5탭` `1659:623`의 꽉 찬 아이콘, 22px).
-// 기본 회색은 Figma 아이콘 값 #C3C8D0이 파일에 들어 있고, 라벨 회색은 `colors.textMuted`다.
+// 기본 회색은 Figma 아이콘 값 #C3C8D0이 파일에 들어 있고, 라벨 회색은 `colors.tabInactive`다.
+// 둘 다 글자 대비 기준에 못 미치지만, 진하게 올려 보니 탭 바가 무거워 Figma 값 그대로 둔다(11/17, -848).
 const TAB_ICONS = {
   home: {
     active: require('@/assets/icons/tab-home-active.svg'),
@@ -113,7 +114,7 @@ const styles = StyleSheet.create({
   },
   label: {
     ...textStyles.caption11Medium,
-    color: colors.textMuted,
+    color: colors.tabInactive,
   },
   activeLabel: {
     ...textStyles.caption11Bold,

@@ -46,19 +46,19 @@ class QuestionCatalogFileReaderTest {
         answers.put("national_merit_category", ProfileAnswer.answered("NATIONAL_MERIT"));
 
         Map<String, ProfileAnswer> no = FollowUpStates.recompute(CATALOG, answers, Set.of("is_national_merit"),
-            key -> true, TODAY);
+            _ -> true, TODAY);
         assertThat(no.get("national_merit_category").state()).isEqualTo(AnswerState.NOT_APPLICABLE);
 
         answers.putAll(no);
         answers.put("is_national_merit", ProfileAnswer.unknown());
         Map<String, ProfileAnswer> unknown = FollowUpStates.recompute(CATALOG, answers, Set.of("is_national_merit"),
-            key -> true, TODAY);
+            _ -> true, TODAY);
         assertThat(unknown.get("national_merit_category").state()).isEqualTo(AnswerState.UNKNOWN);
 
         answers.putAll(unknown);
         answers.put("is_national_merit", ProfileAnswer.answered(true));
         Map<String, ProfileAnswer> yes = FollowUpStates.recompute(CATALOG, answers, Set.of("is_national_merit"),
-            key -> true, TODAY);
+            _ -> true, TODAY);
         assertThat(yes.get("national_merit_category").state()).as("다시 묻는다").isEqualTo(AnswerState.NOT_ANSWERED);
     }
 

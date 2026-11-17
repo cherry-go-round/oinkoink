@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 public record NoticeComplexesResponse(String noticeId, List<Complex> complexes) {
 
     /**
+     * @param complexIndex 기관 목록 순번(0부터, -785). A15 모집단위·A30 평면도의 {@code complexIndex}가 이 값을 가리킨다
      * @param name 기관이 준 단지명. A15 모집단위 이름과 다를 수 있고, 없으면 null
      * @param address 표준 도로명주소. 찾지 못했으면 기관 원문 주소. 둘 다 없으면 null
      * @param latitude WGS84 위도. 위치를 찾지 못했으면 null(경도도 함께 null)
@@ -20,9 +21,11 @@ public record NoticeComplexesResponse(String noticeId, List<Complex> complexes) 
      * @param householdCount 총세대수. 모르면 null
      * @param moveInMonth 입주 예정월 원값(형식이 공고마다 다름). 없으면 null
      * @param nearby 반경 생활시설. 구하지 않았으면 null
-     * @param photo 단지 사진 한 장(-737, F1 {@code complex.photo}와 같은 규칙). 단지가 하나인 LH 공고만 있고, 없으면 null
+     * @param photo 단지 사진 한 장(-737, F1 {@code complex.photo}와 같은 규칙). LH 공고만 있다. 단지가 여럿이면 기관 단지명이
+     *     같은 이미지에서 고른다(-785). 없으면 null
      */
     public record Complex(
+        int complexIndex,
         @Nullable String name,
         @Nullable String address,
         @Nullable Double latitude,

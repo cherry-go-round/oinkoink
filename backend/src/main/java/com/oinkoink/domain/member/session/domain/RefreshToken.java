@@ -40,6 +40,7 @@ public class RefreshToken {
     private OffsetDateTime revokedAt;
 
     /** DB 기본값(clock_timestamp())으로 채운다. 저장 직후 DB에서 다시 읽는다 */
+    @SuppressWarnings("unused")
     @Generated
     @Column(insertable = false, updatable = false)
     private OffsetDateTime createdAt;
@@ -83,6 +84,7 @@ public class RefreshToken {
         return sessionId;
     }
 
+    @SuppressWarnings("unused")
     public String getTokenHash() {
         return tokenHash;
     }
@@ -99,7 +101,9 @@ public class RefreshToken {
         return revokedAt;
     }
 
+    @SuppressWarnings("unused")
     public OffsetDateTime getCreatedAt() {
         return createdAt;
     }
+
 }

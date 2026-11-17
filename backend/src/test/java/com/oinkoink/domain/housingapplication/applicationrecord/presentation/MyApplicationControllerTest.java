@@ -43,7 +43,8 @@ class MyApplicationControllerTest {
     void listBindsScopeAndNoticeAndKeepsNullFields() throws Exception {
         var item = new Item("1024", "N-M08", "LH", "제주 청년 매입임대", false, "STANDARD", false, "DOCUMENT_TARGET",
             null, AS_OF, "YOUTH", "GENERAL", null, null,
-            new NextSchedule("DOC_SUBMIT", "END", "서류 제출", "FIXED", LocalDate.of(2026, 11, 10), null), null);
+            new NextSchedule("DOC_SUBMIT", "END", "서류 제출", "FIXED", LocalDate.of(2026, 11, 10), null),
+            "SUBMIT_DOCUMENTS", null);
         when(service.findApplications(7L, ApplicationScope.ACTIVE, "N-M08"))
             .thenReturn(new MyApplicationListResponse(AS_OF, List.of(item)));
 
@@ -55,6 +56,7 @@ class MyApplicationControllerTest {
             .andExpect(jsonPath("$.data.items[0].priorityCategory").isEmpty())
             .andExpect(jsonPath("$.data.items[0].nextSchedule.date").value("2026-11-10"))
             .andExpect(jsonPath("$.data.items[0].nextSchedule.point").value("END"))
+            .andExpect(jsonPath("$.data.items[0].nextTaskGuide").value("SUBMIT_DOCUMENTS"))
             .andExpect(jsonPath("$.data.items[0].house").isEmpty());
     }
 

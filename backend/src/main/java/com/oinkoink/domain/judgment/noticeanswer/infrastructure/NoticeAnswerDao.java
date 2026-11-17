@@ -1,7 +1,6 @@
 package com.oinkoink.domain.judgment.noticeanswer.infrastructure;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,20 +68,6 @@ public class NoticeAnswerDao {
             .param("noticeVersionId", noticeVersionId)
             .param("answers", json)
             .update();
-    }
-
-    /**
-     * 공고 여러 건의 판정 요청 칸. 키는 공고 id이고 답이 없으면 빈 값이다.
-     *
-     * @param noticeVersionIds 공고 id → 지금 판정할 공고 버전 id
-     * @param personIds 회원의 지금 자녀·세대원 행 id. 지워진 사람의 답은 뺀다
-     */
-    public Map<Long, NoticeAnswers> findNoticeAnswers(long memberId, Map<Long, Long> noticeVersionIds,
-        Set<String> personIds) {
-        Map<Long, NoticeAnswers> result = new HashMap<>();
-        noticeVersionIds.forEach((noticeId, versionId) -> result.put(noticeId,
-            toNoticeAnswers(findAnswers(memberId, noticeId, versionId), personIds)));
-        return result;
     }
 
     /**

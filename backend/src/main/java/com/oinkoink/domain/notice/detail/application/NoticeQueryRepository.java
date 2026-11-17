@@ -67,6 +67,19 @@ public interface NoticeQueryRepository {
     List<Allocation> findAllocations(long noticeVersionId, int ruleRevision);
 
     /**
+     * 배정 행에 이은 주택형 키(-784 {@code house_type_complex_link}, -799). 한 배정 행이 여러 단지에 이어져 키가 서로 다르면
+     * 그 행은 뺀다. LH 공고만 있고, 키가 없는 공고(SH·GH·매입)는 빈 목록이다.
+     */
+    List<AllocationHouseTypeKey> findAllocationHouseTypeKeys(long noticeVersionId, int ruleRevision);
+
+    /**
+     * 임대조건 행에 이은 주택형 키(-799). 공고 단위 행은 그 주택형이 있는 단지마다 이어져 있다.
+     *
+     * @return 추출 임대조건 id → (A28 단지 순번 {@code complex_order} → 키). 이은 키가 없는 행은 없다
+     */
+    Map<String, Map<Integer, String>> findRentHouseTypeKeys(long noticeVersionId, int ruleRevision);
+
+    /**
      * 공고 기재 순서({@code source_order})대로.
      */
     List<ScheduleItem> findSchedule(long noticeVersionId, int ruleRevision);
@@ -146,6 +159,8 @@ public interface NoticeQueryRepository {
      * 모집단위(단지·주택군·지역).
      *
      * @param houses 호별형 주택. 공고가 주택 목록을 싣지 않았으면 빈 목록
+     * @param complexIndex AI가 적재 때 이은 기관 단지(-784 {@code recruitment_unit_complex_link})의 A28 목록 순번
+     *     ({@code notice_complex.complex_order}, 0부터). 잇지 못했으면 null
      */
     record RecruitUnit(
         String recruitUnitId,
@@ -153,7 +168,8 @@ public interface NoticeQueryRepository {
         String unitKind,
         @Nullable String recruitGroupId,
         Address address,
-        List<House> houses) {
+        List<House> houses,
+        @Nullable Integer complexIndex) {
     }
 
     /**
@@ -189,6 +205,17 @@ public interface NoticeQueryRepository {
         String houseType,
         int units,
         @Nullable String allocationGroupId) {
+    }
+
+    /**
+     * 배정 행 하나의 주택형 키.
+     *
+     * @param recruitUnitId 공고 단위 배정이면 null
+     * @param houseType 배정 주택형 원문({@link Allocation#houseType()})
+     * @param houseTypeKey AI가 LH 공급 주택형에 맞춰 저장한 키(「16AS (주거약자)」 → {@code 16AS}). 비교는
+     *     {@code HouseTypeKeyRule}
+     */
+    record AllocationHouseTypeKey(@Nullable String recruitUnitId, String houseType, String houseTypeKey) {
     }
 
     /**
@@ -276,8 +303,10 @@ public interface NoticeQueryRepository {
      * 임대조건 금액. 금액은 원 단위 정수이고 공고에 없으면 null이다(0으로 채우지 않음).
      *
      * @param valueStatus 값 상태 PRESENT·NOT_APPLICABLE·NOT_STATED·INDIVIDUAL_NOTICE·UNVERIFIED
-     * @param maxConversionDeposit 공고 표의 「최대 전환 시」 보증금
-     * @param maxConversionRent 공고 표의 「최대 전환 시」 월임대료
+     * @param maxConversionDeposit 공고 표의 「최대 전환 시」 보증금(증액 끝). -754 전 추출은 감액 끝이 섞여 있다
+     * @param maxConversionRent 공고 표의 「최대 전환 시」 월임대료(증액 끝)
+     * @param minConversionDeposit 감액 끝 보증금(-754 추출부터). 없으면 null
+     * @param minConversionRent 감액 끝 월임대료(-754 추출부터). 없으면 null
      */
     record RentAmounts(
         String rentStructure,
@@ -288,6 +317,8 @@ public interface NoticeQueryRepository {
         @Nullable DepositBreakdown depositBreakdown,
         @Nullable Long maxConversionDeposit,
         @Nullable Long maxConversionRent,
+        @Nullable Long minConversionDeposit,
+        @Nullable Long minConversionRent,
         @Nullable Long installmentInitial,
         @Nullable MarketRateRatio marketRateRatio,
         @Nullable LeaseTerm leaseTerm) {

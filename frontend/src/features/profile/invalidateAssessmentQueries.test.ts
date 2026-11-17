@@ -1,9 +1,9 @@
 import { QueryClient, type QueryKey } from '@tanstack/react-query';
 
 import { additionalQuestionKeys } from '@/features/additionalQuestions/queryKeys';
-import { noticeDetailKeys } from '@/features/announcementDetail/queryKeys';
-import { noticeKeys } from '@/features/announcements/queryKeys';
-import { applicationKeys } from '@/features/application/queryKeys';
+import { noticeDetailKeys } from '@/features/noticeDetail/queryKeys';
+import { noticeKeys } from '@/features/notice/queryKeys';
+import { applicationKeys } from '@/features/housingApplication/queryKeys';
 import { commuteKeys } from '@/features/commute/queryKeys';
 import { homeKeys } from '@/features/home/queryKeys';
 
@@ -13,7 +13,6 @@ const FILTERS = { regions: [], applicantTypes: [], supplyTypes: [], agencies: []
 
 const ASSESSMENT_KEYS: QueryKey[] = [
   homeKeys.noticeCounts([]),
-  homeKeys.applications(),
   noticeKeys.list('receiving', FILTERS),
   noticeDetailKeys.analysis('notice-1', 'ready'),
   noticeDetailKeys.conditions('assessment-1', 'ready'),

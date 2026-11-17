@@ -1,5 +1,6 @@
 """공고 단위 마무리의 데이터 객체(230): 모집단위 합치기, 경로 맞추기, 같은 키, 선정방식 ④."""
 
+import hashlib
 from datetime import date, datetime
 
 from oinkoink_ai.extract.convert import PENDING_TRACK_ID
@@ -8,6 +9,7 @@ from oinkoink_ai.extract.rules import DataExtraction
 from oinkoink_ai.schema.codes import (
     ApplicantType,
     ApplyUnit,
+    DateStatus,
     NoticeDateCertainty,
     RecruitUnitKind,
     SupplyClass,
@@ -76,6 +78,16 @@ def _prep(*tracks: ApplyTrack) -> NoticePrep:
         recruit_units=[whole],
         track_words={t.apply_track_id: (t.source_label, "일반") for t in tracks},
     )
+
+
+def _uid(natural_key: str) -> str:
+    """확정된 모집단위 id: 공고 버전과 공백을 뺀 이름표의 sha1 앞 8자(770)."""
+    digest = hashlib.sha1("".join(natural_key.split()).encode()).hexdigest()[:8]
+    return f"RU-{NV.removeprefix('NV-')}-{digest}"
+
+
+GANGDONG = _uid("강동리엔파크 11단지|강동구")
+INSUBONG = _uid("인수봉로 72길 15-18 해피하우스|강동구")
 
 
 def _unit(unit_id: str, name: str = "강동리엔파크 11단지", evidence=EVIDENCE) -> RecruitUnit:
@@ -163,13 +175,13 @@ def test_units_from_bundles_are_merged_and_refs_renamed() -> None:
     data = finish_notice_data([first, second], [], _prep(YOUTH, ELDERLY))
 
     [unit] = data.recruit_units
-    assert unit.recruit_unit_id == "RU-a-B11-01" and unit.recruit_group_id == "RG-SH1-1"
+    assert unit.recruit_unit_id == GANGDONG and unit.recruit_group_id == "RG-SH1-1"
     assert unit.evidence_clause_ids == ["C-aaaaaaaa-0001", "C-aaaaaaaa-0002"]
     [allocation] = data.supply_allocations
     assert allocation.apply_track_id == ELDERLY.apply_track_id
     assert allocation.natural_key == "강동리엔파크 11단지|강동구|29S|ELDERLY|GENERAL|DEFAULT"
     [rent] = data.rent_conditions
-    assert rent.recruit_unit_id == "RU-a-B11-01"  # 다른 묶음의 같은 모집단위로 바뀐다
+    assert rent.recruit_unit_id == GANGDONG  # 다른 묶음의 같은 모집단위로 바뀐다
     assert rent.apply_track_id == YOUTH.apply_track_id
     assert rent.natural_key == "강동리엔파크 11단지|강동구|29|INCOME=PRESENT|YOUTH|GENERAL|DEFAULT"
 
@@ -190,8 +202,8 @@ def test_unit_named_with_bundle_id_moves_to_first_unit() -> None:
         _prep(YOUTH),
     )
 
-    assert [u.recruit_unit_id for u in data.recruit_units] == ["RU-a-B11-01"]
-    assert data.supply_allocations[0].recruit_unit_id == "RU-a-B11-01"
+    assert [u.recruit_unit_id for u in data.recruit_units] == [GANGDONG]
+    assert data.supply_allocations[0].recruit_unit_id == GANGDONG
     assert any("묶음 id(B24-2)" in mark for mark in data.marks)
 
 
@@ -200,7 +212,7 @@ def test_only_bundle_id_units_are_kept() -> None:
     extraction = DataExtraction(bundle_id="B24", recruit_units=[_unit("RU-a-B24-01", name="B24")])
     data = finish_notice_data([extraction], [], _prep(YOUTH))
 
-    assert [u.recruit_unit_id for u in data.recruit_units] == ["RU-a-B24-01"]
+    assert [u.recruit_unit_id for u in data.recruit_units] == [_uid("B24|강동구")]
 
 
 def test_units_with_same_road_address_are_merged() -> None:
@@ -230,11 +242,11 @@ def test_units_with_same_road_address_are_merged() -> None:
 
     # 위치 칸이 찬 쪽이 남고, 번지가 다른 주소(40-8·40-12)는 따로 둔다
     assert [u.recruit_unit_id for u in data.recruit_units] == [
-        "RU-a-B02-02",
-        "RU-a-B01-01",
-        "RU-a-B01-02",
+        _uid("삼양로 123길 40-8 해피하우스|강동구"),
+        INSUBONG,
+        _uid("삼양로 123길 40-12 해피하우스|강동구"),
     ]
-    assert data.rent_conditions[0].recruit_unit_id == "RU-a-B01-01"
+    assert data.rent_conditions[0].recruit_unit_id == INSUBONG
     assert any("같은 주소 모집단위 RU-a-B02-01" in mark for mark in data.marks)
 
 
@@ -259,15 +271,15 @@ def test_merged_unit_names_drop_unit_numbers() -> None:
 
     # 호수가 하나뿐인 건물(402호)은 그대로 둔다. 순서도 그대로다
     assert [(u.recruit_unit_id, u.name, u.natural_key) for u in data.recruit_units] == [
-        ("RU-a-B01-01", "인수봉로 72길 15-18 해피하우스", "인수봉로 72길 15-18 해피하우스|강동구"),
+        (INSUBONG, "인수봉로 72길 15-18 해피하우스", "인수봉로 72길 15-18 해피하우스|강동구"),
         (
-            "RU-a-B01-03",
+            _uid("삼양로 123길 40-8 해피하우스 402호|강동구"),
             "삼양로 123길 40-8 해피하우스 402호",
             "삼양로 123길 40-8 해피하우스 402호|강동구",
         ),
     ]
     [rent] = data.rent_conditions
-    assert rent.recruit_unit_id == "RU-a-B01-01"
+    assert rent.recruit_unit_id == INSUBONG
     assert rent.natural_key.startswith("인수봉로 72길 15-18 해피하우스|강동구|")
 
 
@@ -290,6 +302,67 @@ def test_no_units_keeps_whole_notice_unit() -> None:
     data = finish_notice_data([DataExtraction(bundle_id="B02")], [], _prep(YOUTH))
 
     assert [u.recruit_unit_id for u in data.recruit_units] == ["RU-SH1-1"]
+
+
+def test_unit_id_stays_when_bundle_and_order_change() -> None:
+    """770: 재추출로 묶음 번호·순번·순서가 달라져도 이름표가 같은 모집단위는 id가 같다."""
+    before = finish_notice_data(
+        [
+            DataExtraction(
+                bundle_id="B11",
+                recruit_units=[_unit("RU-a-B11-01"), _unit("RU-a-B11-02", name="김제하동")],
+                supply_allocations=[_allocation("SA-a-B11-01", "RU-a-B11-02")],
+                rent_conditions=[_rent("RC-a-B11-01", "RU-a-B11-02")],
+                track_labels={
+                    "SA-a-B11-01": "YOUTH|GENERAL|DEFAULT",
+                    "RC-a-B11-01": "YOUTH|GENERAL|DEFAULT",
+                },
+            )
+        ],
+        [],
+        _prep(YOUTH),
+    )
+    after = finish_notice_data(
+        [
+            DataExtraction(
+                bundle_id="B14",
+                recruit_units=[_unit("RU-b-B14-01", name="김제하동"), _unit("RU-b-B14-02")],
+                supply_allocations=[_allocation("SA-b-B14-01", "RU-b-B14-01")],
+                rent_conditions=[_rent("RC-b-B14-01", "RU-b-B14-01")],
+                track_labels={
+                    "SA-b-B14-01": "YOUTH|GENERAL|DEFAULT",
+                    "RC-b-B14-01": "YOUTH|GENERAL|DEFAULT",
+                },
+            )
+        ],
+        [],
+        _prep(YOUTH),
+    )
+
+    ids = {u.name: u.recruit_unit_id for u in before.recruit_units}
+    assert ids == {"강동리엔파크 11단지": GANGDONG, "김제하동": _uid("김제하동|강동구")}
+    assert {u.name: u.recruit_unit_id for u in after.recruit_units} == ids
+    # 공급 배정·임대조건도 새 id를 가리킨다
+    for data in (before, after):
+        assert data.supply_allocations[0].recruit_unit_id == ids["김제하동"]
+        assert data.rent_conditions[0].recruit_unit_id == ids["김제하동"]
+
+
+def test_unit_id_ignores_spaces_in_natural_key() -> None:
+    """770: LLM이 이름의 띄어쓰기만 달리 내도 같은 id다. 이름표는 낸 그대로 둔다."""
+    data = finish_notice_data(
+        [
+            DataExtraction(
+                bundle_id="B11", recruit_units=[_unit("RU-a-B11-01", name="강동리엔파크11단지")]
+            )
+        ],
+        [],
+        _prep(YOUTH),
+    )
+
+    [unit] = data.recruit_units
+    assert unit.recruit_unit_id == GANGDONG
+    assert unit.natural_key == "강동리엔파크11단지|강동구"
 
 
 def test_common_allocation_is_split_per_track_in_one_group() -> None:
@@ -570,6 +643,62 @@ def test_online_row_without_time_takes_time_from_merged_row() -> None:
     )
 
 
+ONSITE_START, ONSITE_END = datetime(2026, 11, 24, 10), datetime(2026, 11, 24, 16)
+
+
+def test_onsite_and_visit_rows_from_other_bundles_merge_into_one() -> None:
+    """839 GH 843: 표 ONSITE·신청방법 절 VISIT의 같은 현장 접수 → 한 줄, 근거 합침."""
+    table = DataExtraction(
+        "B08",
+        schedule_items=[
+            _timed("SI-a-B08-02", "CHANNEL=ONSITE,RANK=1", ONSITE_START, ONSITE_END).model_copy(
+                update={"evidence_clause_ids": ["C-aaaaaaaa-0008-r002"]}
+            ),
+            _timed("SI-a-B08-04", "CHANNEL=ONSITE,RANK=2", ONSITE_START, ONSITE_END),
+        ],
+    )
+    method = DataExtraction(
+        "B09",
+        schedule_items=[
+            _timed("SI-a-B09-01", "CHANNEL=VISIT,RANK=1", ONSITE_START, ONSITE_END),
+        ],
+    )
+    data = finish_notice_data([table, method], [], _prep(YOUTH))
+
+    rows = [(i.schedule_item_id, i.applies_if_key) for i in data.schedule_items]
+    assert rows == [
+        ("SI-a-B08-02", "CHANNEL=ONSITE,RANK=1"),
+        ("SI-a-B08-04", "CHANNEL=ONSITE,RANK=2"),  # 순위가 달라 그대로
+    ]
+    assert data.schedule_items[0].evidence_clause_ids == ["C-aaaaaaaa-0008-r002", EVIDENCE[0]]
+    assert any("SI-a-B09-01(CHANNEL=VISIT,RANK=1): 같은 현장·방문 접수" in m for m in data.marks)
+
+
+def test_onsite_and_visit_rows_are_kept_in_same_bundle_or_at_other_times() -> None:
+    same_bundle = DataExtraction(
+        "B09",
+        schedule_items=[
+            _timed("SI-a-B09-01", "CHANNEL=ONSITE", ONSITE_START, ONSITE_END),
+            _timed("SI-a-B09-02", "CHANNEL=VISIT", ONSITE_START, ONSITE_END),  # 원문이 나눔
+        ],
+    )
+    data = finish_notice_data([same_bundle], [], _prep(YOUTH))
+    assert [i.schedule_item_id for i in data.schedule_items] == ["SI-a-B09-01", "SI-a-B09-02"]
+
+    table = DataExtraction(
+        "B08",
+        schedule_items=[_timed("SI-a-B08-01", "CHANNEL=ONSITE", ONSITE_START, ONSITE_END)],
+    )
+    later = DataExtraction(
+        "B10",
+        schedule_items=[
+            _timed("SI-a-B10-01", "CHANNEL=VISIT", ONSITE_START, datetime(2026, 11, 24, 18))
+        ],
+    )
+    data = finish_notice_data([table, later], [], _prep(YOUTH))
+    assert [i.schedule_item_id for i in data.schedule_items] == ["SI-a-B08-01", "SI-a-B10-01"]
+
+
 def test_unit_kind_follows_supply_frame() -> None:
     region = _unit("RU-a-B03-01").model_copy(update={"unit_kind": RecruitUnitKind.REGION})
     extraction = DataExtraction(bundle_id="B03", recruit_units=[region])
@@ -700,6 +829,29 @@ def test_single_row_wins_over_crowded_horizontal_table() -> None:
     assert any("SI-a-B01-03 대신 SI-a-SCH-01를 씀" in m for m in data.marks)
 
 
+def test_dated_candidate_wins_over_dateless_one_from_crowded_table() -> None:
+    """평택(812): 가로 일정표의 신청 11.16이 날짜 없는 「청약 시간」 줄(TBD)에 졌다."""
+    table = [
+        _crowded_table("APPLY", date(2026, 11, 16), 1),
+        _crowded_table("DOC_TARGET_ANNOUNCE", date(2026, 11, 23), 2),
+        _crowded_table("DOC_SUBMIT", date(2026, 11, 24), 3),
+    ]
+    hours = _schedule("SI-a-B26-01").model_copy(
+        update={
+            "date_status": DateStatus.TBD,
+            "starts_at": None,
+            "evidence_clause_ids": ["C-aaaaaaaa-0199"],
+        }
+    )
+    extraction = DataExtraction(bundle_id="B01", schedule_items=[*table, hours])
+    data = finish_notice_data([extraction], [], _prep(YOUTH))
+
+    apply = next(s for s in data.schedule_items if s.event == "APPLY")
+    assert apply.schedule_item_id == "SI-a-B01-01"
+    assert apply.starts_at == date(2026, 11, 16)
+    assert any("SI-a-B26-01 대신 SI-a-B01-01를 씀" in m for m in data.marks)
+
+
 def test_undecidable_dates_keep_table_row_and_leave_mark() -> None:
     sentence = _schedule("SI-a-B02-01", "WINNER_ANNOUNCE").model_copy(
         update={"starts_at": date(2027, 1, 29)}
@@ -735,3 +887,80 @@ def test_same_day_candidate_gives_time_to_table_row() -> None:
     assert item.starts_at == datetime(2027, 1, 29, 16, 0)
     assert item.time_qualifier == "AFTER"
     assert item.evidence_clause_ids == ["C-aaaaaaaa-0044-r005", "C-aaaaaaaa-0300"]
+
+
+def _dongho(item_id: str, label: str, event: str = "OTHER", **changes) -> ScheduleItem:
+    values = {
+        "source_label": label,
+        "starts_at": datetime(2026, 10, 15, 10, 0),
+        "ends_at": datetime(2026, 10, 15, 11, 30),
+        "evidence_clause_ids": ["C-aaaaaaaa-0173"],
+    }
+    return _schedule(item_id, event).model_copy(update=values | changes)
+
+
+def test_only_apply_like_other_schedule_becomes_apply() -> None:
+    """익산(812): 동호지정 방식이라 신청 기간이 따로 없고 「동호지정 신청일」이 OTHER로 나왔다."""
+    items = [
+        _dongho("SI-a-B23-01", "동호지정 신청일"),
+        _dongho("SI-a-B23-02", "계약일", "CONTRACT"),
+    ]
+    data = finish_notice_data([DataExtraction("B23", schedule_items=items)], [], _prep(YOUTH))
+
+    apply = next(s for s in data.schedule_items if s.schedule_item_id == "SI-a-B23-01")
+    assert apply.event == "APPLY"
+    assert apply.natural_key == "APPLY|ALL"
+    assert any("SI-a-B23-01: APPLY 일정이 없어" in m for m in data.marks)
+
+
+def test_apply_like_other_schedule_stays_when_apply_exists_or_is_ambiguous() -> None:
+    """APPLY가 이미 있거나, 「신청」 이름이 둘이거나, 「신청서류 준비」면 그대로 둔다."""
+    cases = [
+        [_dongho("SI-a-B23-01", "편의시설 설치 신청기간"), _schedule("SI-a-B01-01")],
+        [_dongho("SI-a-B23-01", "동호지정 신청일"), _dongho("SI-a-B23-02", "소명 신청기간")],
+        [_dongho("SI-a-B23-01", "신청서류 준비")],
+    ]
+    for items in cases:
+        data = finish_notice_data([DataExtraction("B23", schedule_items=items)], [], _prep(YOUTH))
+        others = [s for s in data.schedule_items if s.schedule_item_id.startswith("SI-a-B23")]
+        assert all(s.event == "OTHER" for s in others), items
+
+
+def test_same_bundle_schedules_with_different_conditions_are_both_kept() -> None:
+    """익산(812): 10.15 계약일과 잔여세대 선착순 계약(10.19~11.12)이 같은 키라 하나가 버려졌다."""
+    contract = _dongho("SI-a-B23-02", "계약일", "CONTRACT")
+    leftover = _dongho(
+        "SI-a-B23-03",
+        "잔여세대 선착순 동호지정 및 계약체결",
+        "CONTRACT",
+        starts_at=date(2026, 10, 19),
+        ends_at=date(2026, 11, 12),
+        condition="10.15. 계약체결 후 잔여세대에 한함",
+        evidence_clause_ids=["C-aaaaaaaa-0174"],
+    )
+    data = finish_notice_data(
+        [DataExtraction("B23", schedule_items=[contract, leftover])], [], _prep(YOUTH)
+    )
+
+    assert [i.natural_key for i in data.schedule_items] == [
+        "CONTRACT|ALL",
+        "CONTRACT|ALL|잔여세대선착순동호지정및계약체결",
+    ]
+
+
+def test_same_bundle_schedules_with_same_condition_still_pick_one() -> None:
+    """조건이 같으면 지금처럼 하나만 고른다(근거가 다른 같은 일정)."""
+    first = _dongho("SI-a-B23-02", "계약일", "CONTRACT")
+    second = _dongho(
+        "SI-a-B23-03",
+        "계약",
+        "CONTRACT",
+        starts_at=date(2026, 10, 19),
+        ends_at=None,
+        evidence_clause_ids=["C-aaaaaaaa-0174"],
+    )
+    data = finish_notice_data(
+        [DataExtraction("B23", schedule_items=[first, second])], [], _prep(YOUTH)
+    )
+
+    assert [i.schedule_item_id for i in data.schedule_items] == ["SI-a-B23-02"]

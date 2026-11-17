@@ -5,9 +5,14 @@ import java.util.List;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.display.Display;
 import com.oinkoink.domain.judgment.assessment.infrastructure.client.dto.response.track.ScopeUnit;
 
+/**
+ * 판정 조건의 결과.
+ *
+ * @param topicCode 대상 항목 코드(명세의 itemCode). 이전 기록에는 없을 수 있다.
+ * @param unknownFields USER_UNKNOWN으로 확인이 필요해진 항목. 이전 기록에는 없을 수 있다.
+ */
 public record Condition(
     String ruleId,
-    // 대상 항목 코드(-284, 명세 itemCode). 칸이 없던 기록은 null
     String topicCode,
     ScopeUnit scopeUnit,
     String recruitUnitId,
@@ -21,7 +26,6 @@ public record Condition(
     String conflictGroup,
     List<String> evidenceClauseIds,
     List<String> missingFields,
-    // 모름 때문에 확인 필요(NEEDS_REVIEW, USER_UNKNOWN)가 된 칸(-414). 칸이 없던 기록은 null
     List<String> unknownFields,
     Display display) {
 }

@@ -20,6 +20,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationRecordQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.MyApplicationService;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.dto.response.MyApplicationListResponse.Item;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.exception.ApplicationNotFoundException;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.schedule.NextTaskService;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.schedule.dto.response.NextTaskResponse;
@@ -72,6 +74,10 @@ class NextTaskIntegrationTest {
     @Autowired
     private MockMvc mvc;
 
+    /** 안내 코드는 날짜를 보지 않아 실제 시계를 쓰는 빈을 그대로 쓴다. 기한(nextSchedule)은 여기서 비교하지 않는다 */
+    @Autowired
+    private MyApplicationService myApplications;
+
     @Test
     void readsNoticeActionsOfTheRevisionInNoticeOrderWithContractIds() {
         var actions = noticeActions.findActions(900001, 1);
@@ -96,6 +102,8 @@ class NextTaskIntegrationTest {
         assertThat(submitted.status()).isEqualTo("DOCUMENT_TARGET");
         assertThat(submitted.statusFlow()).isEqualTo("STANDARD");
         assertThat(submitted.guide()).isEqualTo("WAIT_RESULT_ANNOUNCE");
+        assertThat(listGuide("990101")).isEqualTo(submitted.guide());
+        assertThat(submitted.due()).isNotNull();
         assertThat(submitted.due().event()).isEqualTo("WINNER_ANNOUNCE");
         assertThat(submitted.due().date()).isEqualTo(LocalDate.of(2026, 12, 14));
         assertThat(submitted.trackNeeded()).isFalse();
@@ -113,6 +121,7 @@ class NextTaskIntegrationTest {
         assertThat(unresolved.due()).isNull();
         assertThat(unresolved.methodText()).isNull();
         Task contract = task(submitted, "NOTICE:NA-T-contract");
+        assertThat(contract.due()).isNotNull();
         assertThat(contract.due().dateStatus()).isEqualTo("INDIVIDUAL_NOTICE");
         assertThat(contract.due().date()).isNull();
         assertThat(contract.completed()).isNull();
@@ -121,6 +130,8 @@ class NextTaskIntegrationTest {
         statuses.cancelSubmission(MEMBER, "990101", SubmissionStage.REVIEW);
         NextTaskResponse toSubmit = service("2026-10-21T01:00:00Z").getNextTasks(MEMBER, "990101");
         assertThat(toSubmit.guide()).isEqualTo("SUBMIT_DOCUMENTS");
+        assertThat(listGuide("990101")).isEqualTo(toSubmit.guide());
+        assertThat(toSubmit.due()).isNotNull();
         assertThat(toSubmit.due().event()).isEqualTo("DOC_SUBMIT");
         assertThat(toSubmit.due().point()).isEqualTo("END");
         assertThat(toSubmit.due().date()).isEqualTo(LocalDate.of(2026, 10, 28));
@@ -138,18 +149,23 @@ class NextTaskIntegrationTest {
         NextTaskResponse submitted = service("2026-10-21T01:00:00Z").getNextTasks(MEMBER, "990102");
         assertThat(submitted.statusFlow()).isEqualTo("STANDARD_NO_DOC_TARGET");
         assertThat(submitted.guide()).isEqualTo("WAIT_RESULT_ANNOUNCE");
+        assertThat(listGuide("990102")).isEqualTo(submitted.guide());
         assertThat(submitted.tasks()).isEmpty();
 
         statuses.changeStatus(MEMBER, "990102", new StatusChangeServiceRequest(TargetStatus.SELECTED, null));
         NextTaskResponse selected = service("2027-01-30T01:00:00Z").getNextTasks(MEMBER, "990102");
         assertThat(selected.status()).isEqualTo("SELECTED");
         assertThat(selected.guide()).isEqualTo("SUBMIT_DOCUMENTS");
+        assertThat(listGuide("990102")).isEqualTo(selected.guide());
+        assertThat(selected.due()).isNotNull();
         assertThat(selected.due().event()).isEqualTo("DOC_SUBMIT");
         assertThat(selected.due().date()).isEqualTo(LocalDate.of(2027, 2, 3));
 
         statuses.recordSubmission(MEMBER, "990102", SubmissionStage.REVIEW);
         NextTaskResponse afterReview = service("2027-01-30T01:00:00Z").getNextTasks(MEMBER, "990102");
         assertThat(afterReview.guide()).isEqualTo("SELECT_HOUSE_AND_CONTRACT");
+        assertThat(listGuide("990102")).isEqualTo(afterReview.guide());
+        assertThat(afterReview.due()).isNotNull();
         assertThat(afterReview.due().event()).isEqualTo("CONTRACT");
         assertThat(afterReview.due().date()).isEqualTo(LocalDate.of(2027, 2, 16));
     }
@@ -175,6 +191,7 @@ class NextTaskIntegrationTest {
         assertThat(next.due()).isNull();
         assertThat(next.trackNeeded()).isFalse();
         assertThat(next.tasks()).isEmpty();
+        assertThat(listGuide("990101")).isEqualTo(next.guide());
     }
 
     @Test
@@ -196,6 +213,17 @@ class NextTaskIntegrationTest {
             .isInstanceOf(ApplicationNotFoundException.class);
     }
 
+    /** 목록의 모든 기록(진행 중·종료·직접 입력)에서 B2 안내 코드가 B17과 같다. */
+    @Test
+    void listGuideMatchesNextTasksForEveryRecord() {
+        var items = myApplications.findApplications(MEMBER, null, null).items();
+        assertThat(items).isNotEmpty();
+        for (Item item : items) {
+            assertThat(item.nextTaskGuide()).as(item.applicationId())
+                .isEqualTo(service("2026-10-21T01:00:00Z").getNextTasks(MEMBER, item.applicationId()).guide());
+        }
+    }
+
     @Test
     void unauthenticatedRequestIsRejected() throws Exception {
         mvc.perform(get("/api/me/housing-applications/990101/next-tasks"))
@@ -205,6 +233,11 @@ class NextTaskIntegrationTest {
     private NextTaskService service(String instant) {
         return new NextTaskService(applications, submissions, notices, noticeActions,
             TestClocks.fixedAt(Instant.parse(instant)));
+    }
+
+    private String listGuide(String applicationId) {
+        return myApplications.findApplications(MEMBER, null, null).items().stream()
+            .filter(item -> item.applicationId().equals(applicationId)).findFirst().orElseThrow().nextTaskGuide();
     }
 
     private static Task task(NextTaskResponse response, String taskKey) {

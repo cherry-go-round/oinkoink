@@ -243,13 +243,17 @@ def build_markdown(report: QualityReport) -> str:
     return "\n".join(lines) + "\n"
 
 
-def list_notice_rows(conn: Any, store: Any) -> list[NoticeRows]:
-    """공개 중인 공고 버전의 현재 차수를 읽는다. report가 없으면 `bundles`는 None이다."""
+def list_notice_rows(conn: Any, store: Any, *, first: bool = False) -> list[NoticeRows]:
+    """공개 중인 공고 버전의 현재 차수를 읽는다. report가 없으면 `bundles`는 None이다.
+
+    `first`면 현재 차수 대신 첫 자동 추출(차수 0)을 읽는다(-817).
+    """
+    scope = _FIRST if first else _CURRENT
     from oinkoink_ai.store.object_store import ObjectNotFoundError
 
     with conn.cursor() as cur:
         cur.execute(
-            _CURRENT
+            scope
             + """
             select c.notice_version_id, c.source_notice_version_id, c.rule_revision, c.agency,
                    c.supply_type_key, nr.processing_status
@@ -272,26 +276,30 @@ def list_notice_rows(conn: Any, store: Any) -> list[NoticeRows]:
 
         ids: dict[str, dict[Any, set[str]]] = {k: defaultdict(set) for k in EVIDENCE_KINDS}
         rule_columns = "source_rule_id, payload_json->>'method' m"
-        for key, row in _list_rows(cur, "assessment_rule", rule_columns):
+        for key, row in _list_rows(cur, "assessment_rule", rule_columns, scope):
             rows[key].rule_methods.append(row["m"] or "")
             ids["rule"][key].add(row["source_rule_id"])
-        for key, row in _list_rows(cur, "notice_schedule", "source_schedule_item_id, date_status"):
+        for key, row in _list_rows(
+            cur, "notice_schedule", "source_schedule_item_id, date_status", scope
+        ):
             rows[key].schedule_statuses.append(row["date_status"] or "")
             ids["schedule_item"][key].add(row["source_schedule_item_id"])
-        for key, row in _list_rows(cur, "rental_terms", "source_rent_condition_id, payload_json"):
+        for key, row in _list_rows(
+            cur, "rental_terms", "source_rent_condition_id, payload_json", scope
+        ):
             rows[key].rent_payloads.append(row["payload_json"] or {})
             ids["rent_condition"][key].add(row["source_rent_condition_id"])
-        for key, row in _list_rows(cur, "document_requirement", "source_doc_requirement_id"):
+        for key, row in _list_rows(cur, "document_requirement", "source_doc_requirement_id", scope):
             rows[key].doc_count += 1
             ids["doc_requirement"][key].add(row["source_doc_requirement_id"])
         region = (
             "exists(select 1 from housing.recruitment_unit_region r "
             "where r.recruit_unit_id = t.recruit_unit_id) has_region"
         )
-        for key, row in _list_rows(cur, "recruitment_unit", region):
+        for key, row in _list_rows(cur, "recruitment_unit", region, scope):
             rows[key].recruit_unit_regions.append(bool(row["has_region"]))
         linked: dict[str, dict[Any, set[str]]] = {k: defaultdict(set) for k in EVIDENCE_KINDS}
-        for key, row in _list_rows(cur, "evidence_link", "owner_kind, source_owner_id"):
+        for key, row in _list_rows(cur, "evidence_link", "owner_kind, source_owner_id", scope):
             if row["owner_kind"] in linked:
                 linked[row["owner_kind"]][key].add(row["source_owner_id"])
         for key, notice in rows.items():
@@ -331,12 +339,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--batch-job", type=int, help="이 배치가 저장한 공고 버전만 표에 싣는다")
     parser.add_argument("--json", action="store_true", help="Markdown 대신 JSON")
     parser.add_argument("--out", type=Path, help="파일로 쓴다(없으면 표준 출력)")
+    parser.add_argument(
+        "--revision", choices=["first", "current"], default="current", help="first면 차수 0(-817)"
+    )
     args = parser.parse_args(argv)
 
     settings = get_settings()
     with open_connection(settings) as conn:
         conn.read_only = True
-        rows = list_notice_rows(conn, S3ObjectStore(settings))
+        rows = list_notice_rows(conn, S3ObjectStore(settings), first=args.revision == "first")
         target_ids = list_batch_notice_version_ids(conn, args.batch_job) if args.batch_job else None
     report = build_quality_report(
         [build_notice_metrics(r) for r in rows], target_ids, args.batch_job
@@ -352,6 +363,20 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+# 공개 중인 공고 버전과 첫 자동 추출(차수 0, -817). 차수 0이 있는 공고 버전만
+_FIRST = """
+    with cur as (
+        select nv.notice_version_id, nv.source_notice_version_id, 0 as rule_revision,
+               n.agency, stm.supply_type_key
+        from housing.notice_version nv
+        join housing.notice n on n.notice_id = nv.notice_id
+        left join housing.supply_type_mapping stm
+          on stm.supply_type_mapping_id = n.supply_type_mapping_id
+        where nv.post_status = 'ACTIVE'
+          and exists (select 1 from housing.notice_revision r
+                      where r.notice_version_id = nv.notice_version_id and r.rule_revision = 0)
+    )"""
+
 # 공개 중인 공고 버전과 현재 차수
 _CURRENT = """
     with cur as (
@@ -365,9 +390,9 @@ _CURRENT = """
     )"""
 
 
-def _list_rows(cur: Any, table: str, columns: str) -> list[tuple[Any, dict[str, Any]]]:
+def _list_rows(cur: Any, table: str, columns: str, scope: str) -> list[tuple[Any, dict[str, Any]]]:
     cur.execute(
-        _CURRENT
+        scope
         + f"""
         select t.notice_version_id, {columns}
         from housing.{table} t

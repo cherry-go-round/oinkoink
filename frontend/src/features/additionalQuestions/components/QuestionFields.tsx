@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { AmountField } from '@/components/form/AmountField';
+import { AmountBoxField } from '@/components/form/AmountBoxField';
 import { CountField } from '@/components/form/CountField';
 import { DateField } from '@/components/form/DateField';
 import { OptionRow } from '@/components/form/OptionRow';
-import { RegionField } from '@/components/form/RegionField';
+import { RegionPicker } from '@/components/form/RegionPicker';
 import { YesNoCards } from '@/components/form/YesNoCards';
 import { ChildAddSheet } from '@/features/onboarding/components/ChildAddSheet';
 import type { ChildEntry } from '@/features/onboarding/types';
 import { colors } from '@/theme/colors';
-import { fineSpacing, radius, spacing } from '@/theme/spacing';
+import { fineSpacing, radius, sizes, spacing } from '@/theme/spacing';
 import { textStyles } from '@/theme/typography';
 import { formatDotDate } from '@/utils/date';
 import { getFullAge, isFutureDate } from '@/utils/dateInput';
@@ -58,10 +58,12 @@ export function QuestionFields({
   function renderSubjectFields(subject: QuestionSubject) {
     if (question.inputType === 'REGION') {
       const key = getDraftKey(subject.subjectId, getRegionField(question).fieldKey);
+      // 시트 안에 관심 지역과 같은 두 칸을 바로 놓는다. 선택칸을 눌러 또 다른 화면을 열지 않는다(-843).
       return (
-        <RegionField
+        <RegionPicker
           value={(draft[key] as string | undefined) ?? null}
           onChange={(code) => onDraftChange(key, code)}
+          listHeight={sizes.regionPickerListHeight}
         />
       );
     }
@@ -185,7 +187,7 @@ function FieldInput({ question, field, isCompact, today, value, onChange }: Fiel
     case 'AMOUNT':
       return (
         <View style={styles.amount}>
-          <AmountField label={label} value={value as number | null} onChange={onChange} />
+          <AmountBoxField label={label} value={value as number | null} onChange={onChange} />
           {field.quickValues.length > 0 ? (
             <View style={styles.quickValues}>
               {field.quickValues.map((quickValue) => (

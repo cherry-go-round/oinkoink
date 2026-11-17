@@ -1,7 +1,7 @@
 // 서류 체크 API(B16·B20·B21·B22). mock 모드에서는 api/mocks가 mocks.ts로 답한다.
 
 import { requestApi, requestApiWithoutData } from '@/api/client';
-import { getApplicationPath } from '@/features/application/api';
+import { getApplicationPath } from '@/features/housingApplication/api';
 
 import type {
   ApplicationDocumentsResponse,

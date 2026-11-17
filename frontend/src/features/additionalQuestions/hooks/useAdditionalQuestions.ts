@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import type { MockAnalysisScenarioKey } from '@/features/announcementDetail/mocks';
+import type { MockAssessmentScenarioKey } from '@/features/noticeDetail/mocks';
 
 import { getAdditionalQuestions } from '../api';
 import { additionalQuestionKeys } from '../queryKeys';
@@ -9,7 +9,7 @@ import { additionalQuestionKeys } from '../queryKeys';
 export function useAdditionalQuestions(
   noticeId: string,
   isEnabled: boolean,
-  scenario: MockAnalysisScenarioKey,
+  scenario: MockAssessmentScenarioKey,
 ) {
   const query = useQuery({
     queryKey: additionalQuestionKeys.list(noticeId, scenario),

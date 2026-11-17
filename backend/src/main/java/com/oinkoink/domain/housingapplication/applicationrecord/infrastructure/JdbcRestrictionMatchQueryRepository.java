@@ -68,7 +68,7 @@ public class JdbcRestrictionMatchQueryRepository implements RestrictionMatchQuer
                 left join housing.region region on region.region_code=link.region_code
                  where unit.notice_version_id=v.notice_version_id and unit.rule_revision=r.rule_revision
             ) loc on true
-            where a.member_id=:member and a.registration_kind='LINKED'
+            where a.member_id=:member and a.registration_kind='LINKED' and n.hidden_at is null
                 and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
             """;
 
@@ -82,7 +82,7 @@ public class JdbcRestrictionMatchQueryRepository implements RestrictionMatchQuer
                 and not a.is_completed and a.termination_reason is null
             order by a.housing_application_record_id
             """).param("member", memberId).param("ids", ids)
-            .query((rs, row) -> toMatchRecord(rs, false)).list();
+            .query((rs, _) -> toMatchRecord(rs, false)).list();
     }
 
     @Override
@@ -96,7 +96,7 @@ public class JdbcRestrictionMatchQueryRepository implements RestrictionMatchQuer
                 and a.current_status='RESERVE'
             order by a.housing_application_record_id
             """).param("member", memberId).param("ids", ids)
-            .query((rs, row) -> toMatchRecord(rs, true)).list();
+            .query((rs, _) -> toMatchRecord(rs, true)).list();
     }
 
     /**
@@ -110,7 +110,7 @@ public class JdbcRestrictionMatchQueryRepository implements RestrictionMatchQuer
                 and (a.current_status='CONTRACTED' or a.current_status='SELECTED' and not a.is_completed)
             order by a.housing_application_record_id
             """).param("member", memberId)
-            .query((rs, row) -> toMatchRecord(rs, false)).list();
+            .query((rs, _) -> toMatchRecord(rs, false)).list();
     }
 
     @Override
@@ -144,7 +144,7 @@ public class JdbcRestrictionMatchQueryRepository implements RestrictionMatchQuer
             left join housing.supply_type_mapping m on m.supply_type_mapping_id=n.supply_type_mapping_id
             where n.service_notice_id=:id
               and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
-            """).param("id", noticeId).query((rs, row) -> toMatchRecord(rs, false)).optional();
+            """).param("id", noticeId).query((rs, _) -> toMatchRecord(rs, false)).optional();
     }
 
     @Override
@@ -174,7 +174,7 @@ public class JdbcRestrictionMatchQueryRepository implements RestrictionMatchQuer
             ) loc on true
             where n.service_notice_id=:id
               and coalesce(v.payload_json->>'product_key', m.supply_type_key) is not null
-            """).param("id", noticeId).query((rs, row) -> toMatchRecord(rs, true)).optional();
+            """).param("id", noticeId).query((rs, _) -> toMatchRecord(rs, true)).optional();
     }
 
     @Override
@@ -186,20 +186,21 @@ public class JdbcRestrictionMatchQueryRepository implements RestrictionMatchQuer
             select supply_type_key, supply_type_name from housing.supply_type_mapping
             where supply_type_key in (:keys)
             """).param("keys", productKeys)
-            .query((rs, row) -> Map.entry(rs.getString("supply_type_key"), rs.getString("supply_type_name")))
+            .query((rs, _) -> Map.entry(rs.getString("supply_type_key"), rs.getString("supply_type_name")))
             .list().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     private MatchRecord toMatchRecord(ResultSet rs, boolean reserveForNotice) throws SQLException {
         long version = rs.getLong("notice_version_id");
-        Integer revision = rs.getObject("rule_revision", Integer.class);
+        int revision = rs.getInt("rule_revision");
+        boolean revisionMissing = rs.wasNull();
         String currentStatus = rs.getString("current_status");
         var record = new MultipleApplicationRule.Record(rs.getString("service_notice_id"),
             shortName(rs.getString("title"), rs.getString("province_name"), rs.getString("supply_type_name")),
             rs.getString("product"), currentStatus == null ? ApplicationStatus.UNKNOWN
                 : ApplicationStatus.valueOf(currentStatus),
             rs.getBoolean("is_completed"), rs.getString("termination_reason"), rs.getBoolean("submitted"));
-        if (revision == null) {
+        if (revisionMissing) {
             return new MatchRecord(rs.getLong("housing_application_record_id"),
                 rs.getString("source_notice_version_id"), 0, record, Procedure.UNKNOWN, List.of(),
                 toFacts(rs, List.of()));
@@ -227,7 +228,7 @@ public class JdbcRestrictionMatchQueryRepository implements RestrictionMatchQuer
             from housing.multiple_housing_applications_restriction
             where notice_version_id=:version and rule_revision=:revision
             order by duplicate_restriction_id
-            """).param("version", version).param("revision", revision).query((rs, row) -> {
+            """).param("version", version).param("revision", revision).query((rs, _) -> {
                 JsonNode payload = mapper.readTree(rs.getString("payload_json"));
                 String restrictionId = rs.getString("source_duplicate_restriction_id");
                 boolean documentEnd = hasDocumentEndRelease(payload);
@@ -276,7 +277,7 @@ public class JdbcRestrictionMatchQueryRepository implements RestrictionMatchQuer
               )
             """).param("version", version).param("revision", revision).param("track", track)
             .param("allTracks", allTracks)
-            .query((rs, row) -> new DatedEvent(rs.getString("event"), rs.getString("date_status"),
+            .query((rs, _) -> new DatedEvent(rs.getString("event"), rs.getString("date_status"),
                 rs.getObject("date_value", LocalDate.class), rs.getObject("end_date_value", LocalDate.class))).list();
     }
 

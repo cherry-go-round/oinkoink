@@ -162,6 +162,7 @@ class PointsAssemblerTest {
 
         Points points = PointsAssembler.createPoints(track, REQUEST, DOC_LABELS, rules);
 
+        assertThat(points).isNotNull();
         assertThat(points.items().getFirst().tiers()).containsExactly(
             new PointsTier("공주시 계속거주 1년 이상", 1), new PointsTier("공주시 계속거주 5년 이상", 3));
         assertThat(points.items().getFirst().exclusiveGroup()).isNull();

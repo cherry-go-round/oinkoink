@@ -236,6 +236,10 @@ def test_law_appendix_is_marked_by_row(make_clause, make_document) -> None:
         "(당일 포함) 출생 자녀가 있는 경우, 해당 세대의 월평균소득 요건의 충족 여부는"
         " 전년도 도시근로자 가구원수별 가구당 월평균소득 기준비율에"
         " 다음의 값을 가산한 비율을 기준으로 판단합니다.",
+        # ⑦ 인용 뒤 목마다 괄호 이름으로 풀어 씀(800 GH 다산메트로3 배점 ⑨)
+        "⑨ 사회취약계층 : 3점 (1) 「공공주택 특별법 시행규칙」 별표3제1호 가목부터 마목, 사목,"
+        " 아목, 자목, 카목에 해당하는 자 (가목) 「국민기초생활보장법」 제7조제1항제1호 및 제3호에"
+        " 의한 생계급여 또는 의료급여수급자 (나목) 국가유공자·보훈보상대상자",
     ],
 )
 def test_law_appendix_source_note_is_not_marked(make_clause, make_document, text: str) -> None:
@@ -245,6 +249,84 @@ def test_law_appendix_source_note_is_not_marked(make_clause, make_document, text
 
     assert not bundle.law_ref_clause_ids
     assert not bundle.unresolved_refs
+
+
+# 800 ⑧: 소득·자산 기준을 법령 별표로 밝힌 문장. 금액표가 같은 묶음에 있으면 출처 표기다
+_BONUS_NOTE = (
+    "▫소득기준 가산 : 「공공주택특별법 시행규칙」 [별표4]제3호사목에 따라 2023년 3월 28일 이후"
+    " 출생한 자녀가 있는 경우, 해당 세대의 월평균소득기준은 전년도 도시근로자 가구원수별 가구당"
+    " 월평균 소득기준 비율에 자녀 수 등에 따른 가산 비율을 적용하여 산정합니다."
+)
+_HEADING_NOTE = (
+    "■ 소득 및 자산 보유기준 * 공공주택특별법시행규칙 별표3 제1호 나목, 차목에 해당하는 자"
+)
+_BONUS_TABLE = (
+    "| 가구원 수 | 월평균 | 소득기준(원) | +10% | +20% |\n| --- | --- | --- | --- | --- |\n"
+    "| 1인 | 90% | 3,432,027 | - | - |\n| 2인 | 80% | 4,693,016 | 5,279,643 | - |\n"
+    "| 3인 | 70% | 5,717,900 | 6,534,743 | 7,351,586 |"
+)
+_PLAIN_TABLE = (
+    "구분: 소득 | 소득 및 자산보유 기준: 월평균 소득 50% 월평균 소득 70% 1인가구 2,669,354원 이하"
+    " 3,432,027원 이하 2인가구 3,519,762원 이하 4,693,016원 이하"
+)
+
+
+def _build_with_table(make_clause, make_document, note: str, table: str | None):
+    path = ["■ 소득 및 자산 보유기준"]
+    clauses = [make_clause("C-aaaaaaaa-0001", note + "\n" + "가" * 300, path)]
+    if table is not None:
+        clauses.append(make_clause("C-aaaaaaaa-0002", table, path))
+    return build_bundles(make_document(clauses))[0]
+
+
+@pytest.mark.parametrize(
+    ("note", "table"),
+    [(_BONUS_NOTE, _BONUS_TABLE), (_HEADING_NOTE, _PLAIN_TABLE), (_HEADING_NOTE, _BONUS_TABLE)],
+)
+def test_income_law_note_with_amount_table_is_not_marked(
+    make_clause, make_document, note: str, table: str
+) -> None:
+    """800 ⑧ 다산 소득 가산·인제서화 제목 줄: 금액표가 같은 묶음에 있으면 법령은 출처 표기다."""
+    bundle = _build_with_table(make_clause, make_document, note, table)
+
+    assert not bundle.law_ref_clause_ids
+    assert not bundle.unresolved_refs
+
+
+@pytest.mark.parametrize(
+    ("note", "table"),
+    [
+        # 금액표가 없으면 법령 내용이 있어야 계산된다
+        (_BONUS_NOTE, None),
+        (_HEADING_NOTE, None),
+        # 가산 문장은 표에 가산 칸이 있어야 한다
+        (_BONUS_NOTE, _PLAIN_TABLE),
+        # 소득·자산 기준이 아닌 위임(712)은 금액표가 있어도 그대로다
+        (
+            "■ 공급 신청자격 * 공공주택특별법시행규칙 제23조 및 별표6의4 제1호에 해당하는 자",
+            _PLAIN_TABLE,
+        ),
+        # 재계약·할증 안내는 소득·자산을 말하고 금액표가 있어도 위임이다(800 서버 비교 LH 932·992)
+        (
+            "▪ 2회차 이상 갱신계약 시에는 「공공주택 특별법 시행규칙」 별표 4호에 따른 본래"
+            " 국민임대주택 입주자격 요건을 기준으로 재계약 여부를 판단하며, 소득 초과시 할증비율을"
+            " 적용하거나 재계약이 거절될 수 있습니다.",
+            _BONUS_TABLE,
+        ),
+        (
+            "다음의 대상에 해당하는 입주자의 경우에는 「공공주택 특별법 시행규칙」 별표5의2 및"
+            " 국토교통부 고시에 따라 할증(소득, 자산기준 초과에 한함)을 적용하지 않습니다.",
+            _PLAIN_TABLE,
+        ),
+    ],
+)
+def test_income_law_note_without_matching_table_stays_marked(
+    make_clause, make_document, note: str, table: str | None
+) -> None:
+    """800 ⑧: 금액표가 없거나, 가산 칸이 없거나, 소득·자산 기준이 아니면 법령 의존이다(341)."""
+    bundle = _build_with_table(make_clause, make_document, note, table)
+
+    assert bundle.law_ref_clause_ids == {"C-aaaaaaaa-0001"}
 
 
 def test_heading_law_note_with_article_and_appendix(make_clause, make_document) -> None:
@@ -1027,6 +1109,35 @@ def test_lease_term_line_without_date_stays_skipped(make_clause, make_document) 
     assert (bundle.clause_kind, bundle.skip_reason) == (ClauseKind.GUIDE, "안내 묶음")
 
 
+def test_bare_schedule_line_with_date_promotes_guide(make_clause, make_document) -> None:
+    """익산(812): 절차 안내 절의 「• 일정 : ‘26.10.19.(월) ~ 11.12.(목)」이 신청 기간이다."""
+    path = ["4. 신청·계약 절차 및 입주안내"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "4. 신청·계약 절차 및 입주안내", path),
+        make_clause("C-aaaaaaaa-0002", "□ 입주신청 " + _FILLER, path),
+        make_clause("C-aaaaaaaa-0003", "• 일정 : ‘26.10.19.(월) ~ 11.12.(목)", path),
+    ]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert (bundle.clause_kind, bundle.kind_basis, bundle.skip_reason) == (
+        ClauseKind.DATA,
+        "SCHEDULE_LINE",
+        None,
+    )
+
+
+def test_bare_schedule_line_without_date_stays_skipped(make_clause, make_document) -> None:
+    """「일정 : 추후 안내」처럼 날짜가 바로 뒤에 오지 않으면 일정 줄이 아니다(812)."""
+    path = ["4. 신청·계약 절차 및 입주안내"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "4. 신청·계약 절차 및 입주안내", path),
+        make_clause("C-aaaaaaaa-0002", "• 일정 : 추후 개별 안내 " + _FILLER, path),
+    ]
+    bundle = build_bundles(make_document(clauses))[0]
+
+    assert (bundle.clause_kind, bundle.skip_reason) == (ClauseKind.GUIDE, "안내 묶음")
+
+
 def test_receipt_title_without_dates_stays_skipped(make_clause, make_document) -> None:
     """날짜가 2개 미만이면 접수기간 제목이어도 올리지 않는다(지금 일정 묶음 규칙과 같음)."""
     clauses = [
@@ -1187,6 +1298,61 @@ def test_doc_head_needs_table_right_after(make_clause, make_document) -> None:
     ]
 
     assert _doc_ids(build_bundles(make_document(clauses))) == {}
+
+
+def test_doc_head_paragraph_skips_list_items_before_table(make_clause, make_document) -> None:
+    """806 LH 61190: 문단 머리 줄 뒤 「▌공통 안내사항」 문단과 「- …」 목록 8줄 다음에 표가 온다."""
+    from oinkoink_ai.parse.document import ClauseExtra
+
+    path = ["Ⅱ 신청자격 및 예비입주자 선정방법", "▌일정 및 장소"]
+    notes = [f"C-aaaaaaaa-{n:04d}" for n in range(5, 13)]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", path[1], path),
+        make_clause("C-aaaaaaaa-0002", "• 서류제출대상자는 등기우편으로 발송 " + _FILLER, path),
+        make_clause("C-aaaaaaaa-0003", "예비입주자 제출서류 (이후 발급분에 한함)", path),
+        make_clause("C-aaaaaaaa-0004", "▌공통 안내사항 [모든 서류는 주민등록번호 표기]", path),
+        *[make_clause(cid, "- 서류제출 기한 내 등기우편 미도달시 제외", path) for cid in notes],
+        make_clause("C-aaaaaaaa-0013", _DOC_ROWS, path),
+    ]
+    extras = {
+        "C-aaaaaaaa-0001": ClauseExtra(category="heading1"),
+        "C-aaaaaaaa-0003": ClauseExtra(category="paragraph"),
+        "C-aaaaaaaa-0004": ClauseExtra(category="paragraph"),
+        **{cid: ClauseExtra(category="list") for cid in notes},
+        "C-aaaaaaaa-0013": ClauseExtra(category="table"),
+    }
+
+    found = _doc_ids(build_bundles(make_document(clauses, extras=extras)))
+
+    assert found == {"DOC-B01-H": ["C-aaaaaaaa-0003", "C-aaaaaaaa-0004", *notes, "C-aaaaaaaa-0013"]}
+
+
+def test_doc_head_heading_counts_list_items(make_clause, make_document) -> None:
+    """806 제주 청년매입 「4 서류제출 대상자 접수서류 안내」: 제목 머리 줄은 목록 항목도 센다.
+
+    뒤 네 번째 조항인 MyMy 안내 그림 표를 서류 표로 보지 않는다.
+    """
+    from oinkoink_ai.parse.document import ClauseExtra
+
+    path = ["4 서류제출 대상자 접수서류 안내"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", path[0], path),
+        make_clause("C-aaaaaaaa-0002", "• 공고일 이후 발급한 서류만 인정", path),
+        make_clause("C-aaaaaaaa-0003", "• 주민등록표등본, 가족관계증명서 발급 시 " + _FILLER, path),
+        make_clause("C-aaaaaaaa-0004", "• 증빙서류 미제출 시 순위 및 가점 인정이 불가", path),
+        make_clause("C-aaaaaaaa-0005", "| MyMy서비스 이용 가이드 | 인감증명서 | 등본 |", path),
+    ]
+    extras = {
+        "C-aaaaaaaa-0001": ClauseExtra(category="heading1"),
+        "C-aaaaaaaa-0002": ClauseExtra(category="paragraph"),
+        "C-aaaaaaaa-0003": ClauseExtra(category="list"),
+        "C-aaaaaaaa-0004": ClauseExtra(category="paragraph"),
+        "C-aaaaaaaa-0005": ClauseExtra(category="table"),
+    }
+
+    found = _doc_ids(build_bundles(make_document(clauses, extras=extras)))
+
+    assert not any(bundle_id.endswith("-H") for bundle_id in found)
 
 
 def test_contract_guide_with_documents_makes_doc_bundle(make_clause, make_document) -> None:

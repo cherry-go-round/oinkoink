@@ -878,7 +878,7 @@ def test_catalog_relation_codes_join_household_member_scope() -> None:
 
 
 def test_resident_together_condition_splits_rows() -> None:
-    """같은 등본 여부는 엔진이 거르지 않고 세대범위 구성원 조건이 가른다(-414 D3, 11/05 8번)."""
+    """같은 등본 여부는 엔진이 거르지 않고 세대범위 구성원 조건이 가른다(-414 D3)."""
     people = [
         {"member_id": "P1", "relation": "PARENT", "facts": {"is_resident_together": True}},
         {"member_id": "P2", "relation": "PARENT", "facts": {"is_resident_together": False}},

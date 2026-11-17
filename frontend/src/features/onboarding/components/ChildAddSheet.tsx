@@ -50,7 +50,7 @@ export function ChildAddSheet({ today, onAdd, onClose }: ChildAddSheetProps) {
   }
 
   return (
-    <BottomSheet title="자녀 추가" onClose={onClose}>
+    <BottomSheet title="자녀 추가" onClose={onClose} avoidsKeyboard>
       <DateField
         label="생년월일 또는 출산 예정일"
         text={dateText}

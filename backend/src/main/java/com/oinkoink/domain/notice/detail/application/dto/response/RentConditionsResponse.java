@@ -33,11 +33,13 @@ public record RentConditionsResponse(
      * 임대조건 한 행. 금액은 원 단위 정수이고 공고에 없으면 null이다(0으로 채우지 않음).
      *
      * @param attachKind 붙는 곳 HOUSE_TYPE·HOUSE·RECRUIT_UNIT·NOTICE
+     * @param houseTypeKey 저장된 주택형 키(-799). 공고 단위 행은 요청 모집단위가 이어진 단지의 키다. 키가 없으면 null
      * @param house 호별형 주택. 그 밖은 null
      * @param trackId 신청 구분별 금액일 때만
      * @param condition 적용 대상 조건. 전원 대상이면 null
      * @param valueStatus PRESENT·NOT_APPLICABLE·NOT_STATED·INDIVIDUAL_NOTICE·UNVERIFIED
-     * @param maxConversion 공고 표의 「최대 전환 시」 금액. 없으면 null
+     * @param maxConversion 공고 표의 「최대 전환 시」 금액(증액 끝). 없으면 null
+     * @param minConversion 감액 끝 「최대 전환 시」 금액(-755, -754 추출부터). 없으면 null
      * @param units 모집호수. 주택형 배정과 이을 수 없으면 null
      * @param conversionAvailable 이 행에 맞는 보증금 전환 기준이 있고 값 상태가 PRESENT면 true(A18을 열 수 있음)
      */
@@ -45,6 +47,7 @@ public record RentConditionsResponse(
         String rentConditionId,
         String attachKind,
         @Nullable String houseType,
+        @Nullable String houseTypeKey,
         @Nullable House house,
         @Nullable String trackId,
         @Nullable Condition condition,
@@ -55,6 +58,7 @@ public record RentConditionsResponse(
         @Nullable Long monthlyRent,
         @Nullable DepositBreakdown depositBreakdown,
         @Nullable MaxConversion maxConversion,
+        @Nullable MinConversion minConversion,
         @Nullable Long installmentInitial,
         @Nullable MarketRateRatio marketRateRatio,
         @Nullable LeaseTerm leaseTerm,
@@ -90,6 +94,9 @@ public record RentConditionsResponse(
     }
 
     public record MaxConversion(@Nullable Long deposit, @Nullable Long monthlyRent) {
+    }
+
+    public record MinConversion(@Nullable Long deposit, @Nullable Long monthlyRent) {
     }
 
     /**

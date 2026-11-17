@@ -1,0 +1,215 @@
+[
+ {
+  "dsSch": [
+   {
+    "PAN_ID": "0000061206",
+    "CCR_CNNT_SYS_DS_CD": "02",
+    "SPL_INF_TP_CD": "060",
+    "UPP_AIS_TP_CD": "06",
+    "AIS_TP_CD": "08"
+   }
+  ]
+ },
+ {
+  "dsList03": [],
+  "dsList01Nm": [
+   {
+    "RSDN_DDO_AR": "전용면적(㎡)",
+    "BZDT_NM": "단지명",
+    "SIL_HSH_CNT": "금회공급세대수",
+    "HTY_NM": "주택형",
+    "SPL_AR": "공급면적",
+    "SIL_AMT": "평균분양가격(원)",
+    "TOT_HSH_CNT": "세대수"
+   }
+  ],
+  "dsList04": [],
+  "dsList02Nm": [
+   {
+    "RSDN_DDO_AR": "전용면적(㎡)",
+    "BZDT_NM": "단지명",
+    "SIL_HSH_CNT": "금회공급세대수",
+    "LS_GMY": "임대보증금(원)",
+    "HTY_NM": "주택형",
+    "MM_RFE": "월임대료(원)",
+    "SPL_AR": "공급면적",
+    "TOT_HSH_CNT": "세대수"
+   }
+  ],
+  "dsList05": [],
+  "dsList03Nm": [
+   {
+    "RSDN_DDO_AR": "전용면적(㎡)",
+    "BZDT_NM": "단지명",
+    "SIL_HSH_CNT": "금회공급세대수",
+    "HTY_NM": "주택형",
+    "MM_RFE": "월임대료(원)",
+    "SPL_AR": "공급면적",
+    "ELY_DSU_AMT": "초기분납금(원)",
+    "TOT_HSH_CNT": "세대수"
+   }
+  ],
+  "resHeader": [
+   {
+    "RS_DTTM": "20261113044521",
+    "SS_CODE": "Y"
+   }
+  ],
+  "dsList04Nm": [
+   {
+    "RSDN_DDO_AR": "전용면적(㎡)",
+    "BZDT_NM": "단지명",
+    "SIL_HSH_CNT": "금회공급세대수",
+    "LS_GMY": "임대보증금(원)",
+    "HTY_NM": "주택형",
+    "MM_RFE": "월임대료(원)",
+    "SPL_AR": "공급면적",
+    "TOT_HSH_CNT": "세대수"
+   }
+  ],
+  "dsList05Nm": [
+   {
+    "RSDN_DDO_AR": "전용면적(㎡)",
+    "BZDT_NM": "단지명",
+    "SIL_HSH_CNT": "금회공급세대수",
+    "HTY_NM": "주택형",
+    "SPL_AR": "공급면적",
+    "SIL_AMT": "평균분양가격(원)",
+    "TOT_HSH_CNT": "세대수"
+   }
+  ],
+  "dsList01": [],
+  "dsList02": [
+   {
+    "RSDN_DDO_AR": "74.93",
+    "BZDT_NM": "안성아양B-4(공임리츠) B-4",
+    "SIL_HSH_CNT": "0",
+    "LS_GMY": "53757000",
+    "HTY_NM": "74.9300A",
+    "MM_RFE": "543070",
+    "SPL_AR": "99.4534",
+    "TOT_HSH_CNT": "178"
+   },
+   {
+    "RSDN_DDO_AR": "84.91",
+    "BZDT_NM": "안성아양B-4(공임리츠) B-4",
+    "SIL_HSH_CNT": "0",
+    "LS_GMY": "65850000",
+    "HTY_NM": "84.9100A",
+    "MM_RFE": "598030",
+    "SPL_AR": "112.6997",
+    "TOT_HSH_CNT": "620"
+   },
+   {
+    "RSDN_DDO_AR": "84.76",
+    "BZDT_NM": "안성아양B-4(공임리츠) B-4",
+    "SIL_HSH_CNT": "0",
+    "LS_GMY": "65850000",
+    "HTY_NM": "84.7600B",
+    "MM_RFE": "609030",
+    "SPL_AR": "112.5006",
+    "TOT_HSH_CNT": "165"
+   },
+   {
+    "RSDN_DDO_AR": "74.85",
+    "BZDT_NM": "평택소사벌B-2(공임리츠) B2",
+    "SIL_HSH_CNT": "0",
+    "LS_GMY": "67980000",
+    "HTY_NM": "74.8500A",
+    "MM_RFE": "607700",
+    "SPL_AR": "98.7493",
+    "TOT_HSH_CNT": "128"
+   },
+   {
+    "RSDN_DDO_AR": "84.97",
+    "BZDT_NM": "평택소사벌B-2(공임리츠) B2",
+    "SIL_HSH_CNT": "0",
+    "LS_GMY": "81885000",
+    "HTY_NM": "84.9700A",
+    "MM_RFE": "648900",
+    "SPL_AR": "112.1005",
+    "TOT_HSH_CNT": "74"
+   },
+   {
+    "RSDN_DDO_AR": "84.98",
+    "BZDT_NM": "평택소사벌B-2(공임리츠) B2",
+    "SIL_HSH_CNT": "0",
+    "LS_GMY": "81885000",
+    "HTY_NM": "84.9800A",
+    "MM_RFE": "648900",
+    "SPL_AR": "112.1137",
+    "TOT_HSH_CNT": "382"
+   },
+   {
+    "RSDN_DDO_AR": "84.97",
+    "BZDT_NM": "평택소사벌B-2(공임리츠) B2",
+    "SIL_HSH_CNT": "0",
+    "LS_GMY": "81885000",
+    "HTY_NM": "84.9700B",
+    "MM_RFE": "648900",
+    "SPL_AR": "112.1005",
+    "TOT_HSH_CNT": "48"
+   },
+   {
+    "RSDN_DDO_AR": "84.95",
+    "BZDT_NM": "평택고덕AB-10(공임리츠) Ab-10",
+    "SIL_HSH_CNT": "0",
+    "LS_GMY": "96742000",
+    "HTY_NM": "84.9500A",
+    "MM_RFE": "725570",
+    "SPL_AR": "108.9851",
+    "TOT_HSH_CNT": "577"
+   },
+   {
+    "RSDN_DDO_AR": "74.94",
+    "BZDT_NM": "안성아양B-6(공임리츠) B-6",
+    "SIL_HSH_CNT": "0",
+    "LS_GMY": "53432000",
+    "HTY_NM": "74.9400A",
+    "MM_RFE": "550510",
+    "SPL_AR": "96.5203",
+    "TOT_HSH_CNT": "138"
+   },
+   {
+    "RSDN_DDO_AR": "84.91",
+    "BZDT_NM": "안성아양B-6(공임리츠) B-6",
+    "SIL_HSH_CNT": "0",
+    "LS_GMY": "65306000",
+    "HTY_NM": "84.9100A",
+    "MM_RFE": "609880",
+    "SPL_AR": "109.3613",
+    "TOT_HSH_CNT": "205"
+   },
+   {
+    "RSDN_DDO_AR": "84.93",
+    "BZDT_NM": "안성아양B-6(공임리츠) B-6",
+    "SIL_HSH_CNT": "0",
+    "LS_GMY": "65306000",
+    "HTY_NM": "84.9300C",
+    "MM_RFE": "609880",
+    "SPL_AR": "109.3871",
+    "TOT_HSH_CNT": "75"
+   },
+   {
+    "RSDN_DDO_AR": "59.93",
+    "BZDT_NM": "평택고덕국제화계획 Aab1(공임리츠) A-1",
+    "SIL_HSH_CNT": "0",
+    "LS_GMY": "55051000",
+    "HTY_NM": "59.0000A",
+    "MM_RFE": "485740",
+    "SPL_AR": "80.7235",
+    "TOT_HSH_CNT": "135"
+   },
+   {
+    "RSDN_DDO_AR": "84.73",
+    "BZDT_NM": "평택고덕국제화계획 Aab1(공임리츠) A-1",
+    "SIL_HSH_CNT": "0",
+    "LS_GMY": "92831000",
+    "HTY_NM": "84.0000B",
+    "MM_RFE": "734010",
+    "SPL_AR": "114.1281",
+    "TOT_HSH_CNT": "80"
+   }
+  ]
+ }
+]

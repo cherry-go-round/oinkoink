@@ -16,7 +16,7 @@ import com.oinkoink.global.response.ApiResponse;
 public class NextTaskExceptionHandler {
 
     @ExceptionHandler(ApplicationNotFoundException.class)
-    public ResponseEntity<ApiResponse<Void>> handleApplicationNotFound(ApplicationNotFoundException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleApplicationNotFound() {
         return ResponseEntity.status(404).body(ApiResponse.failure(
             ApiError.of("APPLICATION_NOT_FOUND", "신청 기록이 없습니다.")));
     }

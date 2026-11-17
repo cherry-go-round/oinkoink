@@ -2,7 +2,7 @@
 // 윗줄 「● 일정 종류」, 가운데 공고 이름, 아래 줄 「시각 + 동작」. D-day는 쓰지 않고,
 // 마감·발표 등이 오늘이면 아래 줄 앞에 「오늘」을 붙인다(11/11 사용자 요청 -670).
 
-import { getScheduleEventCodeName } from '@/features/announcementDetail/labels';
+import { getScheduleEventCodeName } from '@/features/noticeDetail/labels';
 import { formatMonthDotDayWeekday, type DateKey } from '@/utils/date';
 
 import type { ScheduleItem, SchedulePointValue } from './types';
@@ -83,30 +83,32 @@ export function getScheduleDetailText(item: ScheduleItem, date: DateKey, today: 
 
 /** 줄을 누르면 가는 화면. */
 export type ScheduleItemRoute =
-  | { pathname: '/announcements/[id]'; params: { id: string } }
-  | { pathname: '/applications/[applicationId]'; params: { applicationId: string } }
-  | { pathname: '/applications/[applicationId]/documents'; params: { applicationId: string } };
+  | { pathname: '/announcements/[id]'; params: { id: string; tab?: 'schedule' } }
+  | {
+      pathname: '/applications/[applicationId]/tasks';
+      params: { applicationId: string; tab: 'documents' };
+    };
 
 /**
- * 줄을 누르면 가는 곳. 일정 탭(`getScheduleLink`)과 같다.
- * 내 신청은 신청 상세(서류 제출은 서류 체크), 관심 지역 공고는 공고 상세.
- * A21에는 신청 기록 id가 없어 B1의 「공고 id → 신청 기록 id」로 찾고, 못 찾으면 공고 상세로 간다.
+ * 줄을 누르면 가는 곳. 내 신청은 그 공고 상세의 일정 탭(11/16 결정, -821), 서류 제출은 할 일 화면 「서류」 탭(-840),
+ * 관심 지역 공고는 공고 상세. 서류 탭에 갈 신청 기록 id는 A21에 없어 「공고 id → 신청 기록 id」로 찾고,
+ * 못 찾으면 공고 상세 일정 탭으로 간다.
  */
 export function getScheduleItemRoute(
   item: ScheduleItem,
   applicationIdByNoticeId: ReadonlyMap<string, string>,
 ): ScheduleItemRoute {
-  const applicationId =
-    item.kind === 'mine'
-      ? (item.applicationId ?? applicationIdByNoticeId.get(item.noticeId) ?? null)
-      : null;
-  if (applicationId === null) {
+  if (item.kind !== 'mine') {
     return { pathname: '/announcements/[id]', params: { id: item.noticeId } };
   }
-  if (item.event === 'DOC_SUBMIT') {
-    return { pathname: '/applications/[applicationId]/documents', params: { applicationId } };
+  const applicationId = item.applicationId ?? applicationIdByNoticeId.get(item.noticeId) ?? null;
+  if (item.event === 'DOC_SUBMIT' && applicationId !== null) {
+    return {
+      pathname: '/applications/[applicationId]/tasks',
+      params: { applicationId, tab: 'documents' },
+    };
   }
-  return { pathname: '/applications/[applicationId]', params: { applicationId } };
+  return { pathname: '/announcements/[id]', params: { id: item.noticeId, tab: 'schedule' } };
 }
 
 /** 마감 시점. 받지 못한 끝은 가장 늦은 것으로 본다. */

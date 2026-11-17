@@ -1,6 +1,7 @@
 package com.oinkoink.domain.notice.detail.application;
 
 import java.util.List;
+import java.util.Map;
 
 import org.jspecify.annotations.Nullable;
 
@@ -19,6 +20,15 @@ public interface NoticeActionQueryRepository {
      * @param ruleRevision 읽을 규칙 차수. 보통 공고 버전의 공개 차수다
      */
     List<NoticeAction> findActions(long noticeVersionId, int ruleRevision);
+
+    /**
+     * 여러 공고 버전의 공고 행동을 한 번에 읽는다. 버전마다 {@link #findActions}와 같은 행·순서다. 내 신청 목록(B2)이 기록마다
+     * 읽지 않도록 쓴다(-837).
+     *
+     * @param ruleRevisions 내부 공고 버전 키 → 읽을 규칙 차수
+     * @return 내부 공고 버전 키 → 공고 행동. 공고 행동이 없는 버전은 빠진다
+     */
+    Map<Long, List<NoticeAction>> findActions(Map<Long, Integer> ruleRevisions);
 
     /**
      * 공고 행동 하나.

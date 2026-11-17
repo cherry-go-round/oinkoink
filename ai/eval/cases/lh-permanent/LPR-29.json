@@ -1,0 +1,90 @@
+{
+  "case_id": "LPR-29",
+  "product_key": "LH|PERMANENT|영구임대",
+  "notice_version_id": "NV-LH-2015122300020974-1",
+  "judge_date": "2026-11-25",
+  "title": "충주: 등록 장애인 1인, 소득 300만(1인 90% 이하) → 1순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1978-07-01",
+      "residence_sido": "충청북도",
+      "residence_sigungu": "충청북도 충주시",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 3000000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [
+        "SELF"
+      ],
+      "is_national_merit": false,
+      "is_comfort_woman_victim": false,
+      "is_north_korean_defector": false,
+      "is_child_welfare_facility_leaver": false,
+      "is_permanent_rental_need_recognized": false,
+      "residence_start_date": "2016-03-01",
+      "disability_severity": "NOT_SEVERE"
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "2": "ELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.11.04. 현재 충주시 거주 성년자, 무주택세대구성원",
+      "pages": [
+        "공고문 p.2 3. 신청자격",
+        "공고문 p.2~3 무주택세대구성원"
+      ]
+    },
+    {
+      "condition": "1순위 바목: 장애인, 1인 소득 90%(3,432,027원) 이하. 300만 ≤ 3,432,027",
+      "pages": [
+        "공고문 p.8 4. 입주자 선정 방법",
+        "공고문 p.4~5 소득 및 자산 보유기준"
+      ]
+    },
+    {
+      "condition": "2순위 타목(1인 120% 4,576,036원)도 충족. 일반 차목(1인 70% 2,669,354원)은 초과",
+      "pages": [
+        "공고문 p.8 4. 입주자 선정 방법",
+        "공고문 p.4~5 소득 및 자산 보유기준"
+      ]
+    }
+  ],
+  "trap": null
+}

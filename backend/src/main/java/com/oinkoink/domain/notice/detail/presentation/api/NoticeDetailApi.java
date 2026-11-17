@@ -124,7 +124,7 @@ public interface NoticeDetailApi {
             description = "신청 구분(A1 tracks[].trackId). 없으면 전체",
             example = "AT-SH428-youth-general"
         )
-        @RequestParam(name = "trackId", required = false)
+        @RequestParam(name = "trackId")
         @Pattern(regexp = ID_PATTERN)
         @Nullable String trackId
     );
@@ -203,7 +203,7 @@ public interface NoticeDetailApi {
             description = "신청 구분. 없으면 전체",
             example = "AT-M08-youth-general"
         )
-        @RequestParam(name = "trackId", required = false)
+        @RequestParam(name = "trackId")
         @Pattern(regexp = ID_PATTERN)
         @Nullable String trackId
     );
@@ -250,14 +250,14 @@ public interface NoticeDetailApi {
             description = "모집단위(A15 recruitUnitId). 없으면 공고의 모든 행",
             example = "RU-SH428-gangdong-11"
         )
-        @RequestParam(name = "recruitUnitId", required = false)
+        @RequestParam(name = "recruitUnitId")
         @Pattern(regexp = ID_PATTERN)
         @Nullable String recruitUnitId,
         @Parameter(
             description = "신청 구분. 없으면 전체",
             example = "AT-SH428-youth-general"
         )
-        @RequestParam(name = "trackId", required = false)
+        @RequestParam(name = "trackId")
         @Pattern(regexp = ID_PATTERN)
         @Nullable String trackId
     );

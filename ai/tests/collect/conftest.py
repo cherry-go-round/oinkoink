@@ -14,6 +14,7 @@ FIXTURES = Path(__file__).parents[1] / "fixtures" / "lh"
 FAKE_KEY = "fake-data-go-kr-key-0000"
 LIST_URL = "https://apis.example/lhLeaseNoticeInfo1"
 DETAIL_URL = "https://apis.example/getLeaseNoticeDtlInfo1"
+SUPPLY_URL = "https://apis.example/getLeaseNoticeSplInfo1"
 
 PDF = b"%PDF-1.7\n%fake\n"
 JPG = b"\xff\xd8\xff\xe0fake-jpeg"
@@ -50,6 +51,7 @@ def make_settings(monkeypatch: pytest.MonkeyPatch):
             "data_go_kr_key": FAKE_KEY,
             "lh_list_url": LIST_URL,
             "lh_detail_url": DETAIL_URL,
+            "lh_supply_url": SUPPLY_URL,
             "lh_request_interval_seconds": 0,
         }
         return Settings(**{**defaults, **values})
@@ -95,6 +97,12 @@ class FakeLH:
             return httpx2.Response(200, json=load_fixture(f"list_06_page{query['PAGE'][0]}.json"))
         if url.startswith(DETAIL_URL):
             return httpx2.Response(200, json=load_fixture(f"detail_{query['PAN_ID'][0]}.json"))
+        if url.startswith(SUPPLY_URL):
+            # 공급정보 녹화가 없는 공고는 활용신청 전 키처럼 거절한다(783)
+            name = f"supply_{query['PAN_ID'][0]}.json"
+            if not (FIXTURES / name).exists():
+                return httpx2.Response(403)
+            return httpx2.Response(200, json=load_fixture(name))
         if "lhImageView2.do" in url:
             name = self.names[url]
             src = f"/upload/Files/{name}"

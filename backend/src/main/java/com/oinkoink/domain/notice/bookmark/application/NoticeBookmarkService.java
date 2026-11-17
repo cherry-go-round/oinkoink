@@ -6,11 +6,12 @@ import java.time.OffsetDateTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.oinkoink.domain.notice.bookmark.application.dto.response.NoticeBookmarkPageResponse;
 import com.oinkoink.domain.notice.bookmark.domain.NoticeBookmark;
 import com.oinkoink.domain.notice.bookmark.infrastructure.NoticeBookmarkRepository;
 import com.oinkoink.domain.notice.detail.application.exception.NoticeDetailNotFoundException;
 import com.oinkoink.domain.notice.search.application.NoticeListService;
-import com.oinkoink.domain.notice.search.application.dto.response.NoticePageResponse;
+import com.oinkoink.domain.notice.search.application.dto.request.NoticeSearchServiceRequest;
 
 @Service
 public class NoticeBookmarkService {
@@ -37,8 +38,8 @@ public class NoticeBookmarkService {
         bookmarkRepository.findByMemberAndNotice(memberId, noticeId).ifPresent(bookmarkRepository::delete);
     }
 
-    public NoticePageResponse findBookmarks(long memberId, int page, int size) {
-        return noticeListService.findBookmarks(memberId, page, size);
+    public NoticeBookmarkPageResponse findBookmarks(long memberId, NoticeSearchServiceRequest query) {
+        return noticeListService.findBookmarks(memberId, query);
     }
 
     private void verifyNotice(String noticeId) {

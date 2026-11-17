@@ -1,9 +1,9 @@
 import {
-  applyMockAnswersToAnalysis,
+  applyMockAnswersToAssessment,
   findMockConditions,
   findMockRanking,
-  mockAnalysisScenarios,
-} from '@/features/announcementDetail/mocks';
+  mockAssessmentScenarios,
+} from '@/features/noticeDetail/mocks';
 
 import { getMemberSummary } from './labels';
 import {
@@ -83,7 +83,7 @@ describe('저장한 답의 판정 mock 반영', () => {
   it('유형 확인 질문을 저장하면 신청 유형의 입력이 사라진다', () => {
     saveMockAnswer('Q09-1', ANSWERED);
 
-    const { tracks } = applyMockAnswersToAnalysis(mockAnalysisScenarios.ready.analysis);
+    const { tracks } = applyMockAnswersToAssessment(mockAssessmentScenarios.ready.analysis);
 
     expect(tracks.find((track) => track.trackId === 'track-priority-newlywed')).toMatchObject({
       idStatus: 'MATCH',

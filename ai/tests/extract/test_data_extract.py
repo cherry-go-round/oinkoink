@@ -231,6 +231,59 @@ def test_market_rate_in_percent_becomes_ratio(jeju_bundles, find_bundle) -> None
     assert (ratio.min, ratio.max) == (0.4, 0.5)
 
 
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        # 754: 증액·감액 끝점을 나눠 받으면 그대로
+        (
+            dict(
+                conversion_increase_end="26,080,000/64590",
+                conversion_decrease_end="4080000/139170",
+            ),
+            (26_080_000, 64_590, 4_080_000, 139_170),
+        ),
+        # 감액 끝을 증액 칸에 쓰면 기본 보증금(21,080,000)과 비교해 감액 칸으로 옮긴다
+        (
+            dict(conversion_increase_end="4080000/139170"),
+            (None, None, 4_080_000, 139_170),
+        ),
+        # 두 칸을 뒤바꿔 써도 바로잡는다
+        (
+            dict(
+                conversion_increase_end="4080000/139170",
+                conversion_decrease_end="26080000/64590",
+            ),
+            (26_080_000, 64_590, 4_080_000, 139_170),
+        ),
+        # 월임대료 없이 보증금만
+        (dict(conversion_increase_end="26080000"), (26_080_000, None, None, None)),
+        # 754 전 처리 기록(max_conversion_*)은 증액 끝 칸으로 옮겨 재생한다
+        (
+            dict(max_conversion_deposit="26080000", max_conversion_rent="64590"),
+            (26_080_000, 64_590, None, None),
+        ),
+        # 끝점이 없으면 비운다
+        ({}, (None, None, None, None)),
+    ],
+)
+def test_conversion_endpoints_split_by_direction(
+    jeju_bundles, find_bundle, given, expected
+) -> None:
+    bundle = find_bundle(jeju_bundles, RENT_TITLE)
+    rent = _rent(deposit="21080000", monthly_rent="89590", **given)
+    converted = convert_data_extraction(
+        _output(rent_conditions=[rent]), bundle, notice_version_id=NV, notice_date=NOTICE_DATE
+    )
+
+    row = converted.rent_conditions[0]
+    assert (
+        row.max_conversion_deposit,
+        row.max_conversion_rent,
+        row.min_conversion_deposit,
+        row.min_conversion_rent,
+    ) == expected
+
+
 def test_schedule_time_without_offset_is_kst(jeju_bundles, find_bundle) -> None:
     bundle = find_bundle(jeju_bundles, SCHEDULE_TITLE)
     item = _schedule(starts_at="2026-10-14T10:00", ends_at="2026-10-15T16:00:00+09:00")

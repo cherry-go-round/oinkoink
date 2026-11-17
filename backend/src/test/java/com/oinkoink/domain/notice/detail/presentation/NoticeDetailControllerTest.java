@@ -84,7 +84,7 @@ class NoticeDetailControllerTest {
     void conversionPassesIdsAndWrapsResponse() throws Exception {
         when(conversionService.getConversion("N-M08", "RC-1")).thenReturn(
             new DepositConversionResponse("RC-1", "26A",
-                LocalDate.of(2026, 10, 2), "NO_RULE", null, List.of(), List.of()));
+                LocalDate.of(2026, 10, 2), "NO_RULE", null, List.of(), List.of(), List.of()));
         mockMvc.perform(get("/api/notices/N-M08/rent-conditions/RC-1/conversion"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.state").value("NO_RULE"))
@@ -113,8 +113,8 @@ class NoticeDetailControllerTest {
 
     @Test
     void rentConditionsPassQueryAndKeepNullAmounts() throws Exception {
-        Row row = new Row("RC-1", "HOUSE_TYPE", "29", null, null, new Condition("INCOME=NONE", null, List.of()),
-            "DEPOSIT_MONTHLY", "NOT_STATED", null, null, null, null, null, null, null, null, null,
+        Row row = new Row("RC-1", "HOUSE_TYPE", "29", null, null, null, new Condition("INCOME=NONE", null, List.of()),
+            "DEPOSIT_MONTHLY", "NOT_STATED", null, null, null, null, null, null, null, null, null, null,
             LocalDate.of(2026, 8, 28), null, false, 1);
         when(service.getRentConditions(MEMBER_ID, "N-SH428", "RU-1", "AT-1")).thenReturn(new RentConditionsResponse(
             "N-SH428", LocalDate.of(2026, 8, 28), "RU-1", "AT-1", "COMPLEX", List.of(row), List.of()));
@@ -149,9 +149,9 @@ class NoticeDetailControllerTest {
         NoticeComplexesResponse.Nearby nearby = new NoticeComplexesResponse.Nearby(1000,
             List.of(new NoticeComplexesResponse.Category("SW8", "지하철역", null, 1, List.of(station))));
         when(complexService.getComplexes("N-LH-1")).thenReturn(new NoticeComplexesResponse("N-LH-1", List.of(
-            new NoticeComplexesResponse.Complex("인천논현3단지", "인천광역시 남동구 논현로 45", 37.4, 126.72, 1094,
+            new NoticeComplexesResponse.Complex(0, "인천논현3단지", "인천광역시 남동구 논현로 45", 37.4, 126.72, 1094,
                 "2006.04", nearby, new NoticeComplexesResponse.Photo("DOC-1", "전경사진", "https://s3/raw/a.jpg", null)),
-            new NoticeComplexesResponse.Complex("찾지 못한 단지", null, null, null, null, null, null, null))));
+            new NoticeComplexesResponse.Complex(1, "찾지 못한 단지", null, null, null, null, null, null, null))));
 
         mockMvc.perform(get("/api/notices/{noticeId}/complexes", "N-LH-1"))
             .andExpect(status().isOk())

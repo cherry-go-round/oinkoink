@@ -115,6 +115,7 @@ class HousingApplicationRecordRulesTest {
         var response = service.createLinked(MEMBER_ID, linked(answered("NEWLYWED"), null, null));
 
         assertThat(response.trackId()).isEqualTo("AT-ng");
+        assertThat(response.answers()).isNotNull();
         assertThat(response.answers().supplyClass().answerState()).isEqualTo(RecordAnswerState.NOT_PROVIDED);
     }
 
@@ -176,6 +177,7 @@ class HousingApplicationRecordRulesTest {
 
         assertThat(response.completed()).isTrue();
         assertThat(response.terminationReason()).isEqualTo("WITHDRAWN");
+        assertThat(response.answers()).isNotNull();
         assertThat(response.answers().applicantType().answerState()).isEqualTo(RecordAnswerState.NOT_PROVIDED);
         assertThat(savedLinked().completed()).isTrue();
     }

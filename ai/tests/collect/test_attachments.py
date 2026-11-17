@@ -66,7 +66,7 @@ def test_html_response_is_detected() -> None:
         ("기타 첨부파일", "주택목록.pdf", FileFormat.PDF, DocumentKind.HOUSE_LIST),
         ("기타 첨부파일", "신구대조표.pdf", FileFormat.PDF, DocumentKind.CHANGE_NOTE),
         ("기타 첨부파일", "261022.xlsx", FileFormat.XLSX, DocumentKind.HOUSE_LIST),
-        # 11/01 실제 파일명: "붙임."으로 시작하는 주택목록 엑셀
+        # 실제 파일명: "붙임."으로 시작하는 주택목록 엑셀
         (
             "기타 첨부파일",
             "붙임.26.2차_통합공고_공급주택_목록.xlsx",
@@ -80,7 +80,7 @@ def test_html_response_is_detected() -> None:
             DocumentKind.HOUSE_LIST,
         ),
         ("기타 첨부파일", "붙임2 공급주택 목록.pdf", FileFormat.PDF, DocumentKind.HOUSE_LIST),
-        # 11/01 실제 파일명: "별첨"으로 시작해도 확인서·요구서는 양식
+        # 실제 파일명: "별첨"으로 시작해도 확인서·요구서는 양식
         (
             "기타 첨부파일",
             "별첨2.예비신혼부부신청확인서,세대구성확인서.hwpx",

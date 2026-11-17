@@ -13,12 +13,16 @@ import static org.mockito.Mockito.when;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
+import com.oinkoink.domain.notice.bookmark.application.dto.response.NoticeBookmarkPageResponse;
 import com.oinkoink.domain.notice.bookmark.infrastructure.NoticeBookmarkRepository;
+import com.oinkoink.domain.notice.bookmark.presentation.dto.NoticeBookmarkSearchRequest;
 import com.oinkoink.domain.notice.detail.application.exception.InvalidNoticeFilterException;
 import com.oinkoink.domain.notice.schedule.domain.ReceiptPeriod;
 import com.oinkoink.domain.notice.search.application.NoticeCandidate.Analysis;
@@ -69,8 +73,9 @@ class NoticeListServiceTest {
         assertThat(response.totalElements()).isEqualTo(45);
         assertThat(response.hasNext()).isTrue();
         verify(reader).findNotices(NoticeSearchServiceRequest.empty());
-        verify(judgments).findJudgments(1L,
-            response.items().stream().map(NoticeListResponse.NoticeItem::noticeVersionId).toList());
+        List<String> versionIds = new ArrayList<>();
+        response.items().forEach(item -> versionIds.add(Objects.requireNonNull(item.noticeVersionId())));
+        verify(judgments).findJudgments(1L, versionIds);
     }
 
     @Test
@@ -357,6 +362,61 @@ class NoticeListServiceTest {
         assertThatThrownBy(() -> service.countNoticesByStatus(List.of("99999")))
             .isInstanceOf(InvalidNoticeFilterException.class);
         verifyNoInteractions(judgments);
+    }
+
+    @Test
+    void bookmarkStatusAndRegionFiltersRunBeforePagingAndJudgment() {
+        NoticeBookmarkSearchRequest request = new NoticeBookmarkSearchRequest(List.of("OPEN"), List.of("11000"),
+            null, null, null, 0, 1);
+        NoticeSearchServiceRequest query = request.toServiceRequest();
+        List<String> ids = List.of("closed", "outside", "first", "second");
+        NoticeCandidate original = notice("outside", "2026-11-10T18:00");
+        NoticeCandidate outside = new NoticeCandidate(original.noticeId(), original.versionId(), original.title(),
+            original.agency(), original.supply(), original.publication(),
+            new RegionCoverage(List.of(new Region("50110", "제주", "제주시")), false, false),
+            original.recruitment(), original.analysis());
+        when(reader.findRegions()).thenReturn(List.of(new NoticeRegionOption("11000", "11", null, "서울", null)));
+        when(bookmarks.findNoticeIds(1L)).thenReturn(ids);
+        when(bookmarks.count(1L)).thenReturn(4L);
+        when(reader.findNoticesByIds(ids, query)).thenReturn(List.of(notice("second", "2026-11-10T18:00"),
+            notice("first", "2026-11-10T18:00"), outside, notice("closed", "2026-09-10T18:00")));
+        when(judgments.findJudgments(eq(1L), anyList())).thenReturn(List.of());
+
+        NoticeBookmarkPageResponse response = service.findBookmarks(1L, query);
+
+        assertThat(response.totalCount()).isEqualTo(2);
+        assertThat(response.bookmarkTotalCount()).isEqualTo(4);
+        assertThat(response.hasNext()).isTrue();
+        assertThat(response.items()).extracting(NoticePageResponse.Item::noticeId).containsExactly("first");
+        verify(judgments).findJudgments(1L, List.of("Vfirst"));
+    }
+
+    @Test
+    void unfilteredBookmarksKeepOldClosedNoticesAndUnknownReceiptDates() {
+        NoticeCandidate closed = notice("closed", "2026-09-10T18:00");
+        NoticeCandidate original = notice("unknown", "2026-11-10T18:00");
+        Recruitment unknown = new Recruitment(false, List.of(), List.of(), List.of(),
+            original.recruitment().amounts());
+        NoticeCandidate withoutDates = new NoticeCandidate(original.noticeId(), original.versionId(), original.title(),
+            original.agency(), original.supply(), original.publication(), original.regionCoverage(), unknown,
+            original.analysis());
+        NoticeSearchServiceRequest query = new NoticeBookmarkSearchRequest(null, null, null, null, null, null, null)
+            .toServiceRequest();
+        List<String> ids = List.of("closed", "unknown");
+        when(bookmarks.findNoticeIds(1L)).thenReturn(ids);
+        when(bookmarks.count(1L)).thenReturn(2L);
+        when(reader.findNoticesByIds(ids, query)).thenReturn(List.of(withoutDates, closed));
+        when(judgments.findJudgments(eq(1L), anyList())).thenReturn(List.of());
+
+        NoticeBookmarkPageResponse response = service.findBookmarks(1L, query);
+
+        assertThat(response.totalCount()).isEqualTo(2);
+        assertThat(response.items()).extracting(item -> item.receipt().status()).containsExactly("CLOSED", "UPCOMING");
+        NoticeSearchServiceRequest upcoming = new NoticeBookmarkSearchRequest(List.of("UPCOMING"), null,
+            null, null, null, null, null).toServiceRequest();
+        when(reader.findNoticesByIds(ids, upcoming)).thenReturn(List.of(withoutDates, closed));
+        assertThat(service.findBookmarks(1L, upcoming).items()).extracting(NoticePageResponse.Item::noticeId)
+            .containsExactly("unknown");
     }
 
     private static NoticeCandidate notice(String id, String end) {

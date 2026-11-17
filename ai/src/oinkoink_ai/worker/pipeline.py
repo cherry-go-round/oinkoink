@@ -120,6 +120,7 @@ from oinkoink_ai.worker.llm_batch import (
     CollectingLLM,
     CreditExhaustedError,
 )
+from oinkoink_ai.worker.unit_merge import merge_split_recruit_units
 
 logger = logging.getLogger(__name__)
 
@@ -606,6 +607,14 @@ def _run(
     )
     notice_data.supply_allocations = table_allocations.supply_allocations
     notice_data.marks += table_allocations.marks
+    # 같은 단지가 모집단위 둘 이상으로 갈라졌으면 배정이 있는 쪽으로 합친다(782)
+    units = merge_split_recruit_units(
+        notice_data.recruit_units, notice_data.supply_allocations, notice_data.rent_conditions
+    )
+    notice_data.recruit_units = units.recruit_units
+    notice_data.supply_allocations = units.supply_allocations
+    notice_data.rent_conditions = units.rent_conditions
+    notice_data.marks += units.marks
     # 주택형 칸 규칙의 상수를 공급 배정 이름으로 맞춘다(667)
     houses = align_house_types(finished.rules, notice_data.supply_allocations)
     finished.rules = houses.rules

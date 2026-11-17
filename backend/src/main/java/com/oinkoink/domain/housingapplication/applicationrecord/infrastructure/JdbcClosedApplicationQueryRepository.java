@@ -48,11 +48,11 @@ public class JdbcClosedApplicationQueryRepository implements ClosedApplicationQu
                 left join housing.notice n on n.notice_id = a.notice_id
                 left join housing.notice_version v on v.notice_version_id = a.notice_version_id
                 left join housing.supply_type_mapping m on m.supply_type_mapping_id = n.supply_type_mapping_id
-                where a.member_id = :memberId and a.is_completed
+                where a.member_id = :memberId and a.is_completed and n.hidden_at is null
                 order by a.housing_application_record_id
                 """)
             .param("memberId", memberId)
-            .query((rs, rowNum) -> toClosedApplication(rs))
+            .query((rs, _) -> toClosedApplication(rs))
             .list();
     }
 

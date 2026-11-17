@@ -38,6 +38,7 @@ public record QuestionColumn(
     private static final String NOTICE_TABLE = "notice_specific_response";
 
     /** 공고 전용 칼럼(회원 × 공고에 저장) */
+    @SuppressWarnings("BooleanMethodIsAlwaysInverted")
     public boolean isNoticeSpecific() {
         return NOTICE_TABLE.equals(table);
     }
@@ -56,16 +57,10 @@ public record QuestionColumn(
         return isChildColumn() || isMemberColumn();
     }
 
-    /** 사람 행의 칸 이름({@code children[].is_adopted} → {@code is_adopted}). 본인 칼럼은 key 그대로 */
-    public String getPersonField() {
-        int dot = key.indexOf("].");
-        return dot < 0 ? key : key.substring(dot + 2);
-    }
-
     /** 고른 코드가 특수 답이면 그 답 */
     public Optional<SpecialAnswer> findSpecialAnswer(String code) {
         return SPECIAL_ANSWER_CODE.equals(code) && !options.contains(code) && !specialAnswers.isEmpty()
-            ? Optional.of(specialAnswers.get(0))
+            ? Optional.of(specialAnswers.getFirst())
             : Optional.empty();
     }
 

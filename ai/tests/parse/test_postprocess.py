@@ -361,7 +361,7 @@ def test_headless_continuation_joins_and_drops_repeated_head() -> None:
     assert groups[0].join_reasons == ["머리행 없음·열 수 같음"]
     assert [r.text for r in rows if r.group is groups[0]][:2] == [
         "구분: 1인 | 소득: 90%",
-        "구분: 2인 | 소득: 80%",  # 예전에는 이 행이 머리글이 되어 사라졌다
+        "구분: 2인 | 소득: 80%",  # 이 행이 머리글이 되어 사라지면 안 된다
     ]
     assert len([r for r in rows if r.group is groups[1]]) == 6  # 반복 머리행은 행 조항이 아니다
 
@@ -387,7 +387,7 @@ def test_rank_table_without_head_keeps_first_row() -> None:
 
 def test_rank_table_with_spaced_ordinal_keeps_first_row() -> None:
     """657 GH 경기행복주택 단지별 1순위 표: 「1 순 위」처럼 띄어 써도 첫 행(다산역A2)이 데이터
-    행이다. 예전에는 첫 행이 머리글이 되어 다산역A2의 연접지역이 행 글에서 빠졌다."""
+    행이다. 첫 행을 머리글로 읽으면 다산역A2의 연접지역이 행 글에서 빠진다."""
     blocks = _blocks(
         _element(
             0,
@@ -409,7 +409,7 @@ def test_rank_table_with_spaced_ordinal_keeps_first_row() -> None:
 
 def test_table_without_head_keeps_long_first_row() -> None:
     """667 GH 국민임대 p.4: 머리행 없는 표의 첫 행에 40자 이상 칸이 있으면 데이터 행이다.
-    예전에는 첫 행(39·49형 순위)을 머리행으로 건너뛰고 「39형/49형」을 59형 행의 머리글로 붙였다."""
+    첫 행(39·49형 순위)을 머리행으로 건너뛰면 「39형/49형」이 59형 행의 머리글로 붙는다."""
     first = "- (1순위) 공고일 현재 안성시 거주자 - (2순위) 공고일 현재 평택시, 용인시 거주자"
     second = (
         "- (1순위) 주택청약종합저축에 가입하여 24회 이상 납입한 사람 - (2순위) 6회 이상 납입한 사람"

@@ -106,8 +106,9 @@ public final class MultipleApplicationRule {
                 counterpartStatus, null, null, null, null, null);
         }
 
-        private Guidance withPhrase(Label newLabel, Wording newWording) {
-            return new Guidance(restrictionCode, newLabel, newWording, releaseEvent, releaseDate, regionCheckRequired,
+        private Guidance asStatusCheck() {
+            return new Guidance(restrictionCode, Label.STATUS_CHECK, Wording.ALREADY_APPLIED_MAY_NOT_COUNT,
+                releaseEvent, releaseDate, regionCheckRequired,
                 sourceNoticeId, sourceNoticeName, evidenceClauseIds, counterpartNoticeId, counterpartNoticeName,
                 counterpartStatus, recordNoticeId, recordNoticeName, recordStatus, recordNoticeDate,
                 futureReserveImpact);
@@ -161,7 +162,7 @@ public final class MultipleApplicationRule {
         return switch (guidance.wording()) {
             case WILL_RESTRICT, MAY_RESTRICT -> Optional.empty();
             case RESTRICTED, MAY_BE_RESTRICTED ->
-                Optional.of(guidance.withPhrase(Label.STATUS_CHECK, Wording.ALREADY_APPLIED_MAY_NOT_COUNT));
+                Optional.of(guidance.asStatusCheck());
             default -> Optional.of(guidance);
         };
     }

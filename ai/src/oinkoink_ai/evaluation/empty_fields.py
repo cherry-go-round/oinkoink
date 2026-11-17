@@ -3,7 +3,7 @@
     cd ai
     uv run python -m oinkoink_ai.evaluation.empty_fields <extraction-result.json> ... > 보고.md
 
-`READ_FIELDS`는 BE SQL·판정 엔진·FE-BE API 명세에서 실제로 읽는 칸이다(11/06 develop 기준).
+`READ_FIELDS`는 BE SQL·판정 엔진·FE-BE API 명세에서 실제로 읽는 칸이다.
 원문 신호(`SIGNALS`)가 있는데 칸이 비면 「확인」으로 표시한다. 신호는 원문에 값이 있을 수 있다는
 뜻일 뿐이라, 「원래 없음」과 「놓침」은 사람이 원문과 대조해 나눈다.
 """

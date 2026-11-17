@@ -163,22 +163,24 @@ describe('줄을 누르면 가는 곳', () => {
     });
   });
 
-  test('내 신청은 B1에서 찾은 신청 상세, 서류 제출은 서류 체크', () => {
+  test('내 신청은 공고 상세 일정 탭, 서류 제출은 찾은 신청 기록의 서류 탭', () => {
     expect(getScheduleItemRoute(createItem({ kind: 'mine', event: 'CONTRACT' }), byNotice)).toEqual(
-      { pathname: '/applications/[applicationId]', params: { applicationId: 'application-1' } },
+      { pathname: '/announcements/[id]', params: { id: 'notice-a', tab: 'schedule' } },
     );
     expect(
       getScheduleItemRoute(createItem({ kind: 'mine', event: 'DOC_SUBMIT' }), byNotice),
     ).toEqual({
-      pathname: '/applications/[applicationId]/documents',
-      params: { applicationId: 'application-1' },
+      pathname: '/applications/[applicationId]/tasks',
+      params: { applicationId: 'application-1', tab: 'documents' },
     });
   });
 
-  test('신청 기록을 찾지 못한 내 신청은 공고 상세', () => {
-    expect(getScheduleItemRoute(createItem({ kind: 'mine' }), new Map())).toEqual({
+  test('신청 기록을 찾지 못한 서류 제출은 공고 상세 일정 탭', () => {
+    expect(
+      getScheduleItemRoute(createItem({ kind: 'mine', event: 'DOC_SUBMIT' }), new Map()),
+    ).toEqual({
       pathname: '/announcements/[id]',
-      params: { id: 'notice-a' },
+      params: { id: 'notice-a', tab: 'schedule' },
     });
   });
 });

@@ -55,7 +55,7 @@ interface ScheduleCalendarProps {
   today: DateKey;
   items: ScheduleItem[];
   /**
-   * 공고 id → 진행 중 신청 기록 id(B1). A21에는 신청 기록 id가 없어, 내 신청 줄을 신청 상세로 보낼 때 쓴다.
+   * 공고 id → 진행 중 신청 기록 id(B1). A21에는 신청 기록 id가 없어, 내 신청 서류 제출 줄을 할 일 화면 「서류」 탭으로 보낼 때 쓴다.
    * 찾지 못하면 공고 상세로 보낸다(-669 계획서 열린 질문 1).
    */
   applicationIdByNoticeId: ReadonlyMap<string, string>;
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   // 요일은 모두 회색(일·토 색 없음, 홈 확정).
   weekday: {
     ...textStyles.caption12Medium,
-    color: colors.iconInactive,
+    color: colors.textMuted,
   },
   dots: {
     flexDirection: 'row',

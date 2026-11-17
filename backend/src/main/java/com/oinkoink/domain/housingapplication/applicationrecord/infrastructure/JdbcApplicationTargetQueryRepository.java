@@ -42,7 +42,7 @@ public class JdbcApplicationTargetQueryRepository implements ApplicationTargetQu
                 """)
             .param("memberId", memberId)
             .param("ids", applicationIds)
-            .query((rs, rowNum) -> new ActualTarget(rs.getLong("housing_application_record_id"),
+            .query((rs, _) -> new ActualTarget(rs.getLong("housing_application_record_id"),
                 new AppliedHouse(rs.getString("natural_key"), rs.getString("house_type"))))
             .list()
             .forEach(target -> targets.put(target.applicationId(), target.house()));

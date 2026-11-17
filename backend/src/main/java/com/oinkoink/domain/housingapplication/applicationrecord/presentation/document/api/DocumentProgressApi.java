@@ -13,11 +13,13 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * 신청 관리 목록(07)·신청 상세(07-6) 서류 카드의 진행률 HTTP 계약·문서. 회원은 JWT의 회원 id다.
  * Controller는 이 계약의 실행만 구현한다.
  */
+@Tag(name = "서류")
 public interface DocumentProgressApi {
 
     @GetMapping("/api/me/housing-applications/{applicationId}/document-progress")

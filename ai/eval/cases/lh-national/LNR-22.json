@@ -1,0 +1,122 @@
+{
+  "case_id": "LNR-22",
+  "product_key": "LH|NATIONAL|국민임대",
+  "notice_version_id": "NV-LH-2015122300020973-1",
+  "judge_date": "2026-11-25",
+  "title": "같은 3인 가구, 자녀가 2023-03-27생(출산자녀 기준일 전날) → 지원 불가 (함정)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1989-04-04",
+      "residence_sido": "경기도",
+      "residence_sigungu": "경기도 평택시",
+      "residence_move_in_date": "2018-03-01",
+      "is_household_head": true,
+      "has_children": true,
+      "owns_house": false,
+      "applicant_monthly_income": 4000000,
+      "applicant_total_assets": 60000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_married_or_engaged": true,
+      "has_co_registered_members": true,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "residence_start_date": "2018-03-01",
+      "is_sme_manufacturing_worker": false,
+      "is_construction_worker_1yr": false,
+      "has_subscription_account": true,
+      "subscription_account_type": "COMPREHENSIVE_SAVINGS",
+      "subscription_join_date": "2016-01-10",
+      "subscription_payment_count": 30,
+      "subscription_payment_amount": 3000000,
+      "is_engaged": false,
+      "marriage_date": "2019-05-10",
+      "spouse_has_income": true,
+      "spouse_monthly_income": 2300000,
+      "spouse_total_assets": 20000000,
+      "spouse_car_value": 0,
+      "spouse_owns_house": false,
+      "co_registered_relations": [
+        "SPOUSE",
+        "CHILD"
+      ],
+      "co_registered_counts": {},
+      "household_member_owns_house": false
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1990-06-06",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 2300000,
+          "total_assets": 20000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2023-03-27",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "last_national_rental_contract_date",
+      "rental_move_reason"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "INELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 2026.11.05. 현재 성년자(만 19세 이상)인 무주택세대구성원",
+      "pages": [
+        "공고문 p.4 4. 신청자격 성년자",
+        "공고문 p.5 무주택세대구성원"
+      ]
+    },
+    {
+      "condition": "출산자녀는 '23.3.28. 이후 출산한 미성년자녀. 2023-03-27생만 있으면 가산이 없어 3인 70% 5,717,900원이 상한이고, 소득 합 630만은 초과",
+      "pages": [
+        "공고문 p.6 소득기준 가산",
+        "공고문 p.7 출산자녀 정의"
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

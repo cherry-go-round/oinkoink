@@ -323,6 +323,8 @@ class Document(SchemaModel):
     house_type: str | None = None
     # 평면도가 속한 단지 이름 원값(628). 여러 단지 공고에서 단지별로 나눈다. 모르면 비어 있다
     complex_name: str | None = None
+    # 평면도를 공급 주택형에 잇는 주택형 키(799). 적재 단계가 채운다. 다른 문서는 비어 있다
+    house_type_key: str | None = None
     collected_at: datetime
     added_by_retry: bool | None = None
 
@@ -596,8 +598,12 @@ class RentCondition(ExtractedModel):
     deposit: int | None = None
     monthly_rent: int | None = None
     deposit_breakdown: DepositBreakdown | None = None
+    # 「최대 전환 시」 끝점. max = 보증금을 가장 많이 올린 때(증액),
+    # min = 가장 많이 내린 때(감액, 754)
     max_conversion_deposit: int | None = None
     max_conversion_rent: int | None = None
+    min_conversion_deposit: int | None = None
+    min_conversion_rent: int | None = None
     installment_initial: int | None = None
     market_rate_ratio: MarketRateRatio | None = None
     lease_term: LeaseTerm | None = None

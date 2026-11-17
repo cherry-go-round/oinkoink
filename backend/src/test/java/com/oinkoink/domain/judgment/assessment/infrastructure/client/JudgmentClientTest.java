@@ -76,7 +76,7 @@ class JudgmentClientTest {
     @Test
     void judgedDetailReturnsSuccess() throws IOException {
         String body = readJson("judgment/cases/U4-08.json").get("expected").toString();
-        responder = (path, request, count) -> new Reply(200, body);
+        responder = (_, _, _) -> new Reply(200, body);
 
         JudgmentResult<JudgmentDetailResponse> result = client.judgeDetail(detailRequest());
 
@@ -99,7 +99,7 @@ class JudgmentClientTest {
         "ERROR, JudgmentError",
     })
     void nonJudgedStatusReturnsMatchingResult(String status, String resultType) {
-        responder = (path, request, count) -> new Reply(200, "{\"status\":\"" + status + "\"}");
+        responder = (_, _, _) -> new Reply(200, "{\"status\":\"" + status + "\"}");
 
         JudgmentResult<JudgmentDetailResponse> result = client.judgeDetail(detailRequest());
 
@@ -110,7 +110,7 @@ class JudgmentClientTest {
     @Test
     void retriesOnceAfterOverloaded() throws IOException {
         String body = readJson("judgment/api/03-not-supported.expected.json").toString();
-        responder = (path, request, count) -> count == 1 ? new Reply(503, "") : new Reply(200, body);
+        responder = (_, _, count) -> count == 1 ? new Reply(503, "") : new Reply(200, body);
 
         JudgmentResult<JudgmentDetailResponse> result = client.judgeDetail(detailRequest());
 
@@ -120,7 +120,7 @@ class JudgmentClientTest {
 
     @Test
     void overloadedTwiceReturnsOverloaded() {
-        responder = (path, request, count) -> new Reply(503, "");
+        responder = (_, _, _) -> new Reply(503, "");
 
         JudgmentResult<JudgmentDetailResponse> result = client.judgeDetail(detailRequest());
 
@@ -130,7 +130,7 @@ class JudgmentClientTest {
 
     @Test
     void gatewayTimeoutIsNotRetried() {
-        responder = (path, request, count) -> new Reply(504, "");
+        responder = (_, _, _) -> new Reply(504, "");
 
         JudgmentResult<JudgmentDetailResponse> result = client.judgeDetail(detailRequest());
 
@@ -140,7 +140,7 @@ class JudgmentClientTest {
 
     @Test
     void slowResponseTimesOutWithoutRetry() {
-        responder = (path, request, count) -> new Reply(200, "{\"status\":\"NOT_READY\"}", SLOWER_THAN_TIMEOUT);
+        responder = (_, _, _) -> new Reply(200, "{\"status\":\"NOT_READY\"}", SLOWER_THAN_TIMEOUT);
 
         long started = System.nanoTime();
         JudgmentResult<JudgmentDetailResponse> result = client.judgeDetail(detailRequest());
@@ -171,7 +171,7 @@ class JudgmentClientTest {
         "200, '{}'",
     })
     void unexpectedResponseReturnsBadResponse(int status, String body) {
-        responder = (path, request, count) -> new Reply(status, body);
+        responder = (_, _, _) -> new Reply(status, body);
 
         JudgmentResult<JudgmentDetailResponse> result = client.judgeDetail(detailRequest());
 
@@ -222,7 +222,7 @@ class JudgmentClientTest {
 
     @Test
     void batchJudgedItemReturnsSuccessPerNotice() {
-        responder = (path, request, count) -> new Reply(200, """
+        responder = (_, _, _) -> new Reply(200, """
             {"request_id":"REQ-batch","results":[
               {"notice_version_id":"NV-0","status":"JUDGED",
                "notice":{"result":"ELIGIBLE","eligible_count":1,"total_count":1,"best_apply_track_id":"AT-1"},
@@ -239,7 +239,7 @@ class JudgmentClientTest {
 
     @Test
     void batchResponseMissingNoticeReturnsBadResponse() {
-        responder = (path, request, count) -> new Reply(200,
+        responder = (_, _, _) -> new Reply(200,
             "{\"request_id\":\"REQ-batch\",\"results\":[{\"notice_version_id\":\"NV-0\",\"status\":\"NOT_READY\"}]}");
 
         List<JudgmentResult<BatchItem>> results = client.judgeBatch(batchRequest(2));

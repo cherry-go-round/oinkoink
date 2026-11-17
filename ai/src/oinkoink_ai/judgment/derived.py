@@ -21,7 +21,7 @@ from oinkoink_ai.judgment.values import (
     to_date,
 )
 
-# 세대범위로 판정한다. 합계는 사람별 값을 엔진이 범위로 합치므로 계산하지 않는다(11/05 지영 결정)
+# 세대범위로 판정한다. 합계는 사람별 값을 엔진이 범위로 합치므로 계산하지 않는다
 HOUSEHOLD_TOTAL_COLUMNS = frozenset(
     {
         "household_monthly_income",

@@ -38,6 +38,18 @@
 `applicantTypes` 배열과 추가 `applicantTypeChips`를 구별하며 원문에 없는 접수 시각을 만들지 않는다.
 현재 후보 집계·정렬은 메모리를 사용하므로 N+1 방지가 대량 데이터 성능 보장을 뜻하지는 않는다.
 
+## 공고 북마크 목록 (-738·-815)
+
+`GET /api/me/notice-bookmarks`는 `receiptStatus`, `region`, `applicantType`, `displayType`, `agency`를
+A11과 같은 값·조합 규칙으로 받는다. 조건 생략 시 오래된 마감 공고까지 포함하며 저장 시각 내림차순
+(동률 내부 공고 ID 내림차순)을 유지한다. 기관·표시 유형·신청자 유형은 A11의 JDBC 조건을 재사용하고,
+지역·접수 상태는 같은 서비스 규칙으로 대조한 뒤 건수와 페이지를 계산한다. 판정은 최종 페이지에만 연결한다.
+
+`NoticeBookmarkPageResponse`는 기존 카드·페이지 필드를 유지하며 `bookmarkTotalCount`를 더한다.
+`totalCount`는 필터 결과 수, `bookmarkTotalCount`는 필터·페이지와 무관한 회원의 전체 스크랩 수다.
+두 건수 모두 숨긴 공고는 제외한다. `regionUnknownCount`는 0, `resultFilter`는 비활성이다.
+후보 전체를 읽는 현재 목록 방식의 메모리 비용은 동일하게 남는다.
+
 ## 공고 상세 (A14~A17 -299, A5 -357)
 
 `NoticeDetailApi`·`NoticeDetailController` → `NoticeDetailService`. 계약은 [판정·근거 API 명세](../../../../../../../../docs/api/notice-analysis-api.md) A14~A17 섹션이다.

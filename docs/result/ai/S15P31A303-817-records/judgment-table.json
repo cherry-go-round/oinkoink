@@ -1,0 +1,138 @@
+{
+  "GH": {
+    "first": {
+      "tp": 11,
+      "fp": 6,
+      "fn": 0,
+      "tn": 120,
+      "abstain": 53,
+      "precision": 0.6471,
+      "recall": 1.0,
+      "f1": 0.7857,
+      "accuracy": 0.9562,
+      "fp_rate": 0.0476,
+      "abstain_rate": 0.2789,
+      "expected_abstain": 4,
+      "missing": 0,
+      "failed": 0
+    },
+    "current": {
+      "tp": 40,
+      "fp": 0,
+      "fn": 0,
+      "tn": 150,
+      "abstain": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "fp_rate": 0.0,
+      "abstain_rate": 0.0,
+      "expected_abstain": 4,
+      "missing": 0,
+      "failed": 0
+    }
+  },
+  "ALL": {
+    "first": {
+      "tp": 42,
+      "fp": 9,
+      "fn": 6,
+      "tn": 194,
+      "abstain": 202,
+      "precision": 0.8235,
+      "recall": 0.875,
+      "f1": 0.8485,
+      "accuracy": 0.9402,
+      "fp_rate": 0.0443,
+      "abstain_rate": 0.4459,
+      "expected_abstain": 26,
+      "missing": 31,
+      "failed": 0
+    },
+    "current": {
+      "tp": 174,
+      "fp": 0,
+      "fn": 0,
+      "tn": 301,
+      "abstain": 7,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "fp_rate": 0.0,
+      "abstain_rate": 0.0145,
+      "expected_abstain": 28,
+      "missing": 0,
+      "failed": 0
+    }
+  },
+  "LH": {
+    "first": {
+      "tp": 31,
+      "fp": 3,
+      "fn": 4,
+      "tn": 56,
+      "abstain": 113,
+      "precision": 0.9118,
+      "recall": 0.8857,
+      "f1": 0.8986,
+      "accuracy": 0.9255,
+      "fp_rate": 0.0508,
+      "abstain_rate": 0.5459,
+      "expected_abstain": 19,
+      "missing": 31,
+      "failed": 0
+    },
+    "current": {
+      "tp": 111,
+      "fp": 0,
+      "fn": 0,
+      "tn": 123,
+      "abstain": 2,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "fp_rate": 0.0,
+      "abstain_rate": 0.0085,
+      "expected_abstain": 21,
+      "missing": 0,
+      "failed": 0
+    }
+  },
+  "SH": {
+    "first": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 2,
+      "tn": 18,
+      "abstain": 36,
+      "precision": null,
+      "recall": 0.0,
+      "f1": null,
+      "accuracy": 0.9,
+      "fp_rate": 0.0,
+      "abstain_rate": 0.6429,
+      "expected_abstain": 3,
+      "missing": 0,
+      "failed": 0
+    },
+    "current": {
+      "tp": 23,
+      "fp": 0,
+      "fn": 0,
+      "tn": 28,
+      "abstain": 5,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "fp_rate": 0.0,
+      "abstain_rate": 0.0893,
+      "expected_abstain": 3,
+      "missing": 0,
+      "failed": 0
+    }
+  }
+}

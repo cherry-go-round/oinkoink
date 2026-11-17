@@ -214,7 +214,7 @@ def test_condition_prompt_sets_unsupported_and_alternatives() -> None:
 
 
 def test_condition_prompt_keeps_relations_and_periods() -> None:
-    """304-v3(지영 답): 관계는 하나씩, N년 이내는 < N. 같은 등본은 구성원 조건이다(-414)."""
+    """304-v3: 관계는 하나씩, N년 이내는 < N. 같은 등본은 구성원 조건이다(-414)."""
     system = build_system_prompt()
 
     assert '{"member": "is_resident_together"} == true' in system
@@ -512,7 +512,6 @@ def test_data_prompt_pairs_last_date_in_flow_chart() -> None:
     assert "남은 날짜와 남은 단계가 하나씩뿐이면 그 둘은 짝짓습니다" in system
     assert "INDIVIDUAL_NOTICE 는 날짜가 없을 때만입니다" in system
     assert "서류를 낼 사람(서류제출 대상자)을 알리는 일정만 DOC_TARGET_ANNOUNCE" in system
-    assert PROMPT_VERSION == "487-v1"
 
 
 def test_estimate_credits_with_cache_and_batch() -> None:
@@ -524,3 +523,32 @@ def test_estimate_credits_with_cache_and_batch() -> None:
     assert estimate_credits("claude-sonnet-5-5", 100, 100, cache_write_tokens=18_000) == 732
     assert estimate_credits("claude-sonnet-5-5", 100, 100, cache_read_tokens=18_000) == 48
     assert estimate_credits("claude-sonnet-5-5", 1_000, 100, batch=True) == 15
+
+
+def test_credit_rates_match_price_table() -> None:
+    """단가표가 Claude API 가격표(1M 토큰당 달러, 2026-11-03 확인)와 맞는다(528)."""
+    from oinkoink_ai.extract.rules import estimate_credits
+
+    usd_per_mtok = {
+        "claude-sonnet-5-5": (2.00, 10.00),
+        "claude-opus-5-5": (4.00, 20.00),
+        "claude-haiku-5-5": (0.10, 0.50),
+    }
+    for model, (usd_input, usd_output) in usd_per_mtok.items():
+        # 1크레딧 = $0.0001
+        assert estimate_credits(model, 1_000_000, 0) == round(usd_input / 0.0001)
+        assert estimate_credits(model, 0, 1_000_000) == round(usd_output / 0.0001)
+
+
+def test_data_prompt_splits_conversion_endpoints() -> None:
+    """754-v2: 「최대 전환 시」 끝점을 증액·감액 "보증금/월임대료" 두 칸으로 나눈다.
+
+    증감액이 아니라 전환한 뒤의 금액을 쓴다.
+    """
+    from oinkoink_ai.extract.prompts import build_data_system_prompt
+
+    system = build_data_system_prompt()
+
+    assert 'conversion_decrease_end "4080000/139170"' in system
+    assert "증감액(+5,000,000, -17,000,000)이 아니라 전환한 뒤의 금액을 씁니다" in system
+    assert PROMPT_VERSION == "754-v2"

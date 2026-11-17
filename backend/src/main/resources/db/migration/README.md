@@ -46,6 +46,8 @@ V<yyyyMMddHHmm>__<설명>.sql
 - 회원 업무가 더한 `refresh_token`(-166)·`member_term_agreement`(-167, 약관 동의 내역)는 회원 테이블과 같이 `backend`만 SELECT·INSERT·UPDATE·DELETE를 갖는다. 둘 다 회원 삭제 시 함께 삭제된다(ON DELETE CASCADE).
 - 회원 프로필 표 `member_profile_basic`·`member_profile_extra`·`member_profile_checklist`·`member_household_person`(-281, ADR 0009)도 `backend`만 SELECT·INSERT·UPDATE·DELETE를 갖고 회원 삭제 시 함께 삭제된다. 칼럼 이름은 컬럼 카탈로그 컬럼명과 같고 `MemberProfileMigrationTest`가 `ProfileCatalog`와 대조한다. 칼럼 이름이 길어 제약 이름은 `ck_mpb__`·`ck_mpe__`·`ck_mpc__`·`ck_mhp__`로 줄였다(63자 제한). 세대원 행의 출처(`origin`: 온보딩 인원으로 만듦·따로 사는 가족)와 순서(`ordinal`)는 `V202611051542__add_household_person_origin.sql`(-455, ADR 0012)이 더했다. 카탈로그 항목을 더하거나 타입을 바꾸면 새 마이그레이션과 `ProfileCatalog`를 한 MR에 고친다. 프로필 시점별 값 `member_profile_fact_history`(-578, ADR 0020)도 같은 권한이며, `V202611091420__create_member_profile_fact_history.sql`이 기존 회원의 대상 칸 값을 첫 행으로 채웠다.
 - 공고 단지 위치 `notice_complex`(-505)는 `ai_worker`가 SELECT·INSERT·UPDATE(다시 구할 때 덮어씀), `backend`가 SELECT를 갖는다. `ai_api`에는 주지 않는다. 기관 API의 수집 값이라 규칙 차수와 무관하다.
+- 단지 주택형 `notice_complex_house_type`과 기관 API 응답 원본 `notice_source_response`(-783)도 `notice_complex`와 같은 권한이다. LH는 한 공고 안에서 단지명을 단지·이미지·일정·공급 블록에 같은 글자로 주므로, ai_worker가 단지명으로 주택형(공급정보)과 일정(`notice_complex.schedule_json`)을 단지에 붙인다. 단지 이미지 문서 행은 `notice_document.payload_json.complex_name`에 단지명을 둔다.
+- 모집단위·주택형 → 공고 단지 연결 `recruitment_unit_complex_link`·`house_type_complex_link`(-784)도 `notice_complex`와 같은 권한이다. 추출 모집단위 이름과 기관 단지 이름, 추출 주택형과 기관 공급 주택형은 표기가 달라, ai_worker가 적재할 때 규칙으로 맞춰 저장한다. 추출 표는 고치지 않고 차수마다 행 id로 가리킨다. 같은 주택형을 묶는 키는 `notice_complex_house_type.house_type_key`다. 못 맞춘 행은 연결 행이 없다.
 - 공고별 주택 찜 `notice_house_like`(-533, ADR 0021)는 회원 테이블과 같이 `backend`만 SELECT·INSERT·UPDATE·DELETE를 갖고 회원 삭제 시 함께 삭제된다. 저장한 주택은 같은 표의 `saved_at`이고 회원·공고마다 하나다(부분 유일 인덱스). 주택은 모집단위 행 id가 아니라 `natural_key`·주택형으로 가리켜 모집단위 FK가 없다.
 - 공고 북마크 `notice_bookmark`(-738, ADR 0029)는 `backend`만 SELECT·INSERT·DELETE 권한을 갖고 회원 삭제 시 함께 삭제된다. 회원·공고 복합 기본키가 중복 저장을 막는다.
 - 직접 확인 조건 「해당 없음」 체크 `direct_check_confirmation`(-665, ADR 0026)도 회원 테이블과 같이 `backend`만 SELECT·INSERT·UPDATE·DELETE를 갖고 회원 삭제 시 함께 삭제된다. 규칙은 공고 버전과 `source_rule_id`로 가리켜 규칙 차수 칸과 규칙 행 FK가 없다. 판정 요청에 실리지 않는다.
@@ -81,7 +83,7 @@ V<yyyyMMddHHmm>__<설명>.sql
 
 ## 시연용 테스트 계정 (S15P31A303-399)
 
-`V202611040840__add_member_login_credentials.sql`이 `member`에 `login_id`·`password_hash`를 더하고, 시작 화면의 아이디·비밀번호 로그인(`POST /api/auth/login`)에 쓸 테스트 계정을 넣는다. QA용 계정 10개는 `V202611041030__seed_qa_test_accounts.sql`이, qx16(최종 시연)·qx10~qx24(11/12 팀 QA)은 `V202611111751__seed_qx16_to_qx24_accounts.sql`(S15P31A303-677)이 더한다. 아이디·비밀번호 회원가입은 없다.
+`V202611040840__add_member_login_credentials.sql`이 `member`에 `login_id`·`password_hash`를 더하고, 시작 화면의 아이디·비밀번호 로그인(`POST /api/auth/login`)에 쓸 테스트 계정을 넣는다. QA용 계정 10개는 `V202611041030__seed_qa_test_accounts.sql`이, qx16(최종 시연)·qx10~qx24(11/12 팀 QA)은 `V202611111751__seed_qx16_to_qx24_accounts.sql`(S15P31A303-677)이 더한다. qx08~qx26(11/18 시연 연습용 QA)은 `V202611161130__seed_qx08_to_qx26_accounts.sql`(S15P31A303-838)이 더한다. 아이디·비밀번호 회원가입은 없다.
 
 모든 계정은 필수 약관 3종에 동의했고 온보딩 미완료로 시작한다.
 
@@ -105,6 +107,29 @@ V<yyyyMMddHHmm>__<설명>.sql
 | `qx11` | `REDACTED_PASSWORD` | QA |
 | `qx23` | `REDACTED_PASSWORD` | QA |
 | `qx24` | `REDACTED_PASSWORD` | QA |
+| `qx08` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx19` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx25` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx20` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx18` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx22` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx07` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx27` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx30` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx32` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx31` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx33` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx34` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx35` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx36` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx37` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx38` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx39` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx40` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx41` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx29` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx28` | `REDACTED_PASSWORD` | QA(시연 연습) |
+| `qx26` | `REDACTED_PASSWORD` | QA(시연 연습) |
 
 - 개발 서버 DB에도 들어가는 시연용 계정이다. 개인정보를 넣지 않는다.
 - DB에는 BCrypt 해시만 있다. 계정을 더하거나 비밀번호를 바꿀 때는 새 마이그레이션으로 하고 이 표를 고친다.

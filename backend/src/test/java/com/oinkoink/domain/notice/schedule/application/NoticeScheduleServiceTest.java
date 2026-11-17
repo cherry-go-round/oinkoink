@@ -60,11 +60,11 @@ class NoticeScheduleServiceTest {
     void periodEndpointsAreInclusiveAndTimeIsNotInvented() {
         var item = new ScheduleItem("s1", "APPLY", null, null, "FIXED", DAY, null,
             DAY.plusDays(3), LocalTime.of(17, 0), "접수");
-        var events = NoticeScheduleService.toEvents("n", "공고", false, item, DAY, DAY.plusDays(3));
+        var events = NoticeScheduleService.toEvents("n", "공고", false, item, DAY, DAY.plusDays(3), false);
         assertThat(events).extracting(NoticeScheduleResponse.Event::point).containsExactly("START", "END");
         assertThat(events.getFirst().time()).isNull();
         assertThat(events.getLast().time()).isEqualTo("17:00");
-        assertThat(NoticeScheduleService.toEvents("n", "공고", false, item, DAY.plusDays(1), DAY.plusDays(2)))
+        assertThat(NoticeScheduleService.toEvents("n", "공고", false, item, DAY.plusDays(1), DAY.plusDays(2), false))
             .isEmpty();
     }
 
@@ -72,7 +72,7 @@ class NoticeScheduleServiceTest {
     void overlappingOptionKeepsRealEndpointsOfSpanningPeriods() {
         var item = new ScheduleItem("s1", "APPLY", null, null, "FIXED", DAY.minusDays(40), LocalTime.of(10, 0),
             DAY.plusDays(40), null, "신청기간");
-        assertThat(NoticeScheduleService.toEvents("n", "공고", false, item, DAY, DAY.plusDays(3))).isEmpty();
+        assertThat(NoticeScheduleService.toEvents("n", "공고", false, item, DAY, DAY.plusDays(3), false)).isEmpty();
         var events = NoticeScheduleService.toEvents("n", "공고", false, item, DAY, DAY.plusDays(3), true);
         assertThat(events).extracting(NoticeScheduleResponse.Event::point).containsExactly("START", "END");
         assertThat(events).extracting(NoticeScheduleResponse.Event::date)
@@ -88,14 +88,14 @@ class NoticeScheduleServiceTest {
     @Test
     void singleDayAndUncertainDatesKeepTheirMeaning() {
         var fixed = new ScheduleItem("s1", "ANNOUNCE", null, null, "FIXED", DAY, null, null, null, "발표");
-        assertThat(NoticeScheduleService.toEvents("n", "공고", true, fixed, DAY, DAY)).singleElement()
+        assertThat(NoticeScheduleService.toEvents("n", "공고", true, fixed, DAY, DAY, false)).singleElement()
             .satisfies(event -> {
                 assertThat(event.point()).isNull();
                 assertThat(event.isMyApplication()).isTrue();
             });
         for (String state : List.of("TBD", "INDIVIDUAL_NOTICE")) {
             var uncertain = new ScheduleItem("s1", "ANNOUNCE", null, null, state, DAY, null, null, null, "발표");
-            assertThat(NoticeScheduleService.toEvents("n", "공고", true, uncertain, DAY, DAY)).isEmpty();
+            assertThat(NoticeScheduleService.toEvents("n", "공고", true, uncertain, DAY, DAY, false)).isEmpty();
         }
     }
 

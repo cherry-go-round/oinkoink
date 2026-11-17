@@ -17,12 +17,12 @@ import com.oinkoink.global.response.ApiResponse;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class DocumentListExceptionHandler {
     @ExceptionHandler(ApplicationNotFoundException.class)
-    public ResponseEntity<ApiResponse<Void>> handleApplicationNotFound(ApplicationNotFoundException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleApplicationNotFound() {
         return failure("APPLICATION_NOT_FOUND", "신청 기록이 없습니다.");
     }
 
     @ExceptionHandler(DocumentRequirementNotFoundException.class)
-    public ResponseEntity<ApiResponse<Void>> handleRequirementNotFound(DocumentRequirementNotFoundException exception) {
+    public ResponseEntity<ApiResponse<Void>> handleRequirementNotFound() {
         return failure("DOCUMENT_REQUIREMENT_NOT_FOUND", "서류 요건이 없습니다.");
     }
 

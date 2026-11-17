@@ -1,7 +1,7 @@
 """LH 임대 공고 API(공공데이터포털)와 LH 첨부 서버 호출. 응답을 해석하지 않고 돌려준다.
 
-- 목록: 기간은 `PAN_ST_DT`·`PAN_ED_DT`(YYYYMMDD). 예전 PoC의 `PAN_NT_ST_DT`·`CLSG_DT`는 API가
-  무시한다(10/27 확인). 세부 유형(`AIS_TP_CD`) 거르기도 무시되어 받은 뒤 거른다.
+- 목록: 기간은 `PAN_ST_DT`·`PAN_ED_DT`(YYYYMMDD). `PAN_NT_ST_DT`·`CLSG_DT`는 API가
+  무시한다. 세부 유형(`AIS_TP_CD`) 거르기도 무시되어 받은 뒤 거른다.
 - 재시도: 429·5xx·타임아웃·연결 오류만, 최대 `lh_max_attempts`번(지수 대기). 4xx는 바로 실패.
 - 요청 사이에 `lh_request_interval_seconds`만큼 쉰다(기관 서버 부담, 172).
 - 인증키는 쿼리 `serviceKey`로만 보내고, 예외·기록에 남는 URL에서는 지운다.
@@ -68,6 +68,7 @@ class LHNoticeClient:
         self._key = unquote(key) if "%" in key else key
         self.list_url = settings.lh_list_url
         self.detail_url = settings.lh_detail_url
+        self.supply_url = settings.lh_supply_url
         self._interval = settings.lh_request_interval_seconds
         self._max_attempts = settings.lh_max_attempts
         self._wait_multiplier = wait_multiplier
@@ -108,6 +109,10 @@ class LHNoticeClient:
     def fetch_notice_detail(self, params: Mapping[str, str]) -> list[dict[str, Any]]:
         """공고 상세 응답 원값(블록 목록). `params`는 목록 행의 식별 코드들이다."""
         return self._get_json(self.detail_url, dict(params))
+
+    def fetch_notice_supply(self, params: Mapping[str, str]) -> list[dict[str, Any]]:
+        """공고 공급정보 응답 원값(블록 목록, 783). 요청 값은 상세와 같다."""
+        return self._get_json(self.supply_url, dict(params))
 
     def fetch_attachment(self, url: str) -> bytes:
         """첨부 주소(API가 준 `lhFile.do`, 이미지 뷰어·이미지 경로)의 바이트."""

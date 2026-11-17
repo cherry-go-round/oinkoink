@@ -42,7 +42,7 @@ public class MultipleApplicationGuidanceService {
     public Map<Long, Item> findNotices(long memberId, Set<Long> ids) {
         return matchRecords(memberId, ids).items().stream()
             .collect(Collectors.toMap(item -> Long.valueOf(item.applicationId()), Function.identity(),
-                (first, next) -> first));
+                (first, _) -> first));
     }
 
     private MultipleApplicationGuidanceResponse matchRecords(long memberId, Set<Long> ids) {

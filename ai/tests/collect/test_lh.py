@@ -1,16 +1,23 @@
 """LH 어댑터 + 공통 흐름을 녹화 응답(tests/fixtures/lh)으로 시험한다."""
 
 import json
+from dataclasses import replace
 from datetime import date
 
 import httpx2
 
 from oinkoink_ai.collect import LHCollector, LHNoticeClient, collect_notices
-from oinkoink_ai.collect.models import AttachmentUse, ComplexInfo
-from oinkoink_ai.schema.codes import CollectStatus, DocumentKind, FileFormat
+from oinkoink_ai.collect.lh import attach_complex_rows
+from oinkoink_ai.collect.models import (
+    AttachmentUse,
+    ComplexInfo,
+    ListedNotice,
+    SourceResponseKind,
+)
+from oinkoink_ai.schema.codes import Agency, CollectStatus, DocumentKind, FileFormat
 from oinkoink_ai.store.object_store import MemoryObjectStore
 
-from .conftest import FAKE_KEY, HTML, FakeLH
+from .conftest import FAKE_KEY, FIXTURES, HTML, FakeLH
 
 
 def _collect(make_settings, fake_lh: FakeLH, store: MemoryObjectStore | None = None):
@@ -162,7 +169,7 @@ def test_complexes_from_both_field_names(make_settings, fake_lh: FakeLH) -> None
     by_id = {n.source_notice_id: n.complexes for n in result.notices}
 
     # 분양전환형(060): 주소가 동까지만이고 도로명은 상세 칸
-    assert by_id["0000061190"] == [
+    assert [replace(c, source_row={}) for c in by_id["0000061190"]] == [
         ComplexInfo(
             name="구리갈매(09,보금4) S1",
             address="경기도 구리시 갈매동",
@@ -185,3 +192,134 @@ def test_result_json_has_complexes(make_settings, fake_lh: FakeLH) -> None:
     notices = result.to_json_dict()["notices"]
 
     assert notices[0]["complexes"][0]["address"] == "경기도 구리시 갈매동"
+
+
+def _fetch_recorded_detail(make_settings, fake_lh: FakeLH, notice_id: str):
+    """녹화한 상세·공급 응답(783)으로 상세 한 건을 받는다. 목록 행은 상세 `dsSch`로 만든다."""
+    blocks = json.loads((FIXTURES / f"detail_{notice_id}.json").read_text(encoding="utf-8"))
+    listing = next(row for block in blocks for row in block.get("dsSch", []) or [])
+    client = LHNoticeClient(
+        make_settings(),
+        http_client=httpx2.Client(transport=httpx2.MockTransport(fake_lh)),
+        sleep=lambda _: None,
+    )
+    with client:
+        listed = ListedNotice(Agency.LH, notice_id, "", None, None, listing=listing)
+        return LHCollector(client).fetch_detail(listed)
+
+
+def test_multi_complex_links_images_schedules_house_types(make_settings, fake_lh: FakeLH) -> None:
+    """동탄 행복주택(단지 8곳): 단지명으로 이미지·일정·공급 행이 모두 단지에 붙는다(783)."""
+    detail = _fetch_recorded_detail(make_settings, fake_lh, "2015122300020958")
+
+    names = [c.name for c in detail.complexes]
+    assert len(names) == 8 and "화성동탄2 A4-1블록 행복주택" in names
+    assert sum(len(c.house_types) for c in detail.complexes) == 51
+    images = [a for a in detail.attachments if a.use is AttachmentUse.DISPLAY]
+    assert len(images) == 42 and all(a.complex_name in names for a in images)
+    assert all(len(c.schedules) == 1 for c in detail.complexes)
+
+    a41 = next(c for c in detail.complexes if c.name == "화성동탄2 A4-1블록 행복주택")
+    assert len(a41.house_types) == 15
+    first = detail.complexes[0].house_types[0]
+    assert (first.house_type, first.exclusive_area, first.supply_area) == (
+        "21A/21A-1 (고령자-주거약자용)",
+        21.92,
+        33.6529,
+    )
+    assert (first.total_household_count, first.supply_household_count) == (58, 9)
+    # 행복주택 금액은 "공고문 참조"라 숫자가 아니다
+    assert (first.deposit_amount, first.monthly_rent) == (None, None)
+    schedule = a41.schedules[0]
+    assert (schedule.application_start, schedule.winner_announcement) == (
+        date(2026, 11, 10),
+        date(2026, 12, 9),
+    )
+    assert a41.source_row["DDO_AR"] == "16.3~44.98"
+    assert set(detail.source_responses) == {
+        SourceResponseKind.LH_DETAIL,
+        SourceResponseKind.LH_SUPPLY,
+    }
+
+
+def test_conversion_type_field_names(make_settings, fake_lh: FakeLH) -> None:
+    """분양전환형(060): 공급 `dsList02`·`BZDT_NM`, 이미지 라벨 `SL_PAN_AHFL_DS_CD_NM`, 금액 숫자."""
+    detail = _fetch_recorded_detail(make_settings, fake_lh, "0000061206")
+
+    assert len(detail.complexes) == 5
+    assert sum(len(c.house_types) for c in detail.complexes) == 13
+    house = detail.complexes[0].house_types[0]
+    assert (house.house_type, house.exclusive_area) == ("74.9300A", 74.93)
+    assert (house.deposit_amount, house.monthly_rent, house.supply_household_count) == (
+        53757000,
+        543070,
+        None,
+    )
+    images = [a for a in detail.attachments if a.use is AttachmentUse.DISPLAY]
+    assert images and all(a.category_label and a.complex_name for a in images)
+    # 060 일정은 단지명 없이 공고에 한 줄이다. 공고 전체 일정이라 모든 단지에 붙인다
+    assert all(
+        [s.winner_announcement for s in c.schedules] == [date(2026, 11, 23)]
+        for c in detail.complexes
+    )
+
+
+def test_purchase_rental_house_rows_stay_in_source(make_settings, fake_lh: FakeLH) -> None:
+    """매입임대: 단지 블록이 없고 공급 행은 주택(호수) 단위라 주택형으로 만들지 않는다."""
+    detail = _fetch_recorded_detail(make_settings, fake_lh, "2015122300020972")
+
+    assert detail.complexes == []
+    supply = detail.source_responses[SourceResponseKind.LH_SUPPLY]
+    rows = [row for block in supply for row in block.get("dsList01", []) or []]
+    assert len(rows) == 52 and "HO_NO" in rows[0]
+
+
+def test_supply_failure_keeps_collecting(make_settings, fake_lh: FakeLH) -> None:
+    """공급정보가 거절돼도(활용신청 전 키 403) 공고 수집은 계속하고 공급 행만 비운다."""
+    result = _collect(make_settings, fake_lh)
+
+    yangsan = next(n for n in result.notices if n.source_notice_id == "2015122300020909")
+    assert [c.house_types for c in yangsan.complexes] == [[], []]
+    assert set(yangsan.source_responses) == {SourceResponseKind.LH_DETAIL}
+    assert yangsan.collect_status is CollectStatus.COMPLETE
+
+
+def _complex(name: str) -> ComplexInfo:
+    return ComplexInfo(name, "", "", "", "")
+
+
+def _supply_row(name: str, house_type: str) -> dict[str, str]:
+    return {"SBD_LGO_NM": name, "HTY_NNA": house_type, "DDO_AR": "16.3"}
+
+
+def test_single_complex_takes_supply_rows_with_other_name() -> None:
+    """단지가 하나면 공급 행의 단지명이 달라도 그 단지 것이다(064 「…(신혼희망타운)」)."""
+    linked = attach_complex_rows(
+        [_complex("인천검단 A3블록 신혼희망타운")],
+        [],
+        [_supply_row("인천검단 A3블록 행복주택(신혼희망타운)", "55")],
+    )
+
+    assert [h.house_type for h in linked[0].house_types] == ["55"]
+
+
+def test_duplicated_complex_name_links_first_only() -> None:
+    """같은 단지명이 두 줄이면(061 제천장락1) 주택형을 첫 단지에만 붙인다."""
+    linked = attach_complex_rows(
+        [_complex("제천장락1"), _complex("제천장락1"), _complex("다른단지")],
+        [{"PZWR_ANC_DT": "2026.12.09"}],
+        [_supply_row("제천장락1", "49"), _supply_row("다른단지", "26")],
+    )
+
+    assert [len(c.house_types) for c in linked] == [1, 0, 1]
+    # 단지명 없는 일정은 모든 단지에 붙는다
+    assert [len(c.schedules) for c in linked] == [1, 1, 1]
+
+
+def test_purchase_house_rows_are_not_house_types() -> None:
+    """주택형 칸이 없는 주택 행(매입·전세)은 주택형으로 만들지 않는다."""
+    linked = attach_complex_rows(
+        [_complex("가")], [], [{"SBD_LGO_NM": "가", "HO_NO": "506호", "DDO_AR": "17.35"}]
+    )
+
+    assert linked[0].house_types == []

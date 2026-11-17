@@ -20,7 +20,7 @@ import com.oinkoink.domain.member.profile.infrastructure.file.QuestionCatalogFil
 
 /**
  * 프로필 루트가 엮는 변경 규칙(-675, ADR 0028): 온보딩 인원·자녀 목록에 사람 맞추기, 추가 질문 답과 출처 키, 세대원 카드.
- * 단계 안의 검사와 후속 질문 계산은 {@link OnboardingProfileTest}가 본다.
+ * 단계 안의 검사와 후속 질문 계산은 {@code OnboardingProfileTest}가 본다.
  */
 class ProfileTest {
 
@@ -67,7 +67,7 @@ class ProfileTest {
                 ChildProfile.of(LocalDate.of(2024, 4, 4), true, TODAY)), TODAY);
 
         assertThat(updated.getPersons()).hasSize(2);
-        ProfilePerson first = updated.getPersons().get(0);
+        ProfilePerson first = updated.getPersons().getFirst();
         assertThat(first.personId()).as("생년월일이 같은 자녀는 행을 남긴다").isEqualTo(21L);
         assertThat(first.getAnswer("is_resident_together")).isEqualTo(ProfileAnswer.answered(false));
         ProfilePerson second = updated.getPersons().get(1);
@@ -96,12 +96,12 @@ class ProfileTest {
         Profile notAdopted = adopted.answerQuestion(question, false, 31L,
             Map.of(IS_ADOPTED, ProfileAnswer.answered(false)), TODAY);
 
-        ProfilePerson answered = adopted.getPersons().get(0);
+        ProfilePerson answered = adopted.getPersons().getFirst();
         assertThat(answered.getAnswer("is_adopted")).isEqualTo(ProfileAnswer.answered(true));
         assertThat(answered.noticeAnsweredKeys()).containsExactly(IS_ADOPTED);
         assertThat(adopted.getPersons().get(1)).as("다른 자녀는 그대로").isEqualTo(stored.getPersons().get(1));
         assertThat(adopted.findChangedAnswers(stored)).as("본인 칸은 바뀌지 않는다").isEmpty();
-        assertThat(notAdopted.getPersons().get(0).getAnswer("adoption_date").state())
+        assertThat(notAdopted.getPersons().getFirst().getAnswer("adoption_date").state())
             .as("앞 칸이 아니요면 뒤 칸은 해당 없음").isEqualTo(AnswerState.NOT_APPLICABLE);
     }
 

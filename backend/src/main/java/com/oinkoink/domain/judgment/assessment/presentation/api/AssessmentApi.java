@@ -176,13 +176,13 @@ public interface AssessmentApi {
             description = "근거 대상 종류 CONDITION·POST_APPLY_CONDITION·RANK·POINTS_ITEM",
             example = "CONDITION"
         )
-        @RequestParam(name = "subjectType", required = false)
+        @RequestParam(name = "subjectType")
         @Nullable String subjectType,
         @Parameter(
             description = "근거 대상 ID. RANK는 생략",
             example = "R-M08-09"
         )
-        @RequestParam(name = "subjectId", required = false)
+        @RequestParam(name = "subjectId")
         @Pattern(regexp = "^[A-Za-z0-9_.-]{1,128}$")
         @Nullable String subjectId
     );

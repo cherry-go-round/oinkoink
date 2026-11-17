@@ -1,0 +1,183 @@
+{
+  "case_id": "LHH-19",
+  "product_key": "LH|HAPPY|행복주택",
+  "notice_version_id": "NV-LH-2015122300020963-1",
+  "judge_date": "2026-11-10",
+  "title": "포항: 혼인 12년, 자녀 2015년생(11세) → 신혼부부 아님 (함정), 통합공임 일반으로 지원 가능",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1990-05-05",
+      "residence_sido": "경상북도",
+      "residence_sigungu": "경상북도 포항시",
+      "is_household_head": true,
+      "has_children": true,
+      "owns_house": false,
+      "applicant_monthly_income": 3500000,
+      "applicant_total_assets": 50000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_university_student": false,
+      "is_job_seeker": false,
+      "is_married_or_engaged": true,
+      "is_engaged": false,
+      "marriage_date": "2014-04-01",
+      "spouse_has_income": false,
+      "spouse_monthly_income": 0,
+      "spouse_residence_sigungu": "경상북도 포항시",
+      "spouse_workplace_sigungu": "경상북도 포항시",
+      "has_co_registered_members": true,
+      "co_registered_relations": [
+        "SPOUSE",
+        "CHILD"
+      ],
+      "co_registered_counts": {},
+      "household_member_owns_house": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "has_subscription_account": true,
+      "subscription_payment_count": 24,
+      "workplace_sido": "경상북도",
+      "workplace_sigungu": "경상북도 포항시",
+      "last_school_type": "UNIVERSITY"
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "SPOUSE",
+        "facts": {
+          "birth_date": "1994-02-02",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 30000000,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      },
+      {
+        "member_id": "M2",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2015-06-10",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0,
+          "is_adopted": false
+        },
+        "unknown_fields": [],
+        "not_applicable_fields": [
+          "adoption_date"
+        ]
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "graduation_date",
+      "university_school_type"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "YOUTH",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "NEWLYWED",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "ELDERLY",
+        "supply_class": null,
+        "result": "INELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      },
+      {
+        "applicant_type": "OTHER",
+        "supply_class": null,
+        "result": "NEEDS_INPUT",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": null
+      },
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "금회 모집은 입주자격 완화: 청년·신혼부부·한부모·고령자·산단근로자는 소득·총자산 요건 배제, 자동차가액만 본다. 판단기준일은 신청접수일",
+      "pages": [
+        "공고문 p.2 입주자격",
+        "공고문 p.3 입주자격 완화요건"
+      ]
+    },
+    {
+      "condition": "신혼부부는 혼인기간 10년 이내이거나 9세 이하 자녀가 있어야 함. 2014.4.1. 혼인(12년), 자녀 2015.6.10.생(11세)이라 둘 다 아님",
+      "pages": [
+        "공고문 p.11 4-2. ②"
+      ]
+    },
+    {
+      "condition": "청년은 혼인 중이 아닐 것",
+      "pages": [
+        "공고문 p.10 4-1. 청년 계층 ②"
+      ]
+    },
+    {
+      "condition": "고령자는 신청일 현재 65세 이상",
+      "pages": [
+        "공고문 p.13 4-3. 고령자"
+      ]
+    },
+    {
+      "condition": "산업단지근로자: 포항시·연접지역(경주·영천·청송·영덕) 산업단지 입주기업 등에 근무 중이어야 함. 사례에 근무지 산업단지 여부가 없어 판정할 수 없음",
+      "pages": [
+        "공고문 p.14 4-4. 산업단지근로자 ①"
+      ]
+    },
+    {
+      "condition": "통합공공임대 일반공급대상자: 3인 소득 350만 ≤ 기준 중위소득 150% 8,038,554원, 총자산 8천만 ≤ 3억4,500만, 자동차 0, 무주택세대구성원",
+      "pages": [
+        "공고문 p.2 ⑤ 통합공공임대 일반공급대상자",
+        "공고문 p.15 4-5."
+      ]
+    }
+  ],
+  "trap": "WRONG_ELIGIBLE"
+}

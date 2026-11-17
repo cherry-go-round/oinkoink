@@ -11,6 +11,7 @@ import pytest
 from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.floor_plan import FloorPlanRef, FloorPlanSearch, FloorPlanSource, FloorPlanTarget
 from oinkoink_ai.schema.codes import Agency, DocumentKind, FileFormat
+from oinkoink_ai.store.complex_links import ComplexLinkSummary
 from oinkoink_ai.store.floor_plan_store import StoredFloorPlan
 from oinkoink_ai.worker import batch, floor_plans
 
@@ -64,6 +65,11 @@ def _patch_store(monkeypatch: pytest.MonkeyPatch, *, existing: int = 0) -> list[
         return len(documents)
 
     monkeypatch.setattr(floor_plans, "add_notice_documents", _add)
+
+    def _keys(conn: object, version: str) -> ComplexLinkSummary:
+        return ComplexLinkSummary(version, floor_plans=Counter(KEYED=1, UNMATCHED=2))
+
+    monkeypatch.setattr(floor_plans, "save_floor_plan_keys", _keys)
     return added
 
 
@@ -92,8 +98,29 @@ def test_update_downloads_images_and_adds_documents(monkeypatch: pytest.MonkeyPa
         assert document.s3_key is None and document.content_hash is None
         assert document.document_id.startswith("DOC-URL-")
     assert counts == Counter(
-        added=3, downloaded=1, download_failed=2, complexes=2, complexes_matched=1, errors=1
+        added=3,
+        downloaded=1,
+        download_failed=2,
+        complexes=2,
+        complexes_matched=1,
+        errors=1,
+        keyed=1,  # 더한 뒤 주택형 키를 채운다(799)
     )
+
+
+def test_update_keeps_floor_plans_when_keys_fail(monkeypatch: pytest.MonkeyPatch) -> None:
+    added = _patch_store(monkeypatch)
+
+    def _fail(conn: object, version: str) -> None:
+        raise RuntimeError("DB 끊김")
+
+    monkeypatch.setattr(floor_plans, "save_floor_plan_keys", _fail)
+
+    counts = floor_plans.update_notice_floor_plans(
+        _fake_connect, FakeStore(), FakeClient(), FakeFinder([GOOD]), "NV-LH-1-1"
+    )
+
+    assert len(added) == 1 and counts["added"] == 1 and counts["keyed"] == 0
 
 
 def test_update_skips_version_with_floor_plans(monkeypatch: pytest.MonkeyPatch) -> None:

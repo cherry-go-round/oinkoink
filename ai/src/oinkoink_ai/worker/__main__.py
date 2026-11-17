@@ -1,6 +1,6 @@
 """ai-worker 진입점. `python -m oinkoink_ai.worker [serve | run-local …]`.
 
-- `serve`(기본): 계속 떠 있으면서 몇십 초마다 대기 배치(batch_job)를 하나씩 가져간다(10/29 B안).
+- `serve`(기본): 계속 떠 있으면서 몇십 초마다 대기 배치(batch_job)를 하나씩 가져간다.
   가져간 배치는 `batch.run_batch`가 수집 → 상품 분류 → 공고별 run_notice로 돈다(294). 배치가
   예상하지 못한 예외로 끝나면 그 배치를 FAILED로 닫는다(RUNNING으로 남기지 않는다).
   시작할 때 필요한 환경 변수가 비었거나 DB에 붙지 못하면 0이 아닌 코드로 끝난다(배포가 실패로
@@ -25,7 +25,8 @@
   받는다(499 개발셋 표본).
 - `fill-complexes --from … --to …`: 이미 저장한 LH 공고의 단지 위치를 채운다(505). 그 기간의 LH
   목록·상세를 다시 받아 DB에 있는 게시글만 단지 목록을 꺼내고, 위치·주변 시설을 찾아 저장한다.
-  배치는 저장한 공고를 다시 받지 않아서, 505 전에 저장한 공고는 이 명령으로 채운다.
+  배치는 저장한 공고를 다시 받지 않아서, 505 전에 저장한 공고는 이 명령으로 채운다. LH는
+  공급정보도 함께 받아 단지 주택형·단지별 일정·응답 원본과 단지 이미지의 단지명을 채운다(783).
   `--agency GH [--ids NV…]`는 저장한 GH 공고의 상세 화면을 다시 받아 지구를, `--agency SH`는
   SH주택정보에서 모집단위의 단지를 찾아 채운다(507). SH는 단지 행이 이미 있으면 건너뛴다.
 - `fill-floor-plans [--agency LH|SH|GH] [--ids NV…]`: 이미 저장한 공고(현재 버전)에 주택형별
@@ -50,6 +51,10 @@
   채운다. 재생 결과가 공개 차수와 같을 때만 올린다(500).
 - `reextract-docs --ids NV,… [--apply]`: 서류 묶음만 GMS로 다시 부르고 나머지 객체는 공개 차수
   그대로 둔다(652). 처리 기록이 없어도 된다. `--apply`가 없으면 서류 묶음·어림 크레딧만 낸다.
+- `link-complexes [--ids NV…] [--apply]`: LH 공고 공개 차수의 모집단위·배정·임대조건을
+  공고 단지·공급 주택형에 잇는다(784). 기본은 맞춘 수만 세고, `--apply`면 연결 행을 저장한다.
+  `--ids`가 없으면 LH 현재 공고 버전 전부다. 공급 주택형은 `fill-complexes`가 채운다. SH·GH 공고도
+  `--ids`로 주면 모집단위만 단지에 잇는다(814).
 """
 
 from __future__ import annotations
@@ -82,6 +87,7 @@ from oinkoink_ai.collect import (
     SHNoticeClient,
     collect_notices,
 )
+from oinkoink_ai.collect.base import redact_url
 from oinkoink_ai.collect.gh import parse_gh_complexes
 from oinkoink_ai.collect.sh import DEFAULT_SUPPLY_TYPES
 from oinkoink_ai.core.config import Settings, get_settings
@@ -102,7 +108,11 @@ from oinkoink_ai.schema.codes import (
     LegalType,
     SupplyFrame,
 )
-from oinkoink_ai.store.complex_store import list_current_notice_versions
+from oinkoink_ai.store.complex_links import save_complex_links
+from oinkoink_ai.store.complex_store import (
+    list_current_notice_versions,
+    update_image_complex_names,
+)
 from oinkoink_ai.store.db import open_connection
 from oinkoink_ai.store.floor_plan_store import find_floor_plan_target
 from oinkoink_ai.store.jobs import (
@@ -117,6 +127,7 @@ from oinkoink_ai.store.notice_store import (
     save_notice_revision,
 )
 from oinkoink_ai.store.object_store import FileObjectStore, ObjectStore, S3ObjectStore
+from oinkoink_ai.store.source_response_store import save_source_responses
 from oinkoink_ai.worker.batch import BatchLimits, FloorPlanUpdate, run_batch
 from oinkoink_ai.worker.complexes import (
     refresh_nearby,
@@ -377,12 +388,70 @@ def run_fill_complexes(settings: Settings, start: date, end: date, connect: Conn
             len(listings),
         )
         filled = 0
+        images = 0
         for listed in listings:
             detail = collector.fetch_detail(listed)
             version_id = saved[listed.source_notice_id]
             update_notice_complexes(lambda: connect(settings), geo, version_id, detail.complexes)
+            names = {
+                redact_url(ref.source_url): ref.complex_name
+                for ref in detail.attachments
+                if ref.complex_name
+            }
+            with connect(settings) as conn:
+                save_source_responses(conn, version_id, detail.source_responses)
+                images += update_image_complex_names(conn, version_id, names)
             filled += 1 if detail.complexes else 0
-    logger.info("fill-complexes: 단지가 있는 공고 %d건", filled)
+    logger.info("fill-complexes: 단지가 있는 공고 %d건, 단지명을 채운 이미지 %d건", filled, images)
+    return 0
+
+
+def run_link_complexes(
+    settings: Settings, connect: Connect, ids: Sequence[str], *, apply: bool
+) -> int:
+    """공고 공개 차수를 단지·공급 주택형에 잇는다(784, SH·GH는 모집단위만 814). `apply`가 아니면
+    세기만 한다. `ids`가 없으면 LH 현재 공고 버전 전부다.
+    """
+    with connect(settings) as conn:
+        targets = list(ids) or list(list_current_notice_versions(conn, Agency.LH).values())
+    units: Counter[str] = Counter()
+    house_types: Counter[str] = Counter()
+    linked = 0
+    keys_filled = 0
+    floor_plans: Counter[str] = Counter()
+    floor_plan_keys = 0
+    for version_id in targets:
+        with connect(settings) as conn:
+            if not apply:
+                conn.read_only = True
+            summary = save_complex_links(conn, version_id, apply=apply)
+        if summary is None:
+            continue
+        linked += 1
+        units.update(summary.units)
+        house_types.update(summary.house_types)
+        keys_filled += summary.keys_filled
+        floor_plans.update(summary.floor_plans)
+        floor_plan_keys += len(summary.floor_plan_keys)
+        logger.info(
+            "link-complexes %s: 모집단위 %s, 주택형 %s, 평면도 %s",
+            version_id,
+            dict(summary.units),
+            dict(summary.house_types),
+            dict(summary.floor_plans),
+        )
+    logger.info(
+        "link-complexes%s: 공고 %d/%d, 모집단위 %s, 주택형 %s, 키를 고친 주택형 행 %d,"
+        " 평면도 %s(키가 바뀐 평면도 %d)",
+        "" if apply else "(세기만)",
+        linked,
+        len(targets),
+        dict(units),
+        dict(house_types),
+        keys_filled,
+        dict(floor_plans),
+        floor_plan_keys,
+    )
     return 0
 
 
@@ -760,6 +829,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     docs.add_argument("--ids", required=True, help="공고 버전 id(쉼표)")
     docs.add_argument("--apply", action="store_true", help="GMS를 부르고 새 차수를 저장·공개한다")
     docs.add_argument("--credit-limit", type=int, default=20000, help="공고당 크레딧 상한")
+    links = commands.add_parser(
+        "link-complexes", help="모집단위·주택형을 공고 단지에 잇기(784). 기본은 수만 센다"
+    )
+    links.add_argument(
+        "--ids", default="", help="이 공고 버전 id(쉼표)만(SH·GH 포함). 없으면 LH 현재 버전 전부"
+    )
+    links.add_argument("--apply", action="store_true", help="연결 행을 저장한다")
     backfill = commands.add_parser("reextract-backfill", help="로컬 처리 기록을 공개 차수에 채우기")
     backfill.add_argument("notice_version_id")
     backfill.add_argument("--records", type=Path, required=True, help="처리 기록 폴더(llm/)")
@@ -836,6 +912,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             [i.strip() for i in args.ids.split(",") if i.strip()],
             apply=args.apply,
             credit_limit=args.credit_limit,
+        )
+    if args.command == "link-complexes":
+        return run_link_complexes(
+            settings,
+            open_connection,
+            [i.strip() for i in args.ids.split(",") if i.strip()],
+            apply=args.apply,
         )
     if args.command == "reextract-backfill":
         return run_reextract_backfill(

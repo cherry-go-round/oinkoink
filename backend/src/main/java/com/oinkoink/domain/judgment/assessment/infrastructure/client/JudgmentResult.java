@@ -8,6 +8,7 @@ package com.oinkoink.domain.judgment.assessment.infrastructure.client;
  *
  * @param <T> 성공 응답 타입(상세 응답 또는 묶음 응답의 공고 한 건)
  */
+@SuppressWarnings("unused") // 성공·실패 결과의 공통 제네릭 타입을 유지한다.
 public sealed interface JudgmentResult<T> {
 
     record Success<T>(T response) implements JudgmentResult<T> {

@@ -69,6 +69,7 @@ public class AssessmentRecord {
     private OffsetDateTime assessedAt;
 
     /** DB 생성 칼럼(assessed_at의 서울 날짜). 저장 직후 DB에서 다시 읽어 채운다 */
+    @SuppressWarnings("unused")
     @Generated
     @Column(insertable = false, updatable = false)
     private LocalDate assessedOnKst;
@@ -141,6 +142,7 @@ public class AssessmentRecord {
         return rankResultsJson;
     }
 
+    @SuppressWarnings("unused")
     public String getScoreResultsJson() {
         return scoreResultsJson;
     }

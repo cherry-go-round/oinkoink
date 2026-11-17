@@ -24,6 +24,7 @@ public class TestcontainersConfiguration {
         @Value("${oinkoink.test.postgres.database}") String database,
         @Value("${oinkoink.test.postgres.username}") String username,
         @Value("${oinkoink.test.postgres.password}") String password) {
+        //noinspection resource
         return new PostgreSQLContainer(image)
             .withDatabaseName(database)
             .withUsername(username)

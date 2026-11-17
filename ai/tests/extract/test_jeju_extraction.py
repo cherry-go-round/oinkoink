@@ -1,6 +1,6 @@
 """제주 청년매입 자격 절의 실제 GMS 출력으로 변환·재추출 경로를 다시 돈다(226 완료 기준 2).
 
-출력: fixtures/llm_outputs/jeju-youth-purchase-B*.json (10/28 Sonnet 5.5 호출, 시도별 응답 그대로).
+출력: fixtures/llm_outputs/jeju-youth-purchase-B*.json (Sonnet 5.5 호출, 시도별 응답 그대로).
 가짜 LLM이 기록된 응답을 차례로 돌려준다. 크레딧이 들지 않는다.
 """
 

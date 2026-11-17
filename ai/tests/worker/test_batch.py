@@ -41,6 +41,7 @@ from oinkoink_ai.schema.codes import (
     PostStatus,
     SupplyFrame,
 )
+from oinkoink_ai.schema.models import Document
 from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.collect_store import (
     RecheckNotice,
@@ -48,6 +49,7 @@ from oinkoink_ai.store.collect_store import (
     SupplyTypeMapping,
     list_recheck_notices,
 )
+from oinkoink_ai.store.floor_plan_store import FLOOR_PLAN_LABEL
 from oinkoink_ai.store.jobs import (
     BatchJob,
     BatchJobKind,
@@ -55,7 +57,11 @@ from oinkoink_ai.store.jobs import (
     create_batch_job,
     start_next_batch_job,
 )
-from oinkoink_ai.store.notice_store import NoticeRevisionNotFoundError, get_extraction_result
+from oinkoink_ai.store.notice_store import (
+    NoticeRevisionNotFoundError,
+    add_notice_documents,
+    get_extraction_result,
+)
 from oinkoink_ai.store.object_store import MemoryObjectStore
 from oinkoink_ai.worker import batch
 from oinkoink_ai.worker.batch import BatchLimits, build_notice_source, run_batch
@@ -646,7 +652,7 @@ def _agency_collectors(count: int) -> list[FakeLHCollector]:
 
 
 def test_each_agency_gets_max_notices(fake_store, monkeypatch) -> None:
-    # 서버(11/05~11/07): 상한 1에 LH 후보 40건쯤 → LH 1건만 처리하고 SH·GH는 버려졌다
+    # 서버에서 있었던 일: 상한 1에 LH 후보 40건쯤 → LH 1건만 처리하고 SH·GH는 버려졌다
     calls = []
 
     def fake_run_notice(source, deps):
@@ -1115,6 +1121,40 @@ def test_recheck_ignores_attachment_with_same_content(conn, monkeypatch) -> None
     assert looked["rechecked"] == 1 and "recollected" not in looked
 
 
+@pytest.mark.db
+def test_recheck_ignores_floor_plan_rows(conn) -> None:
+    """실제 DB(792): 다른 화면에서 붙인 평면도 행(623)은 게시글 첨부가 아니라 다시 보기에서 빠진
+    첨부로 보지 않는다. 진짜로 빠진 첨부는 그대로 새 버전이 된다."""
+    gh = ListedNotice(
+        Agency.GH, GH_ID, "화성동탄2 행복주택 입주자 모집공고", GH_URL, date(2026, 10, 20),
+        {"bizTyNm": "행복주택", "pbancNo": GH_ID},
+    )  # fmt: skip
+    _run_db_batch(conn, FakeLHCollector([gh], {GH_ID: JEJU_ATTACHMENTS}, agency=Agency.GH), "G-1")
+    version_id = f"NV-GH-{GH_ID}-1"
+    plan = Document(
+        document_id="DOC-URL-floorplan49a",
+        notice_version_id=version_id,
+        document_kind=DocumentKind.OTHER,
+        file_format=FileFormat.OTHER,
+        source_label="평면도 49A",
+        source_category_label=FLOOR_PLAN_LABEL,
+        source_url="https://gh/complex/image/49A",
+        collected_at=datetime(2026, 10, 21, tzinfo=UTC),
+    )
+    assert add_notice_documents(conn, version_id, [plan]) == 1
+
+    recheck_day = date(2026, 9, 1)
+    [target] = list_recheck_notices(conn, Agency.GH, recheck_day, 20)
+    assert target.document_urls == {ref.source_url for ref in JEJU_ATTACHMENTS}
+    same = FakeLHCollector([], {GH_ID: JEJU_ATTACHMENTS}, agency=Agency.GH)
+    looked = _run_db_batch(conn, same, "G-2", recheck_day)
+    assert looked["rechecked"] == 1 and "recollected" not in looked
+
+    removed = FakeLHCollector([], {GH_ID: JEJU_ATTACHMENTS[:-1]}, agency=Agency.GH)
+    fixed = _run_db_batch(conn, removed, "G-3", recheck_day)
+    assert fixed["recollected"] == 1
+
+
 def test_saved_notice_complexes_are_located(fake_store, monkeypatch) -> None:
     calls = []
 
@@ -1163,12 +1203,16 @@ def test_house_buildings_need_geo_client(fake_store, monkeypatch) -> None:
 @pytest.mark.parametrize(
     ("sh_found", "expected_calls"),
     [
-        (Counter({"buildings": 3, "located": 3}), ["sh"]),
+        (Counter({"buildings": 3, "located": 3}), ["sh", "links"]),  # SH 단지를 넣으면 잇는다(814)
         (Counter({"units": 2, "unmatched": 2}), ["sh", "houses"]),  # SH 단지가 없으면 주택목록
     ],
 )
 def test_sh_notice_locates_houseinfo_complexes(monkeypatch, sh_found, expected_calls) -> None:
     calls = []
+
+    def save_links(conn, version_id):
+        calls.append("links")
+        return None
 
     def update_sh(connect, geo, finder, version_id):
         calls.append("sh")
@@ -1180,13 +1224,15 @@ def test_sh_notice_locates_houseinfo_complexes(monkeypatch, sh_found, expected_c
 
     monkeypatch.setattr(batch, "update_sh_complexes", update_sh)
     monkeypatch.setattr(batch, "update_house_complexes", update_houses)
+    monkeypatch.setattr(batch, "save_complex_links", save_links)
     counts: Counter[str] = Counter()
-    notice = SimpleNamespace(agency=Agency.SH, complexes=[])
+    notice = SimpleNamespace(agency=Agency.SH, complexes=[], source_responses={})
 
     batch._save_complexes(notice, "NV-SH-1-1", nullcontext, object(), object(), counts)
 
     assert calls == expected_calls
     assert counts["complexes"] == sh_found["buildings"]
+    assert "complex_link_failed" not in counts
 
 
 def test_complex_failure_does_not_change_notice_result(fake_store, monkeypatch) -> None:

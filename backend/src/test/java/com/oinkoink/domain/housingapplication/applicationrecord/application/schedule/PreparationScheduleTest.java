@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationRecordQueryRepository;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.ApplicationRecordQueryRepository.RecordSummary;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.schedule.dto.response.PreparationScheduleResponse.Event;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.schedule.SchedulePoint;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository;
 import com.oinkoink.domain.notice.detail.application.NoticeQueryRepository.NoticeVersion;
@@ -104,7 +105,7 @@ class PreparationScheduleTest {
         var response = new PreparationScheduleService(cards, notices, CLOCK)
             .findSchedules(7, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30));
         assertThat(response.asOf().toLocalDate()).isEqualTo(DAY);
-        assertThat(response.events()).extracting(e -> e.point()).containsExactly("START", "END");
+        assertThat(response.events()).extracting(Event::point).containsExactly("START", "END");
         assertThat(response.events()).allSatisfy(e -> {
             assertThat(e.event()).isEqualTo("APPLY");
             assertThat(e.title()).isEqualTo("신청기간");

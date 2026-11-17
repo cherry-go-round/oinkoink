@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   searchPlaceholder: {
     ...textStyles.body16Regular,
     flex: 1,
-    color: colors.iconInactive,
+    color: colors.textMuted,
   },
   mascotShadow: {
     position: 'absolute',

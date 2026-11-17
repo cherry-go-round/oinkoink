@@ -26,11 +26,11 @@ public record DepositConversionRule(
     }
 
     public enum TargetKind {
-        NOTICE, RECRUIT_UNIT, HOUSE_TYPE, UNSUPPORTED;
+        NOTICE, RECRUIT_UNIT, HOUSE_TYPE, UNSUPPORTED
     }
 
     public enum LimitKind {
-        TABLE, RATIO_OF_RENT, MONTHS_OF_RENT, RATIO_OF_DEPOSIT, UNSUPPORTED;
+        TABLE, RATIO_OF_RENT, MONTHS_OF_RENT, RATIO_OF_DEPOSIT, UNSUPPORTED
     }
 
     /** 숫자와 공고 표 참조를 구별하며 미해석 값도 누락시키지 않는다. */
@@ -60,8 +60,8 @@ public record DepositConversionRule(
         }
 
         public BigDecimal numericValue() {
-            if (value instanceof NumericValue numeric) {
-                return numeric.amount();
+            if (value instanceof NumericValue(BigDecimal amount)) {
+                return amount;
             }
             throw new IllegalArgumentException("숫자 한도를 확인할 수 없음");
         }

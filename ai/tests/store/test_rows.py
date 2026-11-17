@@ -244,6 +244,18 @@ def test_document_status_from_parse_key() -> None:
     assert rows.documents[0].values["processing_status"] == DOCUMENT_PARSED
 
 
+def test_floor_plan_house_type_key_survives_read_and_save() -> None:
+    """적재 단계가 문서 payload_json에 쓴 주택형 키(799)를 되읽고, 다시 저장해도 남긴다(809)."""
+    stored = _store_in_memory(build_result_rows(_load(JEJU)))
+    stored.documents[0]["payload_json"]["house_type_key"] = "25A"
+
+    restored = build_extraction_result(stored)
+
+    assert restored.document[0].house_type_key == "25A"
+    row = build_object_row(DOCUMENT_SPEC, restored.document[0])
+    assert row.values["payload_json"]["house_type_key"] == "25A"
+
+
 def test_clause_locator_goes_to_locator_json() -> None:
     result = _load(JEJU)
     row = build_object_row(CLAUSE_SPEC, result.clause[0])

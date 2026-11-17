@@ -1,14 +1,14 @@
 // 근거 화면 mock 응답(A7·A8·A9). 제주 청년매입 공고(2026.10.02)의 실제 조항으로 만들었다.
 // 조항 id·쪽·좌표·원문은 ai/tests/fixtures/extraction_samples/jeju-youth-purchase.json에서 가져왔다.
 // 샘플에 없는 모양(쪽만·표 상자·엑셀 행·이전 공고)은 같은 공고로 만든 가짜 값이라 주석을 달았다.
-// 공고 상세 목 데이터(features/announcementDetail/mocks.ts)의 조건·가점 항목 id마다 근거 모양을 하나씩 붙여,
+// 공고 상세 목 데이터(features/noticeDetail/mocks.ts)의 조건·가점 항목 id마다 근거 모양을 하나씩 붙여,
 // 공고 상세에서 근거 시트·원문 뷰어의 모든 모양과 상태를 열어 볼 수 있게 했다.
 // TODO: 실 API로 확인한 뒤 이 파일과 assets/mock의 PDF를 지울지 정한다.
 
 import { Asset } from 'expo-asset';
 
 import { ApiError } from '@/api/apiError';
-import type { FileAccessResponse } from '@/features/announcementDetail/types';
+import type { FileAccessResponse } from '@/features/noticeDetail/types';
 
 import type { EvidenceDocument, EvidenceItem, EvidenceList, EvidenceSubjectType } from './types';
 
@@ -54,7 +54,8 @@ const AGE_ITEM: EvidenceItem = {
   focusText: '① 19세 이상 39세 이하인 사람 (1986.10.03. ~ 2007.10.02. 출생자)',
 };
 
-// 가짜 값: 중복신청 제한 조항(A8 DUPLICATE_RESTRICTION, -333). 위치는 문장 단위라 좌표가 없다.
+// 가짜 값: 중복신청 제한 조항(A8 DUPLICATE_RESTRICTION, -333). 웹 목에서 가림·확대를 보려고 8쪽에 상자를 넣었다(-813, 실제 위치 아님).
+// 상자 안에서 focusText를 찾으면 그 줄만, 못 찾으면 상자 전체가 해당 부분이다.
 const DUPLICATE_RESTRICTION_ITEM: EvidenceItem = {
   evidenceId: 'C-mock-duplicate-01',
   role: 'BODY',
@@ -63,7 +64,7 @@ const DUPLICATE_RESTRICTION_ITEM: EvidenceItem = {
   sectionLabel: '유의사항',
   quote:
     '서류제출 대상자로 서류를 제출한 경우 예비입주자 순번 발표 시까지 동일 유형의 타 매입임대주택 공고에 신청할 수 없습니다.',
-  location: { precision: 'PAGE', pageIndex: 7 },
+  location: { precision: 'COORDS', pageIndex: 7, highlights: [[0.08, 0.56, 0.92, 0.62]] },
   openAction: 'PDF_VIEWER',
   focusText: '동일 유형의 타 매입임대주택 공고에 신청할 수 없습니다',
 };
@@ -74,13 +75,13 @@ function listEvidence(items: EvidenceItem[]): EvidenceList {
 
 /**
  * 근거 대상(`subjectType:subjectId`)별 mock 응답. Figma 섹션 `520:548`의 프레임과 맞춘 모양이다.
- * 키는 공고 상세 기본 시나리오(우선공급 청년)에서 「공고문에서 보기」가 보이는 자리로 골랐다.
+ * 키는 공고 상세 기본 시나리오(우선공급 청년)에서 「공고문에서 확인하기」가 보이는 자리로 골랐다.
  * 그래서 조건 이름과 근거 내용이 맞지 않을 수 있다(모양 확인용).
  * 표에 없는 대상은 기본 근거(`525:640` 연령 조항 1개, 좌표)를 돌려준다.
  */
 const MOCK_EVIDENCES: Record<string, EvidenceList> = {
   // `533:811` 근거 시트(근거 여러 개), `640:772` B 선택.
-  // 충족한 공통 조건은 지금 화면에 「공고문에서 보기」가 없어 열리지 않는다. 링크가 생기면 쓴다.
+  // 충족한 공통 조건은 지금 화면에 「공고문에서 확인하기」가 없어 열리지 않는다. 링크가 생기면 쓴다.
   'CONDITION:R-homeless': {
     ...listEvidence([
       {
@@ -314,7 +315,7 @@ export function findMockEvidences(
 /**
  * A9 mock 중 근거 화면이 쓰는 파일. 공고문은 앱에 넣은 제주 PDF의 주소를 서명 URL 대신 준다.
  * 그래서 mock 모드에서도 「주소를 받아 → 파일을 받아 → 뷰어에 넘기는」 실제 코드가 돈다.
- * 그 밖의 파일은 undefined를 돌려 공고 정보 탭 mock(features/announcementDetail/mocks)에 넘긴다.
+ * 그 밖의 파일은 undefined를 돌려 공고 정보 탭 mock(features/noticeDetail/mocks)에 넘긴다.
  */
 export async function findMockEvidenceFileAccess(
   fileId: string,

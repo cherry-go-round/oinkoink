@@ -1,6 +1,6 @@
 """받은 첨부의 실제 형식 판정과 문서 종류 가르기. 기관과 무관하다.
 
-형식은 기관 라벨·확장자가 아니라 앞 바이트로 정한다(실패 정책 1.5 Q3). 11/01 시험: 실제 LH 첨부
+형식은 기관 라벨·확장자가 아니라 앞 바이트로 정한다(실패 정책 1.5 Q3). 시험: 실제 LH 첨부
 (PDF·HWPX·XLSX·ZIP), ZIP 안 HWP, PoC 파일 229개를 모두 맞게 판정했고, "공고문(PDF)" 라벨인
 xlsx도 XLSX로 잡혔다.
 """
@@ -37,7 +37,7 @@ _QNA_WORDS = re.compile(r"q\s*&\s*a|qna|질의|문답|자주\s*묻는", re.IGNOR
 _FORM_WORDS = re.compile(
     r"양식|서식|동의서|신청서|확인서|요구서|확약|각서|위임장|사업계획서|회사소개서"
 )
-# "공급대상주택목록", "공급주택_목록"(11/01 실제 파일명)처럼 사이에 낱말·밑줄이 끼기도 한다
+# "공급대상주택목록", "공급주택_목록"(실제 파일명)처럼 사이에 낱말·밑줄이 끼기도 한다
 _HOUSE_LIST_WORDS = re.compile(r"(주택|공급)[\w\s]{0,6}목록|주택\s*리스트")
 _APPENDIX_WORDS = re.compile(r"별표|붙임|별첨")
 _CHANGE_WORDS = re.compile(r"정정|변경|신구\s*대조")
@@ -84,7 +84,7 @@ def classify_document_kind(
 
     라벨이 공고문이면 NOTICE(실제로 엑셀이면 주택목록). 그 밖은 파일명 낱말(Q&A·양식)을 먼저 보고,
     엑셀이거나 주택목록 낱말이 있으면 주택목록, 다음이 별표·변경 낱말, ZIP → 양식(양식 HWP 묶음,
-    11/01 시험), 나머지 → OTHER. LH 파일명은 "붙임."으로 시작하는 일이 많아 별표 낱말은 뒤에 본다.
+    시험), 나머지 → OTHER. LH 파일명은 "붙임."으로 시작하는 일이 많아 별표 낱말은 뒤에 본다.
     """
     is_sheet = file_format in (FileFormat.XLSX, FileFormat.XLS)
     if category_label and "공고문" in category_label:

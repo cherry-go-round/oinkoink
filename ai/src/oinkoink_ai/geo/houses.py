@@ -24,6 +24,13 @@ _SPACES = re.compile(r"\s+")
 _ROAD_NUMBER = re.compile(r"^(.*?\S*(?:로|길)\s*\d+(?:-\d+)?)(?=[\s,(]|$)")
 # 지번: 동·리·가(「양평동6가」) + 번지(「산 12-3」 포함)까지(507 GH 소재지)
 _LOT_NUMBER = re.compile(r"^(.*?\S(?:동|리|가)\d*\s+(?:산\s*)?\d+(?:-\d+)?)(?=[\s,(]|$)")
+# 모집단위 이름 속 도로명주소(814): 「경인로 70」, 「인수봉로 72길 15-18」, 「고산자로17길 9」.
+# 앞은 이름 시작·공백·괄호이고, 건물번호 뒤는 공백·쉼표·괄호·끝이다
+_ROAD_IN_NAME = re.compile(
+    r"(?:^|(?<=[\s(]))([가-힣A-Za-z0-9]*[가-힣](?:로|길)(?:\s*\d+(?:번?[가나]?길))?\s*\d+(?:-\d+)?)"
+    r"(?=[\s,()]|$)"
+)
+_PARENS = re.compile(r"\(([^()]*)\)")
 
 
 @dataclass(frozen=True)
@@ -42,6 +49,20 @@ def split_building_address(address: str) -> tuple[str, str]:
         return text, ""
     match = min(matches, key=lambda m: m.end())
     return match.group(1).strip(), text[match.end() :].strip(" ,")
+
+
+def find_road_address_in_name(name: str) -> str | None:
+    """모집단위 이름 속 도로명 + 건물번호(814). 괄호 안을 먼저 본다. 지번·주소 없는 이름은 None.
+
+    SH 수요자맞춤형 공고는 모집단위 이름이 주소다(「구로구 도전숙 (경인로 70)」, 「인수봉로 72길
+    15-18 해피하우스」). 시·도·구는 붙이지 않는다.
+    """
+    text = _SPACES.sub(" ", name).strip()
+    for part in [*_PARENS.findall(text), text]:
+        match = _ROAD_IN_NAME.search(part.strip())
+        if match:
+            return match.group(1)
+    return None
 
 
 def build_house_complexes(houses: Sequence[HouseAddress]) -> list[ComplexInfo]:

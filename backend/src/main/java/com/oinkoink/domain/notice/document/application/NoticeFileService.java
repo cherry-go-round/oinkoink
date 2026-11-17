@@ -109,21 +109,19 @@ public class NoticeFileService {
         if (objectKey == null) {
             return unavailable(fileId, openAction, file, "NOT_COLLECTED");
         }
-        Optional<SignedUrl> signed = fileUrlSigner.sign(objectKey);
-        if (signed.isEmpty()) {
-            return unavailable(fileId, openAction, file, "SIGNING_UNAVAILABLE");
-        }
-        return new FileAccessResponse(fileId, openAction, true, signed.get().url(), signed.get().expiresAt(),
-            null, file.sourceUrl());
+        return fileUrlSigner.sign(objectKey)
+            .map(signed -> new FileAccessResponse(fileId, openAction, true, signed.url(), signed.expiresAt(),
+                null, file.sourceUrl()))
+            .orElseGet(() -> unavailable(fileId, openAction, file, "SIGNING_UNAVAILABLE"));
     }
 
     private FloorPlanItem toFloorPlanItem(NoticeFloorPlan plan) {
         Optional<SignedUrl> signed = plan.objectKey() == null
             ? Optional.empty()
             : fileUrlSigner.sign(plan.objectKey());
-        return new FloorPlanItem(plan.fileId(), plan.houseType(), plan.complexName(), plan.fileName(),
-            findSourceName(plan.sourceUrl()), plan.sourceUrl(), signed.map(SignedUrl::url).orElse(null),
-            signed.map(SignedUrl::expiresAt).orElse(null));
+        return new FloorPlanItem(plan.fileId(), plan.houseType(), plan.complexName(), plan.complexIndex(),
+            plan.houseTypeKey(), plan.fileName(), findSourceName(plan.sourceUrl()), plan.sourceUrl(),
+            signed.map(SignedUrl::url).orElse(null), signed.map(SignedUrl::expiresAt).orElse(null));
     }
 
     /**

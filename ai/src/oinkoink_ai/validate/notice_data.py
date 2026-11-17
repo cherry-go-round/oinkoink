@@ -50,6 +50,8 @@ from oinkoink_ai.validate.track_conditions import find_same_group_general_track
 _ROW_ID = re.compile(r"-r\d+$")
 _SCHEDULE_ID = re.compile(r"^SI-[0-9A-Za-z]+-(.+)-\d+$")
 _CROWDED_SCHEDULES = 3  # 한 조항을 이만큼의 일정이 근거로 쓰면 가로 일정표로 본다
+# 신청 일정으로 볼 OTHER 이름(812 익산 「동호지정 신청일」). 「신청서류 준비」는 맞지 않는다
+_APPLY_LIKE_LABEL = re.compile(r"신청\s*(?:일|기간|일시)?\s*$")
 _BUNDLE_ID_NAME = re.compile(r"B\d+(?:-\d+)?")  # LLM이 묶음 id를 이름으로 낸 모집단위(793 "B24-2")
 # 모집단위 이름 속 도로명 주소(596): 「인수봉로 72길 15-18」, 「서하로194번길 6」, 「경인로 70」
 _ROAD_ADDRESS = re.compile(r"[가-힣0-9]+(?:로|길)(?:\s*\d+\s*(?:번길|길))?\s*\d+(?:\s*-\s*\d+)?")
@@ -58,6 +60,8 @@ _UNIT_NUMBER = re.compile(r"\s*\d+\s*호\s*$")  # 이름 끝 호수(613 「… �
 _NOTES = {"amount_basis_note"}  # 합칠 때 이어 붙이는 원문 요약 칸
 # 인터넷 신청 경로(660 명세 값). 같은 날·시각이면 `CHANNEL=ONLINE` 한 줄로 합친다(691)
 _ONLINE_CHANNELS = frozenset({"ONLINE", "ONLINE_PC", "ONLINE_MOBILE"})
+# 현장·방문 신청 경로. FE에서 같은 「현장·방문」 탭이라 다른 묶음의 같은 일정은 한 줄로 합친다(839)
+_OFFLINE_CHANNELS = frozenset({"ONSITE", "VISIT"})
 # 같은 내용인지 볼 때 빼는 칸(식별·근거·원문 표기·순서)
 _IDENTITY = {"natural_key", "evidence_clause_ids", "rule_revision", "source_label", "source_order"}
 _SCALARS = (
@@ -104,13 +108,13 @@ def finish_notice_data(
 
     allocations = [a for e in extractions for a in finisher.finish_allocation(e.supply_allocations)]
     rents = [finisher.finish_rent(r) for e in extractions for r in e.rent_conditions]
-    items = [
-        item
-        for e in extractions
-        for item in _split_bundle_schedules([finisher.finish_schedule(s) for s in e.schedule_items])
-    ]
+    per_bundle = _promote_apply_schedule(
+        [[finisher.finish_schedule(s) for s in e.schedule_items] for e in extractions], report
+    )
+    items = [item for group in per_bundle for item in _split_bundle_schedules(group)]
     items = _pick_best_schedules(items, report)
     items = _merge_online_channels(items, report)
+    items = _merge_offline_channels(items, report)
     items = _drop_covered_schedules(items, report)
     items = [
         item.model_copy(update={"source_order": n})
@@ -150,7 +154,31 @@ def _merge_units(
     _merge_same_address_units(kept, renamed, report)
     if not kept:
         return list(prep.recruit_units), {}
+    _set_stable_unit_ids(kept, renamed)
     return list(kept.values()), renamed
+
+
+def _set_stable_unit_ids(kept: dict[str, RecruitUnit], renamed: dict[str, str]) -> None:
+    """남긴 모집단위의 id를 `RU-{공고 버전}-{이름표 해시 8자}`로 다시 붙인다(770).
+
+    임시 id는 문서 해시·묶음 번호·LLM이 낸 순번이라 재추출하면 같은 주택도 id가 바뀐다. 화면이
+    이 id로 주택을 찾으므로, 재추출해도 같은 이름표(natural_key)는 같은 id가 되게 한다. 띄어쓰기만
+    다른 이름도 같게 보려고 공백을 뺀 이름표를 해시한다. 해시가 겹치면 이름표 순서로 번호를 붙인다.
+    """
+    new_ids: dict[str, str] = {}
+    used: set[str] = set()
+    for key in sorted(kept):
+        unit = kept[key]
+        core = unit.notice_version_id.removeprefix("NV-")
+        digest = hashlib.sha1("".join(key.split()).encode()).hexdigest()[:8]
+        new_id, n = f"RU-{core}-{digest}", 2
+        while new_id in used:
+            new_id, n = f"RU-{core}-{digest}-{n}", n + 1
+        used.add(new_id)
+        new_ids[unit.recruit_unit_id] = new_id
+        kept[key] = unit.model_copy(update={"recruit_unit_id": new_id})
+    for old, new in renamed.items():
+        renamed[old] = new_ids.get(new, new)
 
 
 def _drop_bundle_id_units(
@@ -382,19 +410,57 @@ def _unknown_as_none(name: str, value: Any) -> Any:
     return None if name == "value_status" and value == ValueStatus.NOT_STATED else value
 
 
+def _promote_apply_schedule(
+    groups: list[list[ScheduleItem]], report: NoticeData
+) -> list[list[ScheduleItem]]:
+    """APPLY 일정이 하나도 없으면 「… 신청일·신청기간」 OTHER 일정 하나를 APPLY로 쓴다(812).
+
+    익산 동호지정 공고는 신청 기간이 따로 없고, 와서 동호를 지정하는 날이 신청이다. LLM은 이를
+    OTHER 「동호지정 신청일」로 냈다. BE는 APPLY가 없으면 「일정 미확인」으로 보인다. 맞는 OTHER가
+    둘 이상이면 어느 것이 신청인지 모르므로 그대로 둔다.
+    """
+    items = [item for group in groups for item in group]
+    if any(item.event == ScheduleEvent.APPLY for item in items):
+        return groups
+    candidates = [
+        item
+        for item in items
+        if item.event == ScheduleEvent.OTHER and _APPLY_LIKE_LABEL.search(item.source_label)
+    ]
+    if len(candidates) != 1:
+        return groups
+    target = candidates[0]
+    # OTHER 키는 「사건|조건|이름[|경로]」다(finish_schedule). 이름 조각을 뺀다
+    parts = target.natural_key.split("|")
+    promoted = target.model_copy(
+        update={
+            "event": ScheduleEvent.APPLY,
+            "natural_key": "|".join([ScheduleEvent.APPLY.value, parts[1], *parts[3:]]),
+        }
+    )
+    report.marks.append(
+        f"P6b {target.schedule_item_id}: APPLY 일정이 없어 "
+        f"「{target.source_label}」을 신청 일정으로 씀"
+    )
+    return [[promoted if item is target else item for item in group] for group in groups]
+
+
 def _split_bundle_schedules(items: list[ScheduleItem]) -> list[ScheduleItem]:
     """한 칸이 같은 키의 일정을 날짜를 달리해 여럿 실으면 원문 표기를 키에 붙여 모두 남긴다(660).
 
     인터넷 신청자의 서류제출이 한 표 칸에 인터넷·등기우편·현장제출로 날짜가 다르다(LH 26).
-    신청 경로가 같아 키가 같으면 `_pick_best_schedules`가 하나만 남긴다. 근거 조항이 겹칠 때만
-    나눈다. 일정 그림과 일정 표처럼 근거가 다르면 지금처럼 하나를 고르고, 날짜가 같으면 합친다.
+    신청 경로가 같아 키가 같으면 `_pick_best_schedules`가 하나만 남긴다. 근거 조항이 겹치거나,
+    조건(`condition`)이 달라 다른 사람의 일정일 때 나눈다(812 익산: 10.15 계약일과 「잔여세대에
+    한함」 선착순 계약 10.19~11.12가 다른 조항에 있었다). 일정 그림과 일정 표처럼 근거가 다른
+    같은 일정은 지금처럼 하나를 고르고, 날짜가 같으면 합친다.
     """
     first: dict[str, ScheduleItem] = {}
     out: list[ScheduleItem] = []
     for item in items:
         seen = first.setdefault(item.natural_key, item)
         shared = set(seen.evidence_clause_ids) & set(item.evidence_clause_ids)
-        if seen is not item and shared and not _is_same_day(seen, item):
+        other_people = (seen.condition or "") != (item.condition or "")
+        if seen is not item and (shared or other_people) and not _is_same_day(seen, item):
             label = "".join(item.source_label.split()).replace("|", "")
             item = item.model_copy(update={"natural_key": f"{item.natural_key}|{label}"})
         out.append(item)
@@ -447,6 +513,11 @@ def _merge_online_channels(items: list[ScheduleItem], report: NoticeData) -> lis
 
 def _read_online_key(applies_if_key: str) -> str | None:
     """`CHANNEL=ONLINE_PC,RANK=1` → `CHANNEL=ONLINE,RANK=1`. 인터넷 경로만 있는 키가 아니면 None."""
+    return _read_channel_key(applies_if_key, _ONLINE_CHANNELS, "ONLINE")
+
+
+def _read_channel_key(applies_if_key: str, family: frozenset[str], name_as: str) -> str | None:
+    """`CHANNEL` 값이 모두 `family`면 그 값을 `name_as` 하나로 바꾼 키. 아니면 None."""
     channels: set[str] = set()
     others: list[str] = []
     name = ""
@@ -458,9 +529,57 @@ def _read_online_key(applies_if_key: str) -> str | None:
             channels.add((value if sep else key).strip())
         else:
             others.append(piece.strip())
-    if not channels or not channels <= _ONLINE_CHANNELS:
+    if not channels or not channels <= family:
         return None
-    return ",".join(["CHANNEL=ONLINE", *others])
+    return ",".join([f"CHANNEL={name_as}", *others])
+
+
+def _merge_offline_channels(items: list[ScheduleItem], report: NoticeData) -> list[ScheduleItem]:
+    """현장(`ONSITE`)·방문(`VISIT`)으로만 갈린 같은 일정을 한 줄로 합친다(839).
+
+    GH 843 안성공도: 공급일정 표(B08)는 `CHANNEL=ONSITE,RANK=1`, 신청방법 절(B09)은
+    `CHANNEL=VISIT,RANK=1`로 같은 현장 접수(11.24 10:00~16:00)를 따로 냈다. 사건·다른 조건(`RANK`
+    등)·날짜가 같고 시각이 부딪히지 않으며 **묶음이 달라야** 합친다. 같은 묶음이 두 줄로 냈으면
+    원문이 나눈 것으로 보고 둔다. 인터넷과는 합치지 않는다(691). 남길 줄은 `_schedule_score`로
+    고르고, 그 줄의 경로 값은 그대로 둔 채 근거와 빈 시각·단서를 채운다.
+    """
+    cited = Counter(cid for item in items for cid in set(item.evidence_clause_ids))
+    groups: dict[str, list[ScheduleItem]] = {}
+    for item in items:
+        key = _read_channel_key(item.applies_if_key, _OFFLINE_CHANNELS, "OFFLINE")
+        if key is not None:
+            parts = item.natural_key.split("|")
+            groups.setdefault("|".join([parts[0], key, *parts[2:]]), []).append(item)
+    replaced: dict[str, ScheduleItem] = {}
+    dropped: set[str] = set()
+    for group in groups.values():
+        best = max(group, key=lambda item: _schedule_score(item, cited))
+        bundle = _read_bundle(best.schedule_item_id)
+        same = [best] + [
+            i
+            for i in group
+            if i is not best
+            and i.applies_if_key != best.applies_if_key
+            and _read_bundle(i.schedule_item_id) != bundle
+            and _is_same_time(best, i)
+        ]
+        if len(same) < 2:
+            continue
+        evidence = [cid for i in same for cid in i.evidence_clause_ids]
+        replaced[best.schedule_item_id] = _fill_same_day(best, same).model_copy(
+            update={"evidence_clause_ids": list(dict.fromkeys(evidence))}
+        )
+        for item in same[1:]:
+            dropped.add(item.schedule_item_id)
+            report.marks.append(
+                f"P6b {item.schedule_item_id}({item.applies_if_key}): 같은 현장·방문 접수라 "
+                f"{best.schedule_item_id}에 합침"
+            )
+    return [
+        replaced.get(item.schedule_item_id, item)
+        for item in items
+        if item.schedule_item_id not in dropped
+    ]
 
 
 def _is_same_time(a: ScheduleItem, b: ScheduleItem) -> bool:
@@ -536,7 +655,8 @@ def _pick_best_schedules(items: list[ScheduleItem], report: NoticeData) -> list[
     공고 첫머리 일정 그림과 일정 표가 같은 일정을 함께 싣는다. 그림은 파싱 글자가 뒤섞여 날짜를
     다른 일정에 붙이기 쉽다(230 제주 실측: 예비자 순번 발표 12.14를 11.02로 읽음).
     일정 여럿이 한 조항에 몰린 가로 일정표는 칸이 밀리기 쉽다(SH 1쪽 표: 당첨자발표 1.29 → 2.10).
-    몰리지 않은 근거 → 표 행 근거 → 시각 있음 → 먼저 나온 것 순으로 고른다. 어느 쪽도 가릴 수 없으면
+    날짜 있음 → 몰리지 않은 근거 → 표 행 근거 → 시각 있음 → 먼저 나온 것 순으로 고른다(날짜는 812:
+    평택 가로 일정표의 신청 11.16이 날짜 없는 「청약 시간」 줄에 졌다). 어느 쪽도 가릴 수 없으면
     표 날짜를 쓰고 버린 후보를 처리 기록에 남긴다. 날짜가 같은 후보의 시각·단서는 살린다.
     내용이 같으면 그대로 둔다(뒤에서 합친다).
     """
@@ -564,11 +684,12 @@ def _pick_best_schedules(items: list[ScheduleItem], report: NoticeData) -> list[
     ]
 
 
-def _schedule_score(item: ScheduleItem, cited: Counter[str]) -> tuple[bool, bool, bool]:
+def _schedule_score(item: ScheduleItem, cited: Counter[str]) -> tuple[bool, bool, bool, bool]:
+    has_date = item.starts_at is not None or item.ends_at is not None
     crowded = any(cited[cid] >= _CROWDED_SCHEDULES for cid in item.evidence_clause_ids)
     from_row = any(_ROW_ID.search(cid) for cid in item.evidence_clause_ids)
     has_time = any(isinstance(v, datetime) for v in (item.starts_at, item.ends_at))
-    return not crowded, from_row, has_time
+    return has_date, not crowded, from_row, has_time
 
 
 def _fill_same_day(best: ScheduleItem, group: list[ScheduleItem]) -> ScheduleItem:

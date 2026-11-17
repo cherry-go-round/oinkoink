@@ -102,7 +102,7 @@ public class AdditionalQuestionService {
     public AdditionalQuestionsResponse getQuestions(long memberId, String noticeId, List<String> questionIds) {
         return switch (assessmentService.findCurrentAssessment(memberId, noticeId)) {
             case CurrentAssessment.Unavailable unavailable -> AdditionalQuestionsResponse.empty(unavailable.state());
-            case CurrentAssessment.NotFound notFound -> throw new AssessmentNotFoundException(noticeId);
+            case CurrentAssessment.NotFound _ -> throw new AssessmentNotFoundException(noticeId);
             case CurrentAssessment.Found found -> resolverFactory.createResolver(memberId, found.noticeId(),
                     found.noticeVersionId(), found.ruleRevision(), found.response())
                 .map(resolver -> listQuestions(memberId, resolver, questionIds))
@@ -168,9 +168,9 @@ public class AdditionalQuestionService {
 
     private Optional<QuestionResolver> createResolver(long memberId, CurrentNoticeVersion version,
         CurrentAssessment current) {
-        if (current instanceof CurrentAssessment.Found found) {
-            return resolverFactory.createResolver(memberId, found.noticeId(), found.noticeVersionId(),
-                found.ruleRevision(), found.response());
+        if (current instanceof CurrentAssessment.Found(long foundNoticeId, long foundVersionId,
+            int foundRevision, JudgmentDetailResponse response)) {
+            return resolverFactory.createResolver(memberId, foundNoticeId, foundVersionId, foundRevision, response);
         }
         // 지금 기준 판정이 없어도 공통 답은 저장할 수 있다. 질문 정의와 대상만 쓴다
         return resolverFactory.createResolver(memberId, version.noticeId(), version.noticeVersionId(), 0,
@@ -323,11 +323,11 @@ public class AdditionalQuestionService {
                 return null;
             }
             if (!(assessmentService.findCurrentAssessment(memberId, noticeId)
-                instanceof CurrentAssessment.Found found)) {
+                instanceof CurrentAssessment.Found(long foundNoticeId, long foundVersionId, int foundRevision,
+                    JudgmentDetailResponse response))) {
                 return null;
             }
-            return resolverFactory.createResolver(memberId, found.noticeId(), found.noticeVersionId(),
-                    found.ruleRevision(), found.response())
+            return resolverFactory.createResolver(memberId, foundNoticeId, foundVersionId, foundRevision, response)
                 .map(resolver -> resolver.listQuestions(false).stream()
                     .map(QuestionInstance::questionId)
                     .filter(id -> !id.equals(savedQuestionId))
@@ -419,7 +419,7 @@ public class AdditionalQuestionService {
         if (!"LIST".equals(question.inputType()) || question.fieldKeys().isEmpty()) {
             return null;
         }
-        String key = question.fieldKeys().get(0);
+        String key = question.fieldKeys().getFirst();
         if (HOUSEHOLD_MEMBERS.equals(key)) {
             return new AdditionalQuestion.ListSpec("HOUSEHOLD_MEMBER", null,
                 householdMemberService.findHouseholdMembers(memberId).members());

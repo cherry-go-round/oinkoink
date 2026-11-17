@@ -74,13 +74,13 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
             List<JeonseTable.Axis> axes = new ArrayList<>();
             for (JsonNode axis : table.path("axes")) {
                 axes.add(new JeonseTable.Axis(text(axis, "name", ""),
-                    mapper.convertValue(axis.path("values"), new TypeReference<List<String>>() { })));
+                    mapper.convertValue(axis.path("values"), new TypeReference<>() { })));
             }
             tables.add(new JeonseTable(text(table, "table_kind", ""),
                 text(table, "natural_key", ""), axes,
-                mapper.convertValue(table.path("cells"), new TypeReference<Map<String, Object>>() { }),
+                mapper.convertValue(table.path("cells"), new TypeReference<>() { }),
                 text(table, "unit", ""),
-                mapper.convertValue(table.path("evidence_clause_ids"), new TypeReference<List<String>>() { })));
+                mapper.convertValue(table.path("evidence_clause_ids"), new TypeReference<>() { })));
         }
         return List.copyOf(tables);
     }
@@ -98,7 +98,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 order by t.rent_condition_id
                 """)
             .param("versionId", versionId).param("revision", revision).param("region", region)
-            .query((rs, rowNum) -> toRentCondition(rs)).list();
+            .query((rs, _) -> toRentCondition(rs)).list();
     }
 
     @Override
@@ -120,7 +120,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 where e.notice_version_id = :versionId and e.rule_revision = :revision
                   and e.owner_kind = 'rent_condition' and e.source_owner_id = :rentId
                 """).param("versionId", versionId).param("revision", revision).param("rentId", rentId)
-            .query(String.class).list());
+            .query((rs, _) -> Objects.requireNonNull(rs.getString("source_clause_id"))).list());
         return ids.size();
     }
 
@@ -138,12 +138,12 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
     @Override
     public Optional<NoticeVersion> findCurrentVersion(String noticeId) {
         return jdbcClient.sql(VERSION_SELECT + """
-                where n.service_notice_id = :noticeId
+                where n.service_notice_id = :noticeId and n.hidden_at is null
                 order by (nv.notice_version_id = n.current_notice_version_id) desc, nv.version_no desc
                 limit 1
                 """)
             .param("noticeId", noticeId)
-            .query((rs, rowNum) -> toVersion(rs))
+            .query((rs, _) -> toVersion(rs))
             .optional();
     }
 
@@ -151,7 +151,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
     public Optional<NoticeVersion> findVersion(long noticeVersionId) {
         return jdbcClient.sql(VERSION_SELECT + "where nv.notice_version_id = :noticeVersionId")
             .param("noticeVersionId", noticeVersionId)
-            .query((rs, rowNum) -> toVersion(rs))
+            .query((rs, _) -> toVersion(rs))
             .optional();
     }
 
@@ -176,14 +176,18 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
     @Override
     public List<RecruitUnit> findRecruitUnits(long noticeVersionId, int ruleRevision) {
         return jdbcClient.sql("""
-                select source_recruit_unit_id, name, unit_kind, houses_json, payload_json
-                from housing.recruitment_unit
-                where notice_version_id = :noticeVersionId and rule_revision = :ruleRevision
-                order by recruit_unit_id
+                select u.source_recruit_unit_id, u.name, u.unit_kind, u.houses_json, u.payload_json,
+                       c.complex_order
+                from housing.recruitment_unit u
+                left join housing.recruitment_unit_complex_link l on l.recruit_unit_id = u.recruit_unit_id
+                left join housing.notice_complex c
+                    on c.notice_complex_id = l.notice_complex_id and c.notice_version_id = u.notice_version_id
+                where u.notice_version_id = :noticeVersionId and u.rule_revision = :ruleRevision
+                order by u.recruit_unit_id
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> {
+            .query((rs, _) -> {
                 JsonNode payload = readJson(rs.getString("payload_json"));
                 List<House> houses = new ArrayList<>();
                 for (JsonNode house : readJson(rs.getString("houses_json"))) {
@@ -201,7 +205,8 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                     rs.getString("unit_kind"),
                     text(payload, "recruit_group_id"),
                     new Address(text(payload, "sido"), text(payload, "sigungu"), text(payload, "gu")),
-                    houses);
+                    houses,
+                    rs.getObject("complex_order", Integer.class));
             })
             .list();
     }
@@ -217,7 +222,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> Map.entry(rs.getString("source_recruit_unit_id"), rs.getString("natural_key")))
+            .query((rs, _) -> Map.entry(rs.getString("source_recruit_unit_id"), rs.getString("natural_key")))
             .list()
             .forEach(entry -> keys.put(entry.getKey(), entry.getValue()));
         return keys;
@@ -236,13 +241,60 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> new Allocation(
+            .query((rs, _) -> new Allocation(
                 rs.getString("source_apply_track_id"),
                 rs.getString("source_recruit_unit_id"),
                 rs.getString("house_type"),
                 rs.getInt("units"),
                 rs.getString("allocation_group_id")))
             .list();
+    }
+
+    @Override
+    public List<AllocationHouseTypeKey> findAllocationHouseTypeKeys(long noticeVersionId, int ruleRevision) {
+        return jdbcClient.sql("""
+                select u.source_recruit_unit_id, a.house_type, min(l.house_type_key) as house_type_key
+                from housing.supply_allocation a
+                join housing.house_type_complex_link l on l.supply_allocation_id = a.supply_allocation_id
+                left join housing.recruitment_unit u on u.recruit_unit_id = a.recruit_unit_id
+                where a.notice_version_id = :noticeVersionId and a.rule_revision = :ruleRevision
+                group by a.supply_allocation_id, u.source_recruit_unit_id, a.house_type
+                having count(distinct l.house_type_key) = 1
+                order by a.supply_allocation_id
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .param("ruleRevision", ruleRevision)
+            .query((rs, _) -> new AllocationHouseTypeKey(
+                rs.getString("source_recruit_unit_id"),
+                rs.getString("house_type"),
+                rs.getString("house_type_key")))
+            .list();
+    }
+
+    @Override
+    public Map<String, Map<Integer, String>> findRentHouseTypeKeys(long noticeVersionId, int ruleRevision) {
+        record RentKey(String rentConditionId, int complexOrder, String houseTypeKey) {
+        }
+
+        Map<String, Map<Integer, String>> keys = new LinkedHashMap<>();
+        jdbcClient.sql("""
+                select t.source_rent_condition_id, c.complex_order, l.house_type_key
+                from housing.rental_terms t
+                join housing.house_type_complex_link l on l.rent_condition_id = t.rent_condition_id
+                join housing.notice_complex c on c.notice_complex_id = l.notice_complex_id
+                where t.notice_version_id = :noticeVersionId and t.rule_revision = :ruleRevision
+                order by t.rent_condition_id, c.complex_order
+                """)
+            .param("noticeVersionId", noticeVersionId)
+            .param("ruleRevision", ruleRevision)
+            .query((rs, _) -> new RentKey(
+                rs.getString("source_rent_condition_id"),
+                rs.getInt("complex_order"),
+                rs.getString("house_type_key")))
+            .list()
+            .forEach(row -> keys.computeIfAbsent(row.rentConditionId(), _ -> new LinkedHashMap<>())
+                .put(row.complexOrder(), row.houseTypeKey()));
+        return keys;
     }
 
     @Override
@@ -257,7 +309,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> {
+            .query((rs, _) -> {
                 JsonNode payload = readJson(rs.getString("payload_json"));
                 // 추출은 날짜를 쓴 일정의 원문을 ""로 둔다
                 String sourceText = text(payload, "source_text");
@@ -291,7 +343,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> toRentCondition(rs))
+            .query((rs, _) -> toRentCondition(rs))
             .list();
     }
 
@@ -421,7 +473,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
                 """)
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
-            .query((rs, rowNum) -> {
+            .query((rs, _) -> {
                 ResidenceCondition residence = readResidence(rs.getString("condition_json"));
                 return new RankRule(
                     rs.getString("source_apply_track_id"),
@@ -512,7 +564,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
             .param("noticeVersionId", noticeVersionId)
             .param("ruleRevision", ruleRevision)
             .param("ownerKind", ownerKind)
-            .query((rs, rowNum) -> counts.put(rs.getString("source_owner_id"), rs.getInt("evidence_count")))
+            .query((rs, _) -> counts.put(rs.getString("source_owner_id"), rs.getInt("evidence_count")))
             .list();
         return counts;
     }
@@ -551,6 +603,8 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
             depositBreakdown(payload.path("deposit_breakdown")),
             whole(payload, "max_conversion_deposit"),
             whole(payload, "max_conversion_rent"),
+            whole(payload, "min_conversion_deposit"),
+            whole(payload, "min_conversion_rent"),
             whole(payload, "installment_initial"),
             marketRateRatio(payload.path("market_rate_ratio")),
             leaseTerm(payload.path("lease_term")));
@@ -567,7 +621,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
         List<LookupAxis> axes = new ArrayList<>();
         for (JsonNode axis : table.path("axes")) {
             axes.add(new LookupAxis(text(axis, "name", ""),
-                mapper.convertValue(axis.path("values"), new TypeReference<List<Object>>() {
+                mapper.convertValue(axis.path("values"), new TypeReference<>() {
                 })));
         }
         return new LookupTable(
@@ -575,7 +629,7 @@ public class JdbcNoticeQueryRepository implements NoticeQueryRepository {
             text(table, "table_kind", ""),
             text(table, "source_label", ""),
             axes,
-            mapper.convertValue(table.path("cells"), new TypeReference<Map<String, Object>>() {
+            mapper.convertValue(table.path("cells"), new TypeReference<>() {
             }),
             text(table, "unit", ""),
             table.path("evidence_clause_ids").size());

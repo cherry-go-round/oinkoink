@@ -34,16 +34,16 @@ class DeadlineSnapshotIntegrationTest {
         try (var executor = Executors.newFixedThreadPool(2)) {
             var first = executor.submit(() -> {
                 start.await();
-                return transaction.execute(status -> snapshots.start(date));
+                return transaction.execute(_ -> snapshots.start(date));
             });
             var second = executor.submit(() -> {
                 start.await();
-                return transaction.execute(status -> snapshots.start(date));
+                return transaction.execute(_ -> snapshots.start(date));
             });
             start.countDown();
             assertThat(List.of(first.get(), second.get())).containsExactlyInAnyOrder(true, false);
         }
-        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+        assertThatThrownBy(() -> transaction.executeWithoutResult(_ -> {
             snapshots.start(failed);
             throw new IllegalStateException("abort");
         })).isInstanceOf(IllegalStateException.class);

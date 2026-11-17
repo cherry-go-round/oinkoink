@@ -41,7 +41,7 @@ function hasErrorCode(error: unknown, code: string): boolean {
 interface HouseholdMemberQuestionProps {
   question: AdditionalQuestion;
   initialMembers: HouseholdMember[];
-  eyebrow: string;
+  eyebrow: string | null;
   onMembersChange: () => void;
   onMembersReload: () => Promise<HouseholdMember[] | null>;
   onComplete: () => void;
@@ -137,7 +137,7 @@ export function HouseholdMemberQuestion({
 
 interface MemberFormProps {
   question: AdditionalQuestion;
-  eyebrow: string;
+  eyebrow: string | null;
   member: HouseholdMember | null;
   onSaved: (response: HouseholdMembersResponse) => void;
   onMemberGone: (memberId: string) => void;

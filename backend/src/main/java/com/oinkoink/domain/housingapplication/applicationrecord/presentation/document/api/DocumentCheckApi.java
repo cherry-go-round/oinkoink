@@ -11,11 +11,13 @@ import com.oinkoink.global.response.ApiResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 /**
  * 서류 체크 저장의 HTTP 계약·입력 검증·문서. 회원은 JWT의 회원 id다. Controller는 이 계약의 실행만 구현한다.
  */
+@Tag(name = "서류")
 public interface DocumentCheckApi {
 
     /** 서류 체크 한 항목을 저장한다. 발급일 경고가 있어도 저장한다. 지금 서류 단계의 항목만 저장한다. */

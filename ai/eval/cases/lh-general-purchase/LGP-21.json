@@ -1,0 +1,81 @@
+{
+  "case_id": "LGP-21",
+  "product_key": "LH|PURCHASE|일반매입임대",
+  "notice_version_id": "NV-LH-2015122300020972-1",
+  "judge_date": "2026-11-10",
+  "title": "부산: 한부모가족(자녀 1명) 2인, 소득 250만 → 1순위",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1988-11-11",
+      "has_children": true,
+      "is_household_head": true,
+      "owns_house": false,
+      "applicant_monthly_income": 2500000,
+      "applicant_total_assets": 30000000,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": true,
+      "is_married_or_engaged": false,
+      "is_single_parent": true,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [
+        "SINGLE_PARENT"
+      ],
+      "registered_disabled_relations": []
+    },
+    "unknown_fields": [],
+    "members": [
+      {
+        "member_id": "M1",
+        "relation": "CHILD",
+        "facts": {
+          "birth_date": "2016-03-15",
+          "is_resident_together": true,
+          "owns_house": false,
+          "monthly_income": 0,
+          "total_assets": 0,
+          "car_value": 0
+        },
+        "unknown_fields": []
+      }
+    ],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": 1,
+        "ranks": {
+          "1": "ELIGIBLE",
+          "2": "ELIGIBLE"
+        },
+        "expected_rank": 1,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "1순위 지원대상 한부모가족. 2인 소득 250만 ≤ 100% 6,452,897원",
+      "pages": [
+        "공고문 p.4 세부 자격요건",
+        "공고문 p.4 소득보유기준"
+      ]
+    }
+  ],
+  "trap": null
+}

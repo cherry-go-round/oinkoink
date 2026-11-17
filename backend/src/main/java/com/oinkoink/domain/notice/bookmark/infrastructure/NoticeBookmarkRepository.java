@@ -21,15 +21,18 @@ public class NoticeBookmarkRepository {
         this.jdbcClient = jdbcClient;
     }
 
+    /** 숨긴 공고(-762)는 없는 공고와 같게 본다. */
     public boolean existsNotice(String noticeId) {
-        return jdbcClient.sql("select exists(select 1 from housing.notice where service_notice_id = :noticeId)")
-            .param("noticeId", noticeId).query(Boolean.class).single();
+        return jdbcClient.sql("""
+            select exists(select 1 from housing.notice where service_notice_id = :noticeId and hidden_at is null)
+            """).param("noticeId", noticeId).query(Boolean.class).single();
     }
 
     public void save(NoticeBookmark bookmark) {
         jdbcClient.sql("""
             insert into housing.notice_bookmark(member_id, notice_id, created_at)
-            select :memberId, n.notice_id, :createdAt from housing.notice n where n.service_notice_id = :noticeId
+            select :memberId, n.notice_id, :createdAt from housing.notice n
+            where n.service_notice_id = :noticeId and n.hidden_at is null
             on conflict (member_id, notice_id) do nothing
             """).param("memberId", bookmark.memberId()).param("noticeId", bookmark.noticeId())
             .param("createdAt", bookmark.createdAt()).update();
@@ -41,7 +44,7 @@ public class NoticeBookmarkRepository {
             join housing.notice n on n.notice_id = b.notice_id
             where b.member_id = :memberId and n.service_notice_id = :noticeId
             """).param("memberId", memberId).param("noticeId", noticeId)
-            .query((rs, row) -> new NoticeBookmark(memberId, noticeId,
+            .query((rs, _) -> new NoticeBookmark(memberId, noticeId,
                 Objects.requireNonNull(rs.getObject("created_at", OffsetDateTime.class)))).optional();
     }
 
@@ -60,21 +63,26 @@ public class NoticeBookmarkRepository {
             select n.service_notice_id from housing.notice_bookmark b
             join housing.notice n on n.notice_id = b.notice_id
             where b.member_id = :memberId and n.service_notice_id in (:noticeIds)
-            """).param("memberId", memberId).param("noticeIds", noticeIds).query(String.class).list());
+            """).param("memberId", memberId).param("noticeIds", noticeIds)
+            .query((rs, _) -> Objects.requireNonNull(rs.getString("service_notice_id"))).list());
     }
 
-    public List<String> findNoticeIds(long memberId, int page, int size) {
+    /** 필터와 페이지는 공고 후보를 모두 대조한 뒤 적용한다. */
+    public List<String> findNoticeIds(long memberId) {
         return jdbcClient.sql("""
             select n.service_notice_id from housing.notice_bookmark b
             join housing.notice n on n.notice_id = b.notice_id
-            where b.member_id = :memberId order by b.created_at desc, b.notice_id desc
-            limit :size offset :offset
-            """).param("memberId", memberId).param("size", size).param("offset", (long) page * size)
-            .query(String.class).list().stream().map(Objects::requireNonNull).toList();
+            where b.member_id = :memberId and n.hidden_at is null
+            order by b.created_at desc, b.notice_id desc
+            """).param("memberId", memberId)
+            .query((rs, _) -> Objects.requireNonNull(rs.getString("service_notice_id"))).list();
     }
 
     public long count(long memberId) {
-        return jdbcClient.sql("select count(*) from housing.notice_bookmark where member_id = :memberId")
-            .param("memberId", memberId).query(Long.class).single();
+        return jdbcClient.sql("""
+            select count(*) from housing.notice_bookmark b
+            join housing.notice n on n.notice_id = b.notice_id
+            where b.member_id = :memberId and n.hidden_at is null
+            """).param("memberId", memberId).query(Long.class).single();
     }
 }

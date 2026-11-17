@@ -258,6 +258,6 @@ const styles = StyleSheet.create({
     width: `${100 / 7}%`,
     height: sizes.scheduleMoreHeight,
     textAlign: 'center',
-    color: colors.iconInactive,
+    color: colors.textMuted,
   },
 });

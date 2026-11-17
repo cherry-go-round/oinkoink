@@ -7,6 +7,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -44,34 +45,37 @@ class OpenApiDocumentationTest {
         assertThat(manualResponses.propertyNames()).contains("201").doesNotContain("200");
         // 직접 추가 할 일 경로 3개(-379)는 -635에서 지웠다
         assertThat(paths.has("/api/me/custom-tasks")).isFalse();
-        // 판정 4개(A1·A2 한 경로 -355, A3 -251, A4 -356, A6 -358) + 인증 4개
-        // + 목록·건수 2개(-353. 선택지 A12는 -480에서 지움)
-        // + 공고 상세 4개(A14~A17 -299) + 선정 방식(A5 -357) + 회원가입·약관 동의 내역 2개(-167)
-        // + 근거·파일 4개(A7·A8·A9·A10 -301) + 홈 건수(A20 -247) + 아이디 로그인(-399) + 홈 신청(A22)
-        // + 신청 기록용 공고 검색(B8 -406) + 내 신청 목록·상세 2개(B2·B3 -252) + 신청 기록 입력 정보(B9 -241)
-        // + 온보딩 저장·완료·내 프로필 3개(U1~U3 -281)
-        // + 내 신청 일정 달력(-254) + 공고 상세 중복신청 안내(B14 -377)
-        // + 세대원 추가·수정·삭제(경로 2개)·자녀 추가(A24~A27 -455) + 추가 질문 목록·답 저장(A22·A23 -309)
-        // + 아이디 회원가입·중복확인 2개(-470)
-        // + 카드 중복신청 안내(B15 -376) + 직접 입력 등록(B11 -310, B10은 B2와 같은 경로)
-        // + 서류 체크 저장(B16 -253)
-        // + 입력 내용 수정(B12·B13 -242, B7 삭제는 B3과 같은 경로)
-        // + 상태 변경(B4)·제출 기록·제출 취소(B5·B6 한 경로) 2개(-186)
-        // + 다음 할 일(B17 -243)
-        // + 상태 확인 건 목록·숨김(B18·B19 -313)
-        // + 내 정보 단계 수정·저장 전 확인 2개(CHG -244)
-        // + 서류 목록·발급 기준 2개(B20·B21 -187)
-        // + 서류 준비 진행률(B22 -382)
-        // + 카카오 앱 SDK 로그인(-575)
-        // 푸시 기기 등록·해제(-598)와 설정 조회·저장(-599)은 각각 같은 경로를 쓴다.
-        // + 공고별 찜 목록(F1)·찜하기와 찜 풀기(F2·F3 한 경로) 2개(-534)
-        // + 내 장소 목록·추가와 수정·삭제 2개(U6~U9 -508), 출퇴근 경로(A29 -508)
-        // + 장소 검색(U10 -627)
-        // + 저장하기(F4)·저장 취소(F5)·저장한 주택 목록(F6) 3개(-535)
-        // + 공고 평면도 목록(A30 -628)
-        // + 직접 확인 체크·체크 풀기(A31·A32 한 경로 -665)
-        // 공고 북마크 저장·해제 한 경로와 목록 한 경로(-738)
+        // HTTP 메서드가 달라도 같은 URL은 하나의 경로로 센다.
         assertThat(paths.size()).isEqualTo(75);
+        assertOptionalParameters(paths, "/api/me/housing-applications", "get", "scope", "noticeId");
+        assertOptionalParameters(paths, "/api/me/preparation/schedules", "get", "month", "date");
+        assertOptionalParameters(paths, "/api/me/home/schedules", "get", "region");
+        assertOptionalParameters(paths, "/api/me/housing-applications/{applicationId}/documents", "get", "stage");
+        assertOptionalParameters(paths, "/api/me/notices/{noticeId}/additional-questions", "get", "questionIds");
+        assertOptionalParameters(paths, "/api/me/assessments/{assessmentId}/evidences", "get", "subjectType",
+            "subjectId");
+        assertOptionalParameters(paths, "/api/notices/{noticeId}/evidences", "get", "subjectType", "subjectId");
+        assertOptionalParameters(paths, "/api/notices/{noticeId}/recruit-units", "get", "trackId");
+        assertOptionalParameters(paths, "/api/notices/{noticeId}/schedule", "get", "trackId");
+        assertOptionalParameters(paths, "/api/notices/{noticeId}/rent-conditions", "get", "recruitUnitId", "trackId");
+        assertOptionalParameters(paths, "/api/me/notices/{noticeId}/house-likes", "get", "trackId");
+        String houseLikePath = "/api/me/notices/{noticeId}/house-likes/{recruitUnitId}/{houseType}";
+        assertOptionalParameters(paths, houseLikePath, "put", "trackId");
+        assertOptionalParameters(paths, houseLikePath, "delete", "trackId");
+        assertThat(paths.path("/api/me/home/schedules").path("get").path("tags").toString()).isEqualTo("[\"홈\"]");
+        assertThat(paths.path("/api/me/home/applications").path("get").path("tags").toString()).isEqualTo("[\"홈\"]");
+        assertThat(paths.path("/api/me/preparation/schedules").path("get").path("tags").toString())
+            .isEqualTo("[\"일정\"]");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/next-tasks").path("get").path("tags")
+            .toString()).isEqualTo("[\"일정\"]");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/document-progress").path("get")
+            .path("tags").toString()).isEqualTo("[\"서류\"]");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/document-checks").path("put")
+            .path("tags").toString()).isEqualTo("[\"서류\"]");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/documents").path("get")
+            .path("tags").toString()).isEqualTo("[\"서류\"]");
+        assertThat(paths.path("/api/me/housing-applications/{applicationId}/documents/{requirementId}").path("get")
+            .path("tags").toString()).isEqualTo("[\"서류\"]");
         assertThat(paths.path("/api/me/notices/{noticeId}/bookmark").has("put")).isTrue();
         assertThat(paths.path("/api/me/notices/{noticeId}/bookmark").has("delete")).isTrue();
         assertThat(paths.path("/api/me/notice-bookmarks").has("get")).isTrue();
@@ -279,6 +283,18 @@ class OpenApiDocumentationTest {
         // 예전 공개 판정 조회 경로는 이제 없고, 공고 경로도 공개가 아니다
         assertThat(getResponse("/api/notices/NV-M08-1/judgment").statusCode()).isEqualTo(401);
         assertThat(getResponse("/api/me/notices/N-M08/multiple-application-notices").statusCode()).isEqualTo(401);
+    }
+
+    private static void assertOptionalParameters(JsonNode paths, String path, String method, String... names) {
+        List<String> found = new ArrayList<>();
+        for (JsonNode parameter : paths.path(path).path(method).path("parameters")) {
+            String name = parameter.path("name").asString();
+            if (List.of(names).contains(name)) {
+                assertThat(parameter.path("required").asBoolean()).as("%s %s: %s", method, path, name).isFalse();
+                found.add(name);
+            }
+        }
+        assertThat(found).containsExactlyInAnyOrder(names);
     }
 
     private HttpResponse<String> getResponse(String path) throws Exception {

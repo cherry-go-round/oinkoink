@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchQueryRepository;
+import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchQueryRepository.MatchRecord;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchService;
 import com.oinkoink.domain.housingapplication.applicationrecord.application.multipleapplication.RestrictionMatchService.RestrictionMatch;
 import com.oinkoink.domain.housingapplication.applicationrecord.domain.ApplicationStatus;
@@ -282,9 +283,10 @@ class RestrictionMatchIntegrationTest {
         draftStandard("FIXED", LocalDate.of(2026, 12, 14));
         jdbc.execute("""
             insert into housing.housing_application_category overriding system value
-            select (jsonb_populate_record(null::housing.housing_application_category,to_jsonb(c) ||
-                '{"apply_track_id":998902,"rule_revision":2,"source_apply_track_id":"AT-foreign"}'::jsonb)).*
-            from housing.housing_application_category c where apply_track_id=900001
+            select copied.* from housing.housing_application_category c
+            cross join lateral jsonb_populate_record(null::housing.housing_application_category,to_jsonb(c) ||
+                '{"apply_track_id":998902,"rule_revision":2,"source_apply_track_id":"AT-foreign"}'::jsonb) copied
+            where c.apply_track_id=900001
             """);
         schedule(VERSION, 2, "foreign-date", "WINNER_ANNOUNCE", "FIXED", LocalDate.of(2020, 1, 1), 998902L);
         activate(VERSION, 2);
@@ -395,6 +397,7 @@ class RestrictionMatchIntegrationTest {
             assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-SH428");
             assertThat(result.guidance().counterpartNoticeId()).isEqualTo("N-M08");
             assertThat(result.guidance().recordNoticeId()).isEqualTo("N-M08");
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-SH428");
             assertThat(result.guidance().evidenceClauseIds()).containsExactly("target-reserve-clause");
         });
@@ -454,6 +457,7 @@ class RestrictionMatchIntegrationTest {
             assertThat(result.restrictionId()).isEqualTo("record-reserve");
             assertThat(result.guidance().sourceNoticeId()).isEqualTo("N-M08");
             assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_ONE_OF_TWO);
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isNull();
         });
     }
@@ -477,10 +481,11 @@ class RestrictionMatchIntegrationTest {
         schedule(998810, 1, "draft-apply", "APPLY", "FIXED", LocalDate.of(2025, 1, 1), null);
         jdbc.update("""
             insert into housing.recruitment_unit overriding system value
-            select (jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
+            select copied.* from housing.recruitment_unit u
+            cross join lateral jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
                 '{"recruit_unit_id":998905,"notice_version_id":998810,"rule_revision":1,
-                  "source_recruit_unit_id":"RU-draft"}'::jsonb)).*
-            from housing.recruitment_unit u where notice_version_id=? and rule_revision=0 limit 1
+                  "source_recruit_unit_id":"RU-draft"}'::jsonb) copied
+            where u.notice_version_id=? and u.rule_revision=0 limit 1
             """, withoutRevision);
         jdbc.update("insert into housing.recruitment_unit_region(recruit_unit_id,region_code,region_scope) "
             + "values(998905,'50000','REGIONAL')");
@@ -492,6 +497,7 @@ class RestrictionMatchIntegrationTest {
             assertThat(result.guidance().sourceNoticeId()).isEqualTo(missing.equals("RECORD") ? "N-SH428" : "N-M08");
             assertThat(result.guidance().evidenceClauseIds()).containsExactly("published-reserve-clause");
             assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_ONE_OF_TWO);
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isNull();
             assertThat(missing.equals("RECORD") ? result.guidance().recordNoticeName()
                 : result.guidance().counterpartNoticeName()).isEqualTo(missing.equals("RECORD")
@@ -509,7 +515,7 @@ class RestrictionMatchIntegrationTest {
         configureReserveComparison();
         activate(VERSION, 2);
         assertThat(query.findReserveRecordsForNotice(990001, Set.of(990101L, 990102L, 990201L)))
-            .extracting(context -> context.applicationId()).containsExactly(990101L);
+            .extracting(MatchRecord::applicationId).containsExactly(990101L);
         assertThat(query.findReserveRecordsForNotice(990002, Set.of(990101L))).isEmpty();
     }
 
@@ -548,6 +554,7 @@ class RestrictionMatchIntegrationTest {
 
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_ONE_OF_TWO);
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isNull();
         });
     }
@@ -571,6 +578,7 @@ class RestrictionMatchIntegrationTest {
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().wording()).isEqualTo(status.equals("FIXED")
                 ? Wording.RESERVE_FUTURE_MAY_BE_REPLACED : Wording.RESERVE_FUTURE_ONE_OF_TWO);
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeId())
                 .isEqualTo(status.equals("FIXED") ? "N-M08" : null);
         });
@@ -599,6 +607,7 @@ class RestrictionMatchIntegrationTest {
         activate(900002, 2);
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_ONE_OF_TWO);
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isNull();
         });
     }
@@ -627,6 +636,7 @@ class RestrictionMatchIntegrationTest {
         activate(900002, 2);
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_MAY_BE_REPLACED);
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-M08");
         });
     }
@@ -639,9 +649,10 @@ class RestrictionMatchIntegrationTest {
             + "where notice_version_id in (900001,900002)");
         jdbc.execute("""
             insert into housing.housing_application_category overriding system value
-            select (jsonb_populate_record(null::housing.housing_application_category,to_jsonb(c) ||
-                '{"apply_track_id":998902,"rule_revision":2,"natural_key":"selected-track"}'::jsonb)).*
-            from housing.housing_application_category c where apply_track_id=900001
+            select copied.* from housing.housing_application_category c
+            cross join lateral jsonb_populate_record(null::housing.housing_application_category,to_jsonb(c) ||
+                '{"apply_track_id":998902,"rule_revision":2,"natural_key":"selected-track"}'::jsonb) copied
+            where c.apply_track_id=900001
             """);
         jdbc.update("delete from housing.notice_schedule where notice_version_id=900001 and rule_revision=2 "
             + "and event='APPLY' and apply_track_id is null");
@@ -653,6 +664,7 @@ class RestrictionMatchIntegrationTest {
         activate(900002, 2);
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().wording()).isEqualTo(Wording.RESERVE_FUTURE_MAY_BE_REPLACED);
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-M08");
         });
     }
@@ -676,6 +688,7 @@ class RestrictionMatchIntegrationTest {
 
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.restrictionId()).isEqualTo("target-reserve");
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeId()).isEqualTo("N-M08");
         });
     }
@@ -690,9 +703,10 @@ class RestrictionMatchIntegrationTest {
             + "where supply_type_mapping_id=24");
         jdbc.execute("""
             insert into housing.recruitment_unit overriding system value
-            select (jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
-                '{"recruit_unit_id":998903,"rule_revision":2,"source_recruit_unit_id":"RU-short"}'::jsonb)).*
-            from housing.recruitment_unit u where notice_version_id=900002 and rule_revision=0 limit 1
+            select copied.* from housing.recruitment_unit u
+            cross join lateral jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
+                '{"recruit_unit_id":998903,"rule_revision":2,"source_recruit_unit_id":"RU-short"}'::jsonb) copied
+            where u.notice_version_id=900002 and u.rule_revision=0 limit 1
             """);
         jdbc.update("insert into housing.recruitment_unit_region(recruit_unit_id,region_code,region_scope) "
             + "values(998903,'50000','REGIONAL')");
@@ -702,6 +716,7 @@ class RestrictionMatchIntegrationTest {
             String.class);
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().sourceNoticeName()).isEqualTo(province + " 테스트국민임대");
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeName())
                 .isEqualTo(province + " 테스트국민임대");
         });
@@ -717,10 +732,11 @@ class RestrictionMatchIntegrationTest {
         for (int id : List.of(998903, 998904)) {
             jdbc.update("""
                 insert into housing.recruitment_unit overriding system value
-                select (jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
+                select copied.* from housing.recruitment_unit u
+                cross join lateral jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
                     jsonb_build_object('recruit_unit_id',cast(? as bigint),'rule_revision',2,
-                        'source_recruit_unit_id',cast(? as text),'natural_key',cast(? as text)))).*
-                from housing.recruitment_unit u where notice_version_id=900002 and rule_revision=0 limit 1
+                        'source_recruit_unit_id',cast(? as text),'natural_key',cast(? as text))) copied
+                where u.notice_version_id=900002 and u.rule_revision=0 limit 1
                 """, id, "RU-" + id, "unit-" + id);
         }
         jdbc.update("insert into housing.recruitment_unit_region(recruit_unit_id,region_code,region_scope) "
@@ -729,6 +745,7 @@ class RestrictionMatchIntegrationTest {
         activate(900002, 2);
         assertThat(service.findForNotice(990001, IDS, "N-SH428")).singleElement().satisfies(result -> {
             assertThat(result.guidance().sourceNoticeName()).isEqualTo("지역 미확인 대상 공고");
+            assertThat(result.guidance().futureReserveImpact()).isNotNull();
             assertThat(result.guidance().futureReserveImpact().affectedNoticeName()).isEqualTo("지역 미확인 대상 공고");
         });
     }
@@ -860,9 +877,10 @@ class RestrictionMatchIntegrationTest {
         revision(VERSION, 2, METHODS);
         jdbc.execute("""
             insert into housing.recruitment_unit overriding system value
-            select (jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
-                '{"recruit_unit_id":998903,"rule_revision":2,"source_recruit_unit_id":"RU-short"}'::jsonb)).*
-            from housing.recruitment_unit u where notice_version_id=900001 and rule_revision=0 limit 1
+            select copied.* from housing.recruitment_unit u
+            cross join lateral jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
+                '{"recruit_unit_id":998903,"rule_revision":2,"source_recruit_unit_id":"RU-short"}'::jsonb) copied
+            where u.notice_version_id=900001 and u.rule_revision=0 limit 1
             """);
         jdbc.update("insert into housing.recruitment_unit_region(recruit_unit_id,region_code,region_scope) "
             + "values(998903,'50000','REGIONAL')");
@@ -966,10 +984,11 @@ class RestrictionMatchIntegrationTest {
         for (int id : List.of(998903, 998904)) {
             jdbc.update("""
                 insert into housing.recruitment_unit overriding system value
-                select (jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
+                select copied.* from housing.recruitment_unit u
+                cross join lateral jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
                     jsonb_build_object('recruit_unit_id',cast(? as bigint),'rule_revision',2,
-                        'source_recruit_unit_id',cast(? as text),'natural_key',cast(? as text)))).*
-                from housing.recruitment_unit u where notice_version_id=900001 and rule_revision=0 limit 1
+                        'source_recruit_unit_id',cast(? as text),'natural_key',cast(? as text))) copied
+                where u.notice_version_id=900001 and u.rule_revision=0 limit 1
                 """, id, "RU-" + id, "unit-" + id);
         }
         jdbc.update("insert into housing.recruitment_unit_region(recruit_unit_id,region_code,region_scope) "
@@ -992,9 +1011,10 @@ class RestrictionMatchIntegrationTest {
         draftStandard("FIXED", LocalDate.of(2026, 12, 14));
         jdbc.execute("""
             insert into housing.recruitment_unit overriding system value
-            select (jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
-                '{"recruit_unit_id":998903,"rule_revision":2,"source_recruit_unit_id":"RU-short"}'::jsonb)).*
-            from housing.recruitment_unit u where notice_version_id=900001 and rule_revision=0 limit 1
+            select copied.* from housing.recruitment_unit u
+            cross join lateral jsonb_populate_record(null::housing.recruitment_unit,to_jsonb(u) ||
+                '{"recruit_unit_id":998903,"rule_revision":2,"source_recruit_unit_id":"RU-short"}'::jsonb) copied
+            where u.notice_version_id=900001 and u.rule_revision=0 limit 1
             """);
         jdbc.update("insert into housing.recruitment_unit_region(recruit_unit_id,region_code,region_scope) "
             + "values(998903,'50000','REGIONAL')");
@@ -1056,7 +1076,7 @@ class RestrictionMatchIntegrationTest {
 
     private void restriction(long version, int revision, String id, String validation, boolean conflict,
         List<String> codes, List<String> products, String method, Map<String, Object> options) {
-        var fields = new java.util.HashMap<String, Object>(options);
+        var fields = new java.util.HashMap<>(options);
         fields.put("validation_status", validation);
         fields.put("source_conflict", conflict);
         fields.put("waitlist_selection_method_id", method);
@@ -1106,11 +1126,12 @@ class RestrictionMatchIntegrationTest {
     private void newVersion(long id, int number, String sourceId, long previous) {
         jdbc.update("""
             insert into housing.notice_version overriding system value
-            select (jsonb_populate_record(null::housing.notice_version,to_jsonb(v) ||
+            select copied.* from housing.notice_version v
+            cross join lateral jsonb_populate_record(null::housing.notice_version,to_jsonb(v) ||
                 jsonb_build_object('notice_version_id',cast(? as bigint),'version_no',cast(? as integer),
                     'source_notice_version_id',cast(? as text),'previous_version_id',cast(? as bigint),
-                    'rule_revision',null))).*
-            from housing.notice_version v where notice_version_id=?
+                    'rule_revision',null)) copied
+            where v.notice_version_id=?
             """, id, number, sourceId, previous, previous);
         jdbc.update("""
             insert into housing.notice_document
@@ -1123,11 +1144,11 @@ class RestrictionMatchIntegrationTest {
     private void addTrack(long version, long track) {
         jdbc.update("""
             insert into housing.housing_application_category overriding system value
-            select (jsonb_populate_record(null::housing.housing_application_category,to_jsonb(c) ||
+            select copied.* from housing.housing_application_category c
+            cross join lateral jsonb_populate_record(null::housing.housing_application_category,to_jsonb(c) ||
                 jsonb_build_object('apply_track_id',cast(? as bigint),'rule_revision',2,
-                    'source_apply_track_id',cast(? as text),'natural_key',cast(? as text)))).*
-            from housing.housing_application_category c
-            where notice_version_id=? and rule_revision=0 limit 1
+                    'source_apply_track_id',cast(? as text),'natural_key',cast(? as text))) copied
+            where c.notice_version_id=? and c.rule_revision=0 limit 1
             """, track, "AT-" + track, "track-" + track, version);
     }
 

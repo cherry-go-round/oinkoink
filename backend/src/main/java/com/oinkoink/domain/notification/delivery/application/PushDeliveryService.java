@@ -45,7 +45,7 @@ public class PushDeliveryService {
 
     private void enqueueCommitted(PushNotification notification) {
         try {
-            transaction.executeWithoutResult(status -> repository.enqueue(notification, clock.instant()));
+            transaction.executeWithoutResult(_ -> repository.enqueue(notification, clock.instant()));
         } catch (RuntimeException exception) {
             // DB 자체가 불가할 때 이력을 저장할 수 없으므로 민감 정보 없이 오류만 기록한다.
             log.error("Push delivery enqueue failed: {}", exception.getClass().getSimpleName());

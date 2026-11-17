@@ -79,7 +79,7 @@ def test_order_runs_after_skip_and_before_limit() -> None:
     collector.fetch_notices = lambda start, end: listed  # type: ignore[method-assign]
     seen: list[list[str]] = []
 
-    def reverse(items):  # noqa: ANN001, ANN202
+    def reverse(items):
         seen.append([n.source_notice_id for n in items])
         return list(reversed(items))
 

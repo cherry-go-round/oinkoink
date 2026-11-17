@@ -82,7 +82,7 @@ def test_derived_columns_read_by_engine_are_included() -> None:
 
 
 def test_household_conditions_use_scope_only() -> None:
-    """무주택·소득·자산·자동차는 세대범위로만 쓴다(11/05 지영 결정, S15P31A303-460)."""
+    """무주택·소득·자산·자동차는 세대범위로만 쓴다(S15P31A303-460)."""
     for key in (
         "household_member_owns_house",
         "is_homeless_household_member",

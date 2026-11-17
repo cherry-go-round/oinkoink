@@ -48,7 +48,7 @@ USER_RENAMES = {
     "is_basic_livelihood": "is_basic_livelihood_recipient",
     "is_near_poverty": "is_near_poor",
     "single_parent_certified": "is_single_parent_support_target",
-    # 소득근거지는 근무지 칸으로 읽는다(-416, 11/05 지영 결정)
+    # 소득근거지는 근무지 칸으로 읽는다(-416)
     "income_base_sido": "workplace_sido",
     "income_base_sigungu": "workplace_sigungu",
 }

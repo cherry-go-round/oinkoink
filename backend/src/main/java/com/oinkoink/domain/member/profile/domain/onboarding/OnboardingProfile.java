@@ -213,7 +213,7 @@ public final class OnboardingProfile {
             }
         }
         if (!field.codes().isEmpty()) {
-            codes.sort((left, right) -> field.codes().indexOf(left) - field.codes().indexOf(right));
+            codes.sort(java.util.Comparator.comparingInt(field.codes()::indexOf));
         }
         if (codes.isEmpty() && field.key().equals(RELATIONS)) {
             throw InvalidProfileAnswerException.invalid("함께 등록된 관계를 하나 이상 골라 주세요");
@@ -232,7 +232,8 @@ public final class OnboardingProfile {
             Object count = raw.get(relation);
             counts.put(relation, count == null ? 0 : requireNonNegative(key, requireType(key, count, Integer.class)));
         }
-        if (!catalog.getCountColumns().keySet().containsAll(raw.keySet())) {
+        if (raw.keySet().stream().anyMatch(relation -> !(relation instanceof String name)
+            || !catalog.getCountColumns().containsKey(name))) {
             throw InvalidProfileAnswerException.invalid("인원을 받을 수 없는 관계입니다: " + raw.keySet());
         }
         return ProfileAnswer.answered(Collections.unmodifiableMap(counts));

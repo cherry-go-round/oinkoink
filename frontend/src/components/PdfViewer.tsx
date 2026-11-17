@@ -24,7 +24,8 @@ export interface PdfViewerProps {
   /** 처음 보여 줄 쪽(0부터). 바꾸면 그 쪽으로 이동한다. */
   pageIndex: number;
   highlight: PdfHighlight | null;
-  highlightColor: string;
+  /** 해당 부분 밖을 어둡게 가릴지. 「전체 보기」로 끄면 아무 표시 없는 원본이다 */
+  isSpotlightOn: boolean;
   onLoad?: (pageCount: number) => void;
   onPageChange?: (pageIndex: number) => void;
   onError?: (message: string) => void;
@@ -39,7 +40,7 @@ export function PdfViewer({
   source,
   pageIndex,
   highlight,
-  highlightColor,
+  isSpotlightOn,
   onLoad,
   onPageChange,
   onError,
@@ -51,8 +52,7 @@ export function PdfViewer({
     () =>
       getPdfViewerHtml({
         backgroundColor: colors.bgSubtle,
-        labelColor: colors.textAccent,
-        labelTextColor: colors.textInverse,
+        dimColor: colors.documentDim,
       }),
     [],
   );
@@ -89,7 +89,7 @@ export function PdfViewer({
     pdfData,
     pageIndex,
     highlight,
-    highlightColor,
+    isSpotlightOn,
   });
 
   function handleMessage(event: WebViewMessageEvent) {

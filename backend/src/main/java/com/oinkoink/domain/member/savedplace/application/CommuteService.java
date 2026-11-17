@@ -114,7 +114,7 @@ public class CommuteService {
     private void checkRateLimit(long memberId) {
         Instant now = clock.instant();
         Instant windowStart = now.minusSeconds(RATE_WINDOW_SECONDS);
-        Deque<Instant> times = recentRequests.computeIfAbsent(memberId, id -> new ArrayDeque<>());
+        Deque<Instant> times = recentRequests.computeIfAbsent(memberId, _ -> new ArrayDeque<>());
         synchronized (times) {
             while (!times.isEmpty() && !times.peekFirst().isAfter(windowStart)) {
                 times.pollFirst();

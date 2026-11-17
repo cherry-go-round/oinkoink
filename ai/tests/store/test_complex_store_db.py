@@ -2,28 +2,39 @@
 (test_notice_store_db.py 머리말)."""
 
 import json
+from dataclasses import replace
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import psycopg
 import pytest
 
-from oinkoink_ai.collect.models import ComplexInfo
+from oinkoink_ai.collect.models import (
+    ComplexHouseType,
+    ComplexInfo,
+    ComplexSchedule,
+    SourceResponseKind,
+)
 from oinkoink_ai.geo.houses import HouseAddress
 from oinkoink_ai.geo.locate import ComplexLocation, LocateStatus
-from oinkoink_ai.schema.codes import Agency, ValidationStatus
-from oinkoink_ai.schema.models import House
+from oinkoink_ai.schema.codes import Agency, DocumentKind, FileFormat, ValidationStatus
+from oinkoink_ai.schema.models import Document, House
 from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.complex_store import (
+    RecruitUnitPlace,
     find_complex_location,
     has_notice_complexes,
     list_current_notice_versions,
     list_house_addresses,
     list_located_complexes,
+    list_recruit_unit_places,
     parse_household_count,
     save_notice_complexes,
     update_complex_nearby,
+    update_image_complex_names,
 )
-from oinkoink_ai.store.notice_store import save_notice_revision
+from oinkoink_ai.store.notice_store import add_notice_documents, save_notice_revision
+from oinkoink_ai.store.source_response_store import save_source_responses
 
 SAMPLE = Path(__file__).parents[1] / "fixtures/extraction_samples/jeju-youth-purchase.json"
 GURI = ComplexInfo("구리갈매 S1", "경기도 구리시 갈매동", "갈매중앙로25", "1,200", "2018년 11월")
@@ -140,3 +151,113 @@ def test_list_house_addresses_and_has_complexes(conn: psycopg.Connection) -> Non
     save_notice_complexes(conn, version_id, [GURI], [ComplexLocation(LocateStatus.SKIPPED)])
 
     assert has_notice_complexes(conn, version_id)
+
+
+@pytest.mark.db
+def test_list_recruit_unit_places_reads_any_unit_kind(conn: psycopg.Connection) -> None:
+    version_id = _save_sample(conn)  # 제주 청년매입: 모집단위가 주택 묶음(HOUSE_GROUP) 하나
+
+    assert list_recruit_unit_places(conn, version_id) == [
+        RecruitUnitPlace("제주시", "제주특별자치도", "제주시")
+    ]
+    assert list_recruit_unit_places(conn, "NV-없음-1") == []
+
+
+DONGTAN = ComplexInfo(
+    "화성동탄2 A4-1블록 행복주택",
+    "경기도 화성시 동탄구 동탄영천로 108-21(영천동)",
+    "",
+    "1640",
+    "2020.08",
+    source_row={"LCC_NT_NM": "화성동탄2 A4-1블록 행복주택", "DDO_AR": "16.3~44.98"},
+    house_types=[
+        ComplexHouseType("16A형", 16.3, 25.1, 100, 12, None, None, {"HTY_NNA": "16A형"}),
+        ComplexHouseType("26A", 26.9, 40.4, 80, None, 22000000, 380000, {"HTY_NNA": "26A"}),
+    ],
+    schedules=[
+        ComplexSchedule(
+            date(2026, 11, 10),
+            date(2026, 11, 12),
+            "2026.11.10 10:00 ~ 2026.11.12 17:10",
+            None,
+            None,
+            None,
+            date(2026, 12, 9),
+            None,
+            None,
+            {"SBD_LGO_NM": "화성동탄2 A4-1블록 행복주택"},
+        )
+    ],
+)
+
+
+@pytest.mark.db
+def test_save_house_types_schedule_and_source_row(conn: psycopg.Connection) -> None:
+    """단지 원값·단지별 일정·주택형 행을 저장하고 다시 저장하면 덮어쓴다(783)."""
+    version_id = _save_sample(conn)
+    skipped = ComplexLocation(LocateStatus.SKIPPED)
+
+    save_notice_complexes(conn, version_id, [DONGTAN], [skipped])
+    changed = replace(DONGTAN, house_types=[replace(DONGTAN.house_types[0], house_type="16A")])
+    save_notice_complexes(conn, version_id, [changed], [skipped])
+
+    complex_row = conn.execute("SELECT source_json, schedule_json FROM notice_complex").fetchone()
+    assert complex_row["source_json"]["DDO_AR"] == "16.3~44.98"
+    assert complex_row["schedule_json"][0]["application_start"] == "2026-11-10"
+    assert complex_row["schedule_json"][0]["document_start"] is None
+    houses = conn.execute(
+        "SELECT row_order, house_type, exclusive_area, supply_household_count, deposit_amount"
+        " FROM notice_complex_house_type ORDER BY row_order"
+    ).fetchall()
+    # 줄어든 둘째 줄은 AI 계정에 DELETE가 없어 남는다
+    assert [(h["row_order"], h["house_type"]) for h in houses] == [(0, "16A"), (1, "26A")]
+    assert float(houses[0]["exclusive_area"]) == 16.3 and houses[0]["supply_household_count"] == 12
+    assert houses[1]["deposit_amount"] == 22000000
+
+
+@pytest.mark.db
+def test_save_source_responses_overwrites(conn: psycopg.Connection) -> None:
+    version_id = _save_sample(conn)
+    body = [{"dsSbd": [{"LCC_NT_NM": "가"}]}]
+
+    save_source_responses(conn, version_id, {SourceResponseKind.LH_DETAIL: body})
+    save_source_responses(
+        conn,
+        version_id,
+        {SourceResponseKind.LH_DETAIL: [{}], SourceResponseKind.LH_SUPPLY: body},
+    )
+
+    rows = conn.execute(
+        "SELECT source_kind, response_json FROM notice_source_response ORDER BY source_kind"
+    ).fetchall()
+    assert [(r["source_kind"], r["response_json"]) for r in rows] == [
+        ("LH_DETAIL", [{}]),
+        ("LH_SUPPLY", body),
+    ]
+    with pytest.raises(LookupError):
+        save_source_responses(conn, "NV-없음-1", {SourceResponseKind.LH_DETAIL: body})
+
+
+@pytest.mark.db
+def test_update_image_complex_names(conn: psycopg.Connection) -> None:
+    version_id = _save_sample(conn)
+    url = "https://apply.lh.or.kr/lhapply/lhImageView2.do?fileid=1"
+    image = Document(
+        document_id="DOC-URL-783000000000",
+        notice_version_id=version_id,
+        document_kind=DocumentKind.OTHER,
+        file_format=FileFormat.OTHER,
+        source_label="전경사진.jpg",
+        source_category_label="전경사진",
+        source_url=url,
+        collected_at=datetime(2026, 11, 13, tzinfo=UTC),
+    )
+    add_notice_documents(conn, version_id, [image])
+
+    assert update_image_complex_names(conn, version_id, {url: "화성동탄2 A4-1블록 행복주택"}) == 1
+    assert update_image_complex_names(conn, version_id, {url: "화성동탄2 A4-1블록 행복주택"}) == 0
+
+    payload = conn.execute(
+        "SELECT payload_json FROM notice_document WHERE source_url = %s", (url,)
+    ).fetchone()["payload_json"]
+    assert payload["complex_name"] == "화성동탄2 A4-1블록 행복주택"

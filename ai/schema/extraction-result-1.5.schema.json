@@ -1598,6 +1598,18 @@
           "default": null,
           "title": "Complex Name"
         },
+        "house_type_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "House Type Key"
+        },
         "collected_at": {
           "format": "date-time",
           "title": "Collected At",
@@ -3602,6 +3614,30 @@
           ],
           "default": null,
           "title": "Max Conversion Rent"
+        },
+        "min_conversion_deposit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Conversion Deposit"
+        },
+        "min_conversion_rent": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Conversion Rent"
         },
         "installment_initial": {
           "anyOf": [

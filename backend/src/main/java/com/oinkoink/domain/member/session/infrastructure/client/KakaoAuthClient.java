@@ -87,7 +87,7 @@ public class KakaoAuthClient {
             tokenInfo = restClient.get()
                 .uri(properties.tokenInfoUri())
                 .header("Authorization", "Bearer " + accessToken)
-                .exchange((request, response) -> {
+                .exchange((_, response) -> {
                     HttpStatusCode status = response.getStatusCode();
                     // 만료·잘못된 토큰은 401(카카오 오류 코드 -401)이다
                     if (status.value() == HttpStatus.UNAUTHORIZED.value()) {
@@ -122,7 +122,7 @@ public class KakaoAuthClient {
         if (StringUtils.hasText(properties.clientSecret())) {
             form.add("client_secret", properties.clientSecret());
         }
-        KakaoTokenResponse token = post(properties.tokenUri(), form, KakaoTokenResponse.class);
+        KakaoTokenResponse token = postToken(properties.tokenUri(), form);
         if (token == null || !StringUtils.hasText(token.accessToken())) {
             throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "카카오 토큰 응답이 비어 있습니다.");
         }
@@ -135,7 +135,7 @@ public class KakaoAuthClient {
             user = restClient.get()
                 .uri(properties.userInfoUri())
                 .header("Authorization", "Bearer " + accessToken)
-                .exchange((request, response) -> {
+                .exchange((_, response) -> {
                     HttpStatusCode status = response.getStatusCode();
                     if (!status.is2xxSuccessful()) {
                         throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE,
@@ -154,13 +154,13 @@ public class KakaoAuthClient {
         return String.valueOf(user.id());
     }
 
-    private <T> @Nullable T post(String uri, MultiValueMap<String, String> form, Class<T> type) {
+    private @Nullable KakaoTokenResponse postToken(String uri, MultiValueMap<String, String> form) {
         try {
             return restClient.post()
                 .uri(uri)
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(form)
-                .exchange((request, response) -> {
+                .exchange((_, response) -> {
                     HttpStatusCode status = response.getStatusCode();
                     if (status.is4xxClientError()) {
                         throw new KakaoApiException(KakaoApiException.Reason.INVALID_GRANT,
@@ -170,7 +170,7 @@ public class KakaoAuthClient {
                         throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE,
                             "카카오 토큰 교환 실패: " + status.value());
                     }
-                    return response.bodyTo(type);
+                    return response.bodyTo(KakaoTokenResponse.class);
                 });
         } catch (ResourceAccessException exception) {
             throw new KakaoApiException(KakaoApiException.Reason.UNAVAILABLE, "카카오 토큰 교환 연결 실패");
