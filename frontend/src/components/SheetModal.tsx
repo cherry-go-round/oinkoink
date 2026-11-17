@@ -131,22 +131,27 @@ export function SheetModal({
     >
       {/* Android Modal은 앱 루트 밖이라 제스처를 받으려면 따로 감싼다. */}
       <GestureHandlerRootView style={styles.fill}>
+        {/* 어두운 막은 키보드 뒤까지 화면 전체를 덮는다. 누르기는 아래 영역 안의 Pressable이 받는다. */}
         <Animated.View
+          pointerEvents="none"
           style={[
             styles.backdrop,
             isDraggable && styles.dragBackdrop,
             { opacity: backdropOpacity },
           ]}
+        />
+        {/*
+          시트가 붙는 영역. 키보드가 뜨면 안쪽 영역의 bottom이 키보드 높이만큼 올라가 시트의 bottom·maxHeight(%)가
+          키보드 위 공간을 기준으로 잡힌다. behavior="height"는 키보드가 닫혀도 줄인 높이가 남아서(-854)
+          닫힐 때마다 bottom을 0으로 다시 주는 "position"을 쓴다. 안쪽 영역이 화면을 덮으므로 막 누르기도 이 안에 둔다.
+        */}
+        <KeyboardAvoidingView
+          behavior="position"
+          enabled={avoidsKeyboard}
+          style={styles.keyboardArea}
+          contentContainerStyle={styles.keyboardArea}
         >
           <Pressable accessibilityLabel={backdropLabel} style={styles.fill} onPress={close} />
-        </Animated.View>
-        {/* 시트가 붙는 영역. 키보드가 뜨면 높이가 키보드 위까지로 줄어서 시트의 bottom·maxHeight(%)가 키보드 위 공간을 기준으로 잡힌다. */}
-        <KeyboardAvoidingView
-          behavior="height"
-          enabled={avoidsKeyboard}
-          pointerEvents="box-none"
-          style={styles.keyboardArea}
-        >
           <Animated.View
             onLayout={(event) => {
               setSheetHeight(event.nativeEvent.layout.height);
