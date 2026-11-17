@@ -110,15 +110,26 @@ export function getNoticeBarText(
 }
 
 /**
- * 공고 상세 내 분석의 줄 글자(-846). 카드와 같은 빨간 줄이지만 이 공고가 주어다. 상태 확인은 카드처럼 줄을 두지 않는다.
+ * 막힐지 확실하지 않아 상태 확인으로 오는 문형(B14). 이 공고에도 기록이 있거나, 상대 기록 단계를 모르거나, 해제 날짜가 지났다.
+ * 공고 상세 시트는 이 문형에 타임라인 대신 설명 문장을 보인다(-852).
+ */
+const UNCERTAIN_WORDINGS = ['ALREADY_APPLIED_MAY_NOT_COUNT', 'STATUS_UNKNOWN', 'RESULT_CHECK'];
+
+/**
+ * 공고 상세 내 분석의 줄 글자(-846). 카드와 같은 빨간 줄이지만 이 공고가 주어다.
+ * 상태 확인도 줄로 보인다(-852). 카드와 달리 공고 상세에는 상태를 묻는 다른 자리가 없고, 이 공고에도 기록이 있거나
+ * 지역 범위 조항이면 B14가 안내를 상태 확인으로만 보내서, 숨기면 중복신청 안내가 하나도 안 보인다.
  * 경우별 짧은 문장이 없으면 공고 상세 문장(B14 `notice` 자리)을 쓰고, 그것도 없으면 null.
  */
 export function getNoticePlaceBarText(notice: MultipleApplicationNotice): string | null {
-  if (notice.label === 'STATUS_CHECK') {
-    return null;
-  }
   if (RECORD_RESTRICTION_CODES.includes(notice.restrictionCode)) {
     switch (notice.wording) {
+      case 'ALREADY_APPLIED_MAY_NOT_COUNT':
+        return '이 공고 신청이 인정되지 않을 수 있어요';
+      case 'STATUS_UNKNOWN':
+        return '다른 공고 진행 단계에 따라 신청이 막힐 수 있어요';
+      case 'RESULT_CHECK':
+        return '다른 공고 결과에 따라 신청이 막힐 수 있어요';
       case 'WILL_RESTRICT':
         return '다른 공고에 서류를 내면 이 공고에 신청할 수 없어요';
       case 'MAY_RESTRICT':
@@ -323,8 +334,9 @@ export function getNoticeSheetContent(
     };
   }
 
-  if (!RECORD_RESTRICTION_CODES.includes(notice.restrictionCode)) {
-    // 경우별 문장이 없는 안내는 그 자리 문장을 그대로 본문으로 쓴다.
+  const isUncertainInNotice = isNoticePlace && UNCERTAIN_WORDINGS.includes(notice.wording);
+  if (!RECORD_RESTRICTION_CODES.includes(notice.restrictionCode) || isUncertainInNotice) {
+    // 경우별 문장이 없는 안내와 공고 상세의 확실하지 않은 안내(-852)는 그 자리 문장을 그대로 본문으로 쓴다.
     const fallback = getNoticeLine(notice, place);
     return {
       title: isNoticePlace ? '이 공고 신청을 확인해 주세요' : '다른 공고 신청을 확인해 주세요',
