@@ -10,7 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAvoidingView, useKeyboardState } from 'react-native-keyboard-controller';
 
 import { colors } from '@/theme/colors';
 import { radius, sizes } from '@/theme/spacing';
@@ -63,6 +63,10 @@ export function SheetModal({
   children,
 }: SheetModalProps) {
   const { height: windowHeight } = useWindowDimensions();
+  const keyboardHeight = useKeyboardState((state) => (state.isVisible ? state.height : 0));
+  const keyboardMaxHeight = avoidsKeyboard
+    ? getKeyboardMaxHeight(sheetStyle, windowHeight - keyboardHeight)
+    : null;
   // 0 = 닫힘(막 투명·시트 화면 아래), 1 = 열림. 한 번 만든 값을 계속 쓴다.
   const [progress] = useState(() => new Animated.Value(0));
   // 끌어 내린 거리(px). 0이면 제자리.
@@ -156,7 +160,7 @@ export function SheetModal({
             onLayout={(event) => {
               setSheetHeight(event.nativeEvent.layout.height);
             }}
-            style={[sheetStyle, { transform: [{ translateY }] }]}
+            style={[sheetStyle, keyboardMaxHeight, { transform: [{ translateY }] }]}
           >
             {isDraggable ? (
               <GestureDetector gesture={dragGesture}>
@@ -171,6 +175,23 @@ export function SheetModal({
       </GestureHandlerRootView>
     </Modal>
   );
+}
+
+/**
+ * 시트의 퍼센트 최대 높이(예: '85%')를 키보드 위 공간 기준 숫자로 바꾼다(-855).
+ * 퍼센트로 두면 키보드가 닫혀 영역이 다시 커져도 시트가 다시 그려지기 전까지 키보드가 떠 있을 때 값에 묶인다(Android).
+ * 숫자로 넣으면 키보드 높이가 바뀔 때마다 값이 바뀌어 시트가 다시 계산된다. 퍼센트가 아니면 null.
+ */
+function getKeyboardMaxHeight(
+  sheetStyle: StyleProp<ViewStyle>,
+  spaceHeight: number,
+): { maxHeight: number } | null {
+  const { maxHeight } = StyleSheet.flatten(sheetStyle) ?? {};
+  if (typeof maxHeight !== 'string' || !maxHeight.endsWith('%')) {
+    return null;
+  }
+  const ratio = Number.parseFloat(maxHeight) / 100;
+  return Number.isFinite(ratio) ? { maxHeight: spaceHeight * ratio } : null;
 }
 
 const styles = StyleSheet.create({
