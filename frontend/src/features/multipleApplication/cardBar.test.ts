@@ -209,12 +209,55 @@ describe('공고 상세 내 분석의 중복신청 줄과 시트(-846)', () => {
     expect(getNoticePlaceBarText(createNotice(overrides))).toBe(expected);
   });
 
-  test('상태 확인은 줄을 두지 않는다(신청 관리 카드와 같음)', () => {
-    const statusCheck = createNotice({ label: 'STATUS_CHECK', wording: 'STATUS_UNKNOWN' });
-    expect(getNoticePlaceBarText(statusCheck)).toBeNull();
-    expect(listNoticePlaceBars([statusCheck, createNotice()]).map((bar) => bar.message)).toEqual([
-      '다른 공고에 서류를 내면 이 공고에 신청할 수 없어요',
-    ]);
+  test.each<[string, Partial<MultipleApplicationNotice>, string]>([
+    [
+      '이 공고에도 기록이 있음',
+      { wording: 'ALREADY_APPLIED_MAY_NOT_COUNT' },
+      '이 공고 신청이 인정되지 않을 수 있어요',
+    ],
+    [
+      '상대 기록 단계 모름',
+      { wording: 'STATUS_UNKNOWN' },
+      '다른 공고 진행 단계에 따라 신청이 막힐 수 있어요',
+    ],
+    ['해제 날짜 지남', { wording: 'RESULT_CHECK' }, '다른 공고 결과에 따라 신청이 막힐 수 있어요'],
+    ['지역 범위', { wording: 'MAY_BE_RESTRICTED' }, '지금은 이 공고 신청이 막힐 수 있어요'],
+  ])('상태 확인도 줄로 보인다(-852): %s', (_, overrides, expected) => {
+    const statusCheck = createNotice({ label: 'STATUS_CHECK', ...overrides });
+    expect(getNoticePlaceBarText(statusCheck)).toBe(expected);
+    // 신청 관리 카드는 그대로 숨긴다
+    expect(getNoticeBarText(statusCheck)).toBeNull();
+  });
+
+  test('확실하지 않은 상태 확인 시트는 타임라인 없이 공고 상세 문장을 본문으로 쓴다', () => {
+    const content = getNoticeSheetContent(
+      createNotice({
+        label: 'STATUS_CHECK',
+        wording: 'ALREADY_APPLIED_MAY_NOT_COUNT',
+        sourceNoticeName: '공주 국민임대',
+      }),
+      undefined,
+      'notice',
+    );
+    expect(content.title).toBe('이 공고 신청을 확인해 주세요');
+    expect(content.steps).toEqual([]);
+    expect(content.body).toBe(
+      '공주 국민임대에 서류를 먼저 냈다면 이 신청은 인정되지 않을 수 있어요.',
+    );
+  });
+
+  test('지역 범위 상태 확인 시트는 타임라인과 지역 안내를 보인다', () => {
+    const content = getNoticeSheetContent(
+      createNotice({
+        label: 'STATUS_CHECK',
+        wording: 'MAY_BE_RESTRICTED',
+        regionCheckRequired: true,
+      }),
+      undefined,
+      'notice',
+    );
+    expect(content.steps.map((step) => step.kind)).toEqual(['BLOCKED', 'REOPEN']);
+    expect(content.regionNote).toBe('지역에 따라 적용 범위가 달라요.');
   });
 
   test('같은 문장은 첫 줄 하나만 남긴다', () => {
