@@ -1,0 +1,170 @@
+[
+ {
+  "notice_version_id": "NV-LH-0000061210-1",
+  "rev0_date": "2026-11-17",
+  "lines": 74,
+  "first": {
+   "tp": 64,
+   "fp": 0,
+   "fn": 6,
+   "tn": 4,
+   "value_error": 0,
+   "precision": 1.0,
+   "recall": 0.9142857142857143
+  }
+ },
+ {
+  "notice_version_id": "NV-LH-0000061212-1",
+  "rev0_date": "2026-11-17",
+  "lines": 64,
+  "first": {
+   "tp": 55,
+   "fp": 0,
+   "fn": 5,
+   "tn": 4,
+   "value_error": 0,
+   "precision": 1.0,
+   "recall": 0.9166666666666666
+  }
+ },
+ {
+  "notice_version_id": "NV-LH-2015122300021059-1",
+  "rev0_date": "2026-11-17",
+  "lines": 151,
+  "first": {
+   "tp": 127,
+   "fp": 2,
+   "fn": 22,
+   "tn": 1,
+   "value_error": 2,
+   "precision": 0.9844961240310077,
+   "recall": 0.8523489932885906
+  }
+ },
+ {
+  "notice_version_id": "NV-LH-2015122300021061-1",
+  "rev0_date": "2026-11-17",
+  "lines": 183,
+  "first": {
+   "tp": 161,
+   "fp": 3,
+   "fn": 20,
+   "tn": 1,
+   "value_error": 2,
+   "precision": 0.9817073170731707,
+   "recall": 0.8895027624309392
+  }
+ },
+ {
+  "notice_version_id": "NV-LH-2015122300021068-1",
+  "rev0_date": "2026-11-17",
+  "lines": 132,
+  "first": {
+   "tp": 118,
+   "fp": 1,
+   "fn": 10,
+   "tn": 4,
+   "value_error": 1,
+   "precision": 0.9915966386554622,
+   "recall": 0.921875
+  }
+ },
+ {
+  "notice_version_id": "NV-LH-2015122300021071-1",
+  "rev0_date": "2026-11-17",
+  "lines": 202,
+  "first": {
+   "tp": 170,
+   "fp": 3,
+   "fn": 30,
+   "tn": 1,
+   "value_error": 2,
+   "precision": 0.9826589595375722,
+   "recall": 0.85
+  }
+ },
+ {
+  "notice_version_id": "NV-LH-2015122300021088-1",
+  "rev0_date": "2026-11-17",
+  "lines": 152,
+  "first": {
+   "tp": 131,
+   "fp": 2,
+   "fn": 19,
+   "tn": 1,
+   "value_error": 1,
+   "precision": 0.9849624060150376,
+   "recall": 0.8733333333333333
+  }
+ },
+ {
+  "notice_version_id": "NV-LH-2015122300021094-1",
+  "rev0_date": "2026-11-17",
+  "lines": 240,
+  "first": {
+   "tp": 200,
+   "fp": 2,
+   "fn": 33,
+   "tn": 2,
+   "value_error": 1,
+   "precision": 0.9900990099009901,
+   "recall": 0.8583690987124464
+  }
+ },
+ {
+  "notice_version_id": "NV-LH-2015122300021095-1",
+  "rev0_date": "2026-11-17",
+  "lines": 164,
+  "first": {
+   "tp": 144,
+   "fp": 1,
+   "fn": 18,
+   "tn": 1,
+   "value_error": 1,
+   "precision": 0.993103448275862,
+   "recall": 0.8888888888888888
+  }
+ },
+ {
+  "notice_version_id": "NV-LH-2015122300021101-1",
+  "rev0_date": "2026-11-17",
+  "lines": 181,
+  "first": {
+   "tp": 148,
+   "fp": 3,
+   "fn": 29,
+   "tn": 1,
+   "value_error": 1,
+   "precision": 0.9801324503311258,
+   "recall": 0.8361581920903954
+  }
+ },
+ {
+  "notice_version_id": "NV-LH-2015122300021102-1",
+  "rev0_date": "2026-11-17",
+  "lines": 215,
+  "first": {
+   "tp": 181,
+   "fp": 0,
+   "fn": 32,
+   "tn": 1,
+   "value_error": 0,
+   "precision": 1.0,
+   "recall": 0.8497652582159625
+  }
+ },
+ {
+  "notice_version_id": "NV-SH-313268-1",
+  "rev0_date": "2026-11-17",
+  "lines": 88,
+  "first": {
+   "tp": 45,
+   "fp": 2,
+   "fn": 39,
+   "tn": 3,
+   "value_error": 1,
+   "precision": 0.9574468085106383,
+   "recall": 0.5357142857142857
+  }
+ }
+]
