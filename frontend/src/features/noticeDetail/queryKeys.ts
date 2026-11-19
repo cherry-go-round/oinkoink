@@ -4,6 +4,8 @@ import type { MockAssessmentScenarioKey } from './mocks';
 
 export const noticeDetailKeys = {
   all: ['noticeDetail'] as const,
+  /** A14 공고 요약 전체(스크랩을 바꾸면 다시 받는다) */
+  summaries: ['noticeDetail', 'summary'] as const,
   /** A14 공고 요약 */
   summary: (noticeId: string) => ['noticeDetail', 'summary', noticeId] as const,
   /** A1 내 판정과 정정으로 없어진 내 유형 */
