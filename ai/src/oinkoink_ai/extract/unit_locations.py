@@ -133,7 +133,9 @@ def _find_one_place(
 ) -> _Place | None:
     found = {(p.sido, p.sigungu) for p in places}
     if len(found) != 1:
-        result.marks.append(f"P6b 지역 여럿({source}): {unit.recruit_unit_id} {sorted(found)}")
+        # 시·군·구가 빈 후보와 있는 후보가 섞이면 None과 글자를 비교하지 못한다(858)
+        ordered = sorted(found, key=lambda place: (place[0], place[1] or ""))
+        result.marks.append(f"P6b 지역 여럿({source}): {unit.recruit_unit_id} {ordered}")
         return None
     return places[0]
 
