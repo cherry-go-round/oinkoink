@@ -21,7 +21,6 @@ import psycopg
 from psycopg.rows import dict_row
 
 from oinkoink_ai.judgment import NoticeBundle, NoticeHead
-from oinkoink_ai.judgment.legacy_fields import replace_legacy_rule_fields
 from oinkoink_ai.schema import SCHEMA_VERSION, ExtractionResult
 from oinkoink_ai.store.notice_store import get_extraction_result
 
@@ -116,11 +115,8 @@ def find_notice_bundle(
         )
         extraction = cache.find(key) if cache is not None else None
         if extraction is None:
-            # 옛 칸 이름 변환(-414 D1)도 판정마다 하지 않게 캐시에 담기 전에 한 번 한다
-            extraction = replace_legacy_rule_fields(
-                get_extraction_result(
-                    conn, notice_version_id, head.rule_revision, with_sources=False
-                )
+            extraction = get_extraction_result(
+                conn, notice_version_id, head.rule_revision, with_sources=False
             )
             if cache is not None:
                 cache.save(key, extraction)

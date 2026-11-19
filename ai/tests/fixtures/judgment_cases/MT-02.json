@@ -21,12 +21,25 @@
           ],
           "rule_revision": 0,
           "type_condition": {
-            "in": {
-              "user": "study_work_status"
-            },
-            "set": [
-              "UNIVERSITY",
-              "JOB_SEEKER"
+            "any": [
+              {
+                "cmp": "==",
+                "left": {
+                  "user": "is_university_student"
+                },
+                "right": {
+                  "const": true
+                }
+              },
+              {
+                "cmp": "==",
+                "left": {
+                  "user": "is_job_seeker"
+                },
+                "right": {
+                  "const": true
+                }
+              }
             ]
           }
         },
@@ -74,7 +87,7 @@
               "condition": {
                 "cmp": "==",
                 "left": {
-                  "member": "same_registry"
+                  "member": "is_resident_together"
                 },
                 "right": {
                   "const": true

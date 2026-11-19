@@ -8,7 +8,6 @@ import psycopg
 import pytest
 
 from oinkoink_ai.judgment import DetailRequest, NoticeBundle, judge
-from oinkoink_ai.judgment.legacy_fields import replace_legacy_rule_fields
 from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store import bundle_store
 from oinkoink_ai.store.bundle_store import ExtractionCache, find_notice_bundle
@@ -77,10 +76,10 @@ def test_published_jeju_reads_like_sample(conn: psycopg.Connection) -> None:
     assert bundle.head.rule_revision == 0
     assert bundle.head.apply_track_ids == tuple(t.apply_track_id for t in result.apply_track)
     assert bundle.extraction is not None
-    # 판정용 읽기는 조항·문서를 읽지 않고 옛 칸 이름을 바꿔 둔다(-364). 나머지는 저장한 결과와 같다
+    # 판정용 읽기는 조항·문서를 읽지 않는다(-364). 나머지는 저장한 결과와 같다
     assert (bundle.extraction.clause, bundle.extraction.document) == ([], [])
     sources = {"clause", "document"}
-    expected = replace_legacy_rule_fields(result).model_dump(mode="json", exclude=sources)
+    expected = result.model_dump(mode="json", exclude=sources)
     assert bundle.extraction.model_dump(mode="json", exclude=sources) == expected
 
 

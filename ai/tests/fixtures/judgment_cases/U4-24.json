@@ -22,7 +22,7 @@
           "condition": {
             "cmp": "==",
             "left": {
-              "user": "owns_house_self"
+              "user": "owns_house"
             },
             "right": {
               "const": false

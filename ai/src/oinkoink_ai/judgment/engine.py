@@ -67,7 +67,8 @@ from oinkoink_ai.schema.models import ScopeUnit as SchemaScopeUnit
 
 # 같은 입력에 결과가 바뀌는 수정이면 올린다. Java 재사용 조건과 판정 기록에 쓰인다(-270 4절)
 # 678: 가점·감점·금지 효과 조건의 all은 해당 없음이 이겨 켜지지 않음(계약한 적 없으면 감점 없음)
-ENGINE_VERSION = "0.8.3"
+# 461: 옛 칸 이름 규칙 변환을 지움(옛 이름 공개 차수는 서비스에서 내린 QA 공고뿐)
+ENGINE_VERSION = "0.8.4"
 
 
 @dataclass(frozen=True)
