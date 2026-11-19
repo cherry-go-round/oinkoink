@@ -583,6 +583,37 @@ describe('조건 표기', () => {
       gapText: null,
     });
   });
+
+  it('기준표에서 금액을 못 찾으면 금액 없이 기준 이름을 쓴다(-822)', () => {
+    const comparison = createComparison({
+      threshold: {
+        op: '<=',
+        value: null,
+        unit: null,
+        ref: {
+          lookupTableId: 'LT-1',
+          axes: {},
+          sourceLabel: '2025년 도시근로자 가구원수별 월평균 소득 (70%)',
+        },
+      },
+      userValue: null,
+    });
+
+    expect(getComparisonText(comparison, '소득 및 자산보유 기준')).toEqual({
+      noticeText: '2025년 도시근로자 가구원수별 월평균 소득 (70%) 이하',
+      userText: null,
+      gapText: null,
+    });
+  });
+
+  it('금액도 기준 이름도 없으면 원문 조건을 쓴다(-822)', () => {
+    const comparison = createComparison({
+      threshold: { op: '<=', value: null, unit: null, ref: null },
+      userValue: null,
+    });
+
+    expect(getComparisonText(comparison, '소득기준').noticeText).toBe('소득기준');
+  });
 });
 
 describe('예·아니요 비교 문구', () => {
@@ -816,7 +847,13 @@ describe('일정 문구', () => {
         }),
       ),
     ).toBe('당첨자에게 문자 안내');
-    expect(getScheduleDateText(createEvent({ start: null }))).toBe('날짜 미확인');
+    expect(getScheduleDateText(createEvent({ start: null, end: null }))).toBe('날짜 미확인');
+  });
+
+  it('끝 날짜만 있으면 그날까지로 쓴다(-822)', () => {
+    expect(
+      getScheduleDateText(createEvent({ start: null, end: { date: '2027-02-24', time: null } })),
+    ).toBe('2027.02.24까지');
   });
 
   it('확정 날짜는 기간과 원문 시각을 함께 보인다', () => {
@@ -1589,5 +1626,36 @@ describe('순위·소득별 접수일 묶기(-836)', () => {
     expect(
       steps.map((step) => (step.kind === 'applyGroup' ? step.name : step.event.sourceLabel)),
     ).toEqual(['신청접수', '서류제출 대상자 발표', '서류제출 기간', '당첨자 발표', '계약체결']);
+  });
+});
+
+describe('원문 한 줄이 코드 둘로 온 일정(-822)', () => {
+  const apply = createEvent({
+    event: 'APPLY',
+    sourceLabel: '신청접수 및 서류제출',
+    start: { date: '2026-10-27', time: '10:00' },
+    end: { date: '2026-10-29', time: '15:00' },
+    appliesIf: [{ key: 'CHANNEL', values: ['VISIT'] }],
+  });
+  const docSubmit = { ...apply, event: 'DOC_SUBMIT' };
+
+  test('원문 이름·날짜·대상이 같으면 한 단계만 남긴다', () => {
+    const steps = listScheduleSteps([apply, docSubmit], '2026-11-19');
+    expect(steps).toHaveLength(1);
+    expect(steps[0]).toMatchObject({ kind: 'event', event: apply });
+  });
+
+  test('날짜나 대상이 다르면 둘 다 남긴다', () => {
+    const otherDate = { ...docSubmit, end: { date: '2026-10-30', time: '15:00' } };
+    const otherChannel = { ...docSubmit, appliesIf: [{ key: 'CHANNEL', values: ['ONLINE'] }] };
+    expect(listScheduleSteps([apply, otherDate], '2026-11-19')).toHaveLength(2);
+    expect(listScheduleSteps([apply, otherChannel], '2026-11-19')).toHaveLength(2);
+  });
+
+  test('원문 이름이 없으면 합치지 않는다', () => {
+    const noLabel = { ...apply, sourceLabel: null };
+    expect(
+      listScheduleSteps([noLabel, { ...noLabel, event: 'DOC_SUBMIT' }], '2026-11-19'),
+    ).toHaveLength(2);
   });
 });

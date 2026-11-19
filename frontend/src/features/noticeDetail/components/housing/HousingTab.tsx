@@ -100,7 +100,7 @@ export function HousingTab({
   function getDisplayName(unit: RecruitUnit): string {
     return getUnitDisplayName(
       unit.name,
-      findComplexForUnit(complexes, unit.name, unit.complexIndex ?? null)?.name,
+      findComplexForUnit(complexes, unit.name, unit.complexIndex ?? null, unit.regionLabel)?.name,
     );
   }
 

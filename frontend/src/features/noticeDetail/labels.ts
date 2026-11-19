@@ -252,7 +252,7 @@ export function getComparisonText(
     return { noticeText: sourceLabel, userText: null, gapText: null };
   }
   return {
-    noticeText: formatThreshold(comparison),
+    noticeText: formatThreshold(comparison, sourceLabel),
     userText: comparison.userValue === null ? null : formatValue(comparison.userValue, comparison),
     gapText: getGapText(comparison),
   };
@@ -517,8 +517,12 @@ const OP_SUFFIX: Partial<Record<Comparison['threshold']['op'], string>> = {
   '!=': ' 아님',
 };
 
-function formatThreshold(comparison: Comparison): string {
+function formatThreshold(comparison: Comparison, sourceLabel: string): string {
   const { op, value, ref } = comparison.threshold;
+  // 기준표에서 금액을 찾지 못하면 값이 null로 온다(-822). 금액 없이 기준 이름, 이름도 없으면 원문 조건을 쓴다.
+  if (value === null) {
+    return ref ? `${ref.sourceLabel}${OP_SUFFIX[op] ?? ''}` : sourceLabel;
+  }
   const requiredBoolean = getRequiredBoolean(comparison);
   if (requiredBoolean !== null) {
     const copy = BOOLEAN_FIELD_COPY[comparison.field];
@@ -927,7 +931,10 @@ export function getScheduleDateText(event: ScheduleEvent): string {
     return event.sourceText ?? '개별 안내';
   }
   if (!event.start) {
-    return '날짜 미확인';
+    // 마감일만 적힌 일정은 끝 날짜만 온다(-822). 「2027.02.24까지」
+    return event.end
+      ? `${formatDateTime(event.end.date, event.end.time ?? null)}까지`
+      : '날짜 미확인';
   }
   const start = formatDateTime(event.start.date, event.start.time ?? null);
   if (!event.end) {
@@ -1339,11 +1346,43 @@ function sortScheduleStepsByDate(
  * 순위·소득별로 날짜가 다른 접수 일정이 같은 모집 구분에 둘 이상이면 한 단계로 묶는다. 그 기간을 덮는 조건 없는
  * 접수 일정(예: 「인터넷 청약접수」)이 있으면 그 이름을 단계 제목으로 쓰고 따로 그리지 않는다. 없으면 「신청접수」.
  */
+/**
+ * 원문 한 줄이 일정 코드 둘로 온 것을 하나만 남긴다(-822). 「신청접수 및 서류제출」은 접수·서류 제출로,
+ * 「계약 및 입주」는 계약·입주로 온다. 원문 이름이 있고 날짜·대상까지 같을 때만 앞의 것을 남긴다.
+ */
+function removeDuplicateScheduleEvents(events: readonly ScheduleEvent[]): ScheduleEvent[] {
+  const seen = new Set<string>();
+  return events.filter((event) => {
+    if (!event.sourceLabel?.trim()) {
+      return true;
+    }
+    const key = JSON.stringify([
+      event.sourceLabel.trim(),
+      event.dateStatus,
+      event.start,
+      event.end,
+      event.timeQualifier,
+      event.sourceText,
+      event.condition,
+      event.trackId,
+      event.recruitGroup?.id ?? null,
+      event.appliesIf ?? [],
+    ]);
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+}
+
 export function listScheduleSteps(
   allEvents: readonly ScheduleEvent[],
   today: DateKey,
 ): ScheduleStep[] {
-  const events = allEvents.filter((event) => event.event !== 'NOTICE');
+  const events = removeDuplicateScheduleEvents(
+    allEvents.filter((event) => event.event !== 'NOTICE'),
+  );
   const splitsByRecruitGroup = new Map<string | null, ScheduleEvent[]>();
   for (const event of events.filter(isSplitApplyEvent)) {
     const groupId = event.recruitGroup?.id ?? null;

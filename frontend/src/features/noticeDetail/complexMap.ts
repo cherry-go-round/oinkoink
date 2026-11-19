@@ -208,11 +208,14 @@ export function getBlockCode(name: string): string | null {
  * 없으면(SH·GH·매입, 서버가 잇지 못한 모집단위) 이름으로 맞춘다. 블록 번호가 같은 단지가 딱 하나면 그 단지, 아니면 이름의
  * 지명 부분이 서로 포함되는 단지가 딱 하나면 그 단지, 하나도 맞지 않는데 공고의 단지가 하나뿐이면 그 단지다. 여럿이 맞거나
  * 고를 수 없으면 null(잘못된 위치를 보여 주지 않는다).
+ * 단지가 하나뿐이어도 모집단위 지역(시·군·구)이 그 단지 주소에 없으면 null이다. 청년매입 김포 주택에 공고의 하나뿐인
+ * 포천 단지 주소가 붙었다(-822).
  */
 export function findComplexForUnit(
   complexes: readonly NoticeComplex[],
   unitName: string,
   complexIndex: number | null = null,
+  regionLabel: string | null = null,
 ): NoticeComplex | null {
   if (complexIndex !== null) {
     const linked = complexes.find(
@@ -240,7 +243,19 @@ export function findComplexForUnit(
   if (matched.length === 1) {
     return matched[0];
   }
-  return matched.length === 0 && complexes.length === 1 ? complexes[0] : null;
+  if (matched.length > 0 || complexes.length !== 1) {
+    return null;
+  }
+  return isInRegion(complexes[0], regionLabel) ? complexes[0] : null;
+}
+
+/** 단지 주소에 모집단위 지역의 마지막 이름(「경기도 김포시」 → 「김포시」)이 있는지. 지역이나 주소를 모르면 막지 않는다. */
+function isInRegion(complex: NoticeComplex, regionLabel: string | null): boolean {
+  const district = regionLabel?.trim().split(/\s+/).pop();
+  if (!district || !complex.address) {
+    return true;
+  }
+  return complex.address.includes(district);
 }
 
 /** 지도와 화면이 주고받는 메시지의 출처 표시. 다른 iframe·확장 프로그램의 메시지와 구별한다. */

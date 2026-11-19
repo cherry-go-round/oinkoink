@@ -96,7 +96,8 @@ export interface Comparison {
   aggregate: 'sum' | 'max' | 'min' | null;
   threshold: {
     op: ThresholdOp;
-    value: ComparisonValue;
+    /** 기준표(`ref`)에서 금액을 찾지 못하면 null이다(실서버 11/19, -822) */
+    value: ComparisonValue | null;
     unit: ThresholdUnit | null;
     ref: { lookupTableId: string; axes: Record<string, unknown>; sourceLabel: string } | null;
   };
