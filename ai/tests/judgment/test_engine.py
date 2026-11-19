@@ -471,8 +471,8 @@ def test_condition_topic_code() -> None:
 
 def test_identification_display() -> None:
     """유형 구분 조건이 있으면 결과와 상관없이 재료를 싣는다(-284). NO_MATCH 카드는 이걸 쓴다.
-    옛 `study_work_status in [UNIVERSITY, JOB_SEEKER]`는 카탈로그 예/아니오 칸 둘로 읽는다
-    (-414 D1)."""
+    대학생·취업준비생은 카탈로그 예/아니오 칸 둘을 any로 묶는다(옛 `study_work_status in [...]`를
+    -461에서 바꿔 쓴 샘플)."""
     response = run_case(load_json(CASE_DIR / "MT-01.json"))
     no_match = find_track(response, UNIVERSITY).identification
     display = no_match.display

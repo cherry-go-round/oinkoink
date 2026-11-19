@@ -968,7 +968,7 @@
       "condition": {
         "cmp": "==",
         "left": {
-          "user": "owns_house_self"
+          "user": "owns_house"
         },
         "right": {
           "const": false
@@ -1006,10 +1006,10 @@
           {
             "cmp": "==",
             "left": {
-              "user": "study_work_status"
+              "user": "is_university_student"
             },
             "right": {
-              "const": "UNIVERSITY"
+              "const": true
             }
           },
           {
@@ -1017,10 +1017,10 @@
               {
                 "cmp": "==",
                 "left": {
-                  "user": "study_work_status"
+                  "user": "is_job_seeker"
                 },
                 "right": {
-                  "const": "JOB_SEEKER"
+                  "const": true
                 }
               },
               {
@@ -1028,7 +1028,7 @@
                 "left": {
                   "date_diff": {
                     "from": {
-                      "user": "graduation_or_dropout_date"
+                      "user": "graduation_date"
                     },
                     "to": {
                       "notice": "notice_date"
@@ -1072,13 +1072,26 @@
       "stage": "APPLY",
       "subject_label": "대학생·취업준비생",
       "condition": {
-        "cmp": "==",
-        "left": {
-          "user": "is_married"
-        },
-        "right": {
-          "const": false
-        }
+        "any": [
+          {
+            "cmp": "==",
+            "left": {
+              "user": "is_married_or_engaged"
+            },
+            "right": {
+              "const": false
+            }
+          },
+          {
+            "cmp": "==",
+            "left": {
+              "user": "is_engaged"
+            },
+            "right": {
+              "const": true
+            }
+          }
+        ]
       },
       "base_date": {
         "notice": "notice_date"
@@ -1158,7 +1171,7 @@
       "condition": {
         "cmp": "<=",
         "left": {
-          "user": "total_asset"
+          "user": "applicant_total_assets"
         },
         "right": {
           "const": 108000000,
@@ -1195,7 +1208,7 @@
       "condition": {
         "cmp": "==",
         "left": {
-          "user": "car_value"
+          "user": "applicant_car_value"
         },
         "right": {
           "const": 0,
@@ -1240,10 +1253,10 @@
               {
                 "cmp": "==",
                 "left": {
-                  "user": "study_work_status"
+                  "user": "is_university_student"
                 },
                 "right": {
-                  "const": "UNIVERSITY"
+                  "const": true
                 }
               },
               {
@@ -1284,7 +1297,7 @@
                     "any": [
                       {
                         "in": {
-                          "user": "school_sido"
+                          "user": "university_location_sido"
                         },
                         "set": [
                           "서울특별시",
@@ -1293,7 +1306,7 @@
                       },
                       {
                         "in": {
-                          "user": "school_sigungu"
+                          "user": "university_location_sigungu"
                         },
                         "set": [
                           "경기도 의정부시",
@@ -1321,10 +1334,10 @@
               {
                 "cmp": "==",
                 "left": {
-                  "user": "study_work_status"
+                  "user": "is_job_seeker"
                 },
                 "right": {
-                  "const": "JOB_SEEKER"
+                  "const": true
                 }
               },
               {
@@ -1402,10 +1415,10 @@
               {
                 "cmp": "==",
                 "left": {
-                  "user": "study_work_status"
+                  "user": "is_university_student"
                 },
                 "right": {
-                  "const": "UNIVERSITY"
+                  "const": true
                 }
               },
               {
@@ -1438,7 +1451,7 @@
                   },
                   {
                     "in": {
-                      "user": "school_sigungu"
+                      "user": "university_location_sigungu"
                     },
                     "set": [
                       "경기도 수원시",
@@ -1471,10 +1484,10 @@
               {
                 "cmp": "==",
                 "left": {
-                  "user": "study_work_status"
+                  "user": "is_job_seeker"
                 },
                 "right": {
-                  "const": "JOB_SEEKER"
+                  "const": true
                 }
               },
               {
@@ -1548,10 +1561,10 @@
                     {
                       "cmp": "==",
                       "left": {
-                        "user": "study_work_status"
+                        "user": "is_university_student"
                       },
                       "right": {
-                        "const": "UNIVERSITY"
+                        "const": true
                       }
                     },
                     {
@@ -1592,7 +1605,7 @@
                           "any": [
                             {
                               "in": {
-                                "user": "school_sido"
+                                "user": "university_location_sido"
                               },
                               "set": [
                                 "서울특별시",
@@ -1601,7 +1614,7 @@
                             },
                             {
                               "in": {
-                                "user": "school_sigungu"
+                                "user": "university_location_sigungu"
                               },
                               "set": [
                                 "경기도 의정부시",
@@ -1629,10 +1642,10 @@
                     {
                       "cmp": "==",
                       "left": {
-                        "user": "study_work_status"
+                        "user": "is_job_seeker"
                       },
                       "right": {
-                        "const": "JOB_SEEKER"
+                        "const": true
                       }
                     },
                     {
@@ -1678,10 +1691,10 @@
                     {
                       "cmp": "==",
                       "left": {
-                        "user": "study_work_status"
+                        "user": "is_university_student"
                       },
                       "right": {
-                        "const": "UNIVERSITY"
+                        "const": true
                       }
                     },
                     {
@@ -1714,7 +1727,7 @@
                         },
                         {
                           "in": {
-                            "user": "school_sigungu"
+                            "user": "university_location_sigungu"
                           },
                           "set": [
                             "경기도 수원시",
@@ -1747,10 +1760,10 @@
                     {
                       "cmp": "==",
                       "left": {
-                        "user": "study_work_status"
+                        "user": "is_job_seeker"
                       },
                       "right": {
-                        "const": "JOB_SEEKER"
+                        "const": true
                       }
                     },
                     {
@@ -1816,7 +1829,7 @@
       "condition": {
         "cmp": "==",
         "left": {
-          "user": "owns_house_self"
+          "user": "owns_house"
         },
         "right": {
           "const": false
@@ -1918,13 +1931,26 @@
       "stage": "APPLY",
       "subject_label": "청년 계층",
       "condition": {
-        "cmp": "==",
-        "left": {
-          "user": "is_married"
-        },
-        "right": {
-          "const": false
-        }
+        "any": [
+          {
+            "cmp": "==",
+            "left": {
+              "user": "is_married_or_engaged"
+            },
+            "right": {
+              "const": false
+            }
+          },
+          {
+            "cmp": "==",
+            "left": {
+              "user": "is_engaged"
+            },
+            "right": {
+              "const": true
+            }
+          }
+        ]
       },
       "base_date": {
         "notice": "notice_date"
@@ -2004,7 +2030,7 @@
         "cmp": "<=",
         "left": {
           "agg": "sum",
-          "member": "total_asset",
+          "member": "total_assets",
           "scope": "HS-SH428-youth-household"
         },
         "right": {
@@ -2147,7 +2173,7 @@
             "any": [
               {
                 "in": {
-                  "user": "income_base_sido"
+                  "user": "workplace_sido"
                 },
                 "set": [
                   "서울특별시",
@@ -2156,7 +2182,7 @@
               },
               {
                 "in": {
-                  "user": "income_base_sigungu"
+                  "user": "workplace_sigungu"
                 },
                 "set": [
                   "경기도 의정부시",
@@ -2238,7 +2264,7 @@
           },
           {
             "in": {
-              "user": "income_base_sigungu"
+              "user": "workplace_sigungu"
             },
             "set": [
               "경기도 수원시",
@@ -2336,7 +2362,7 @@
                   "any": [
                     {
                       "in": {
-                        "user": "income_base_sido"
+                        "user": "workplace_sido"
                       },
                       "set": [
                         "서울특별시",
@@ -2345,7 +2371,7 @@
                     },
                     {
                       "in": {
-                        "user": "income_base_sigungu"
+                        "user": "workplace_sigungu"
                       },
                       "set": [
                         "경기도 의정부시",
@@ -2396,7 +2422,7 @@
                 },
                 {
                   "in": {
-                    "user": "income_base_sigungu"
+                    "user": "workplace_sigungu"
                   },
                   "set": [
                     "경기도 수원시",
@@ -2513,7 +2539,7 @@
       "applies_when": {
         "cmp": "==",
         "left": {
-          "user": "is_householder"
+          "user": "is_household_head"
         },
         "right": {
           "const": true
@@ -2529,7 +2555,7 @@
           "condition": {
             "cmp": "==",
             "left": {
-              "member": "same_registry"
+              "member": "is_resident_together"
             },
             "right": {
               "const": true

@@ -36,8 +36,8 @@ _SELF_FIELDS = {
 # 이 앞붙이를 붙여 본인 칸을 읽는다(예: `monthly_income` → `spouse_monthly_income`)
 SPOUSE_MEMBER_ID = "SPOUSE"
 _SPOUSE_FIELD_PREFIX = "spouse_"
-# 엔진이 읽지 못하는 칸 이름 앞붙이. 옛 이름 규칙에서 카탈로그에 대응 칸이 없는 칸이다
-# (`legacy_fields.py`, -414 D1). 이 칸을 읽는 비교는 판정 불가다
+# 엔진이 읽지 못하는 칸 이름 앞붙이. 추출이 카탈로그 밖 칸 이름 앞에 붙인다(`extract/convert.py`,
+# -415). 이 칸을 읽는 비교는 판정 불가다
 UNSUPPORTED_FIELD_PREFIX = "UNSUPPORTED|"
 # 카탈로그에 칸이 없는 요건의 자리표시(-639). 추출이 미등록 규칙의 조건식을 원문 모양 그대로 쓰고
 # 칸이 없는 요건 자리에 둔다. 판정 불가 칸이라 `UNSUPPORTED|`와 같이 다루되, 조건식 모양을 믿을

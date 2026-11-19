@@ -547,7 +547,7 @@
       "condition": {
         "cmp": "==",
         "left": {
-          "user": "owns_house_self"
+          "user": "owns_house"
         },
         "right": {
           "const": false
@@ -580,13 +580,26 @@
       "stage": "APPLY",
       "subject_label": "신청자",
       "condition": {
-        "cmp": "==",
-        "left": {
-          "user": "is_married"
-        },
-        "right": {
-          "const": false
-        }
+        "any": [
+          {
+            "cmp": "==",
+            "left": {
+              "user": "is_married_or_engaged"
+            },
+            "right": {
+              "const": false
+            }
+          },
+          {
+            "cmp": "==",
+            "left": {
+              "user": "is_engaged"
+            },
+            "right": {
+              "const": true
+            }
+          }
+        ]
       },
       "base_date": {
         "notice": "notice_date"
@@ -630,10 +643,10 @@
           {
             "cmp": "==",
             "left": {
-              "user": "study_work_status"
+              "user": "is_university_student"
             },
             "right": {
-              "const": "UNIVERSITY"
+              "const": true
             }
           },
           {
@@ -641,10 +654,10 @@
               {
                 "cmp": "==",
                 "left": {
-                  "user": "study_work_status"
+                  "user": "is_job_seeker"
                 },
                 "right": {
-                  "const": "JOB_SEEKER"
+                  "const": true
                 }
               },
               {
@@ -652,7 +665,7 @@
                 "left": {
                   "date_diff": {
                     "from": {
-                      "user": "graduation_or_dropout_date"
+                      "user": "graduation_date"
                     },
                     "to": {
                       "notice": "notice_date"
@@ -731,7 +744,7 @@
           {
             "cmp": "==",
             "left": {
-              "user": "is_basic_livelihood"
+              "user": "is_basic_livelihood_recipient"
             },
             "right": {
               "const": true
@@ -745,7 +758,7 @@
                 {
                   "cmp": "==",
                   "left": {
-                    "member": "is_basic_livelihood"
+                    "member": "UNSUPPORTED|is_basic_livelihood"
                   },
                   "right": {
                     "const": true
@@ -756,7 +769,7 @@
                     {
                       "cmp": "==",
                       "left": {
-                        "member": "same_registry"
+                        "member": "is_resident_together"
                       },
                       "right": {
                         "const": true
@@ -821,7 +834,7 @@
       "condition": {
         "cmp": "==",
         "left": {
-          "user": "single_parent_certified"
+          "user": "is_single_parent_support_target"
         },
         "right": {
           "const": true
@@ -863,7 +876,7 @@
           {
             "cmp": "==",
             "left": {
-              "user": "is_near_poverty"
+              "user": "is_near_poor"
             },
             "right": {
               "const": true
@@ -877,7 +890,7 @@
                 {
                   "cmp": "==",
                   "left": {
-                    "member": "is_near_poverty"
+                    "member": "UNSUPPORTED|is_near_poverty"
                   },
                   "right": {
                     "const": true
@@ -888,7 +901,7 @@
                     {
                       "cmp": "==",
                       "left": {
-                        "member": "same_registry"
+                        "member": "is_resident_together"
                       },
                       "right": {
                         "const": true
@@ -976,7 +989,7 @@
             "cmp": "<=",
             "left": {
               "agg": "sum",
-              "member": "total_asset",
+              "member": "total_assets",
               "scope": "HS-M08-self-parents"
             },
             "right": {
@@ -1035,7 +1048,7 @@
           {
             "cmp": "<=",
             "left": {
-              "user": "monthly_income"
+              "user": "applicant_monthly_income"
             },
             "right": {
               "lookup": "LT-M08-income100",
@@ -1049,7 +1062,7 @@
           {
             "cmp": "<=",
             "left": {
-              "user": "total_asset"
+              "user": "applicant_total_assets"
             },
             "right": {
               "const": 251000000,
@@ -1059,7 +1072,7 @@
           {
             "cmp": "<=",
             "left": {
-              "user": "car_value"
+              "user": "applicant_car_value"
             },
             "right": {
               "const": 45420000,
@@ -1104,7 +1117,7 @@
           {
             "cmp": "==",
             "left": {
-              "user": "is_basic_livelihood"
+              "user": "is_basic_livelihood_recipient"
             },
             "right": {
               "const": true
@@ -1113,7 +1126,7 @@
           {
             "cmp": "==",
             "left": {
-              "user": "single_parent_certified"
+              "user": "is_single_parent_support_target"
             },
             "right": {
               "const": true
@@ -1195,13 +1208,12 @@
       "stage": "SELECT",
       "subject_label": "경합 신청자",
       "condition": {
-        "cmp": "==",
-        "left": {
-          "user": "is_disabled"
+        "contains": {
+          "user": "registered_disabled_relations"
         },
-        "right": {
-          "const": true
-        }
+        "any_of": [
+          "SELF"
+        ]
       },
       "base_date": {
         "notice": "notice_date"
@@ -1239,7 +1251,7 @@
         "where": {
           "cmp": "==",
           "left": {
-            "member": "is_disabled"
+            "member": "UNSUPPORTED|is_disabled"
           },
           "right": {
             "const": true
@@ -1333,7 +1345,7 @@
       "condition": {
         "cmp": "<=",
         "left": {
-          "user": "monthly_income"
+          "user": "applicant_monthly_income"
         },
         "right": {
           "lookup": "LT-M08-income50",
@@ -1545,7 +1557,7 @@
               {
                 "cmp": "==",
                 "left": {
-                  "member": "alive"
+                  "member": "UNSUPPORTED|alive"
                 },
                 "right": {
                   "const": true
@@ -1556,7 +1568,7 @@
                   {
                     "cmp": "==",
                     "left": {
-                      "member": "parents_divorced"
+                      "member": "UNSUPPORTED|parents_divorced"
                     },
                     "right": {
                       "const": false
@@ -1565,7 +1577,7 @@
                   {
                     "cmp": "==",
                     "left": {
-                      "member": "same_registry"
+                      "member": "is_resident_together"
                     },
                     "right": {
                       "const": true
@@ -1574,7 +1586,7 @@
                   {
                     "cmp": "==",
                     "left": {
-                      "member": "lived_with_before_split"
+                      "member": "UNSUPPORTED|lived_with_before_split"
                     },
                     "right": {
                       "const": true
@@ -1590,7 +1602,7 @@
           "condition": {
             "cmp": "==",
             "left": {
-              "member": "same_registry"
+              "member": "is_resident_together"
             },
             "right": {
               "const": true
@@ -1625,7 +1637,7 @@
               {
                 "cmp": "==",
                 "left": {
-                  "member": "alive"
+                  "member": "UNSUPPORTED|alive"
                 },
                 "right": {
                   "const": true
@@ -1636,7 +1648,7 @@
                   {
                     "cmp": "==",
                     "left": {
-                      "member": "parents_divorced"
+                      "member": "UNSUPPORTED|parents_divorced"
                     },
                     "right": {
                       "const": false
@@ -1645,7 +1657,7 @@
                   {
                     "cmp": "==",
                     "left": {
-                      "member": "same_registry"
+                      "member": "is_resident_together"
                     },
                     "right": {
                       "const": true
@@ -1654,7 +1666,7 @@
                   {
                     "cmp": "==",
                     "left": {
-                      "member": "lived_with_before_split"
+                      "member": "UNSUPPORTED|lived_with_before_split"
                     },
                     "right": {
                       "const": true
@@ -1670,7 +1682,7 @@
           "condition": {
             "cmp": "==",
             "left": {
-              "member": "same_registry"
+              "member": "is_resident_together"
             },
             "right": {
               "const": true
@@ -1935,13 +1947,12 @@
       "source_label": "장애인증명서 또는 장애인등록증 사본",
       "requirement_group": "EXTRA",
       "condition": {
-        "cmp": "==",
-        "left": {
-          "user": "is_disabled"
+        "contains": {
+          "user": "registered_disabled_relations"
         },
-        "right": {
-          "const": true
-        }
+        "any_of": [
+          "SELF"
+        ]
       },
       "doc_stage": "REVIEW",
       "issue_anchor": "NOTICE_DATE",

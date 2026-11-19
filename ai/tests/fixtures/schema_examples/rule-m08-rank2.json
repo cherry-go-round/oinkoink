@@ -19,7 +19,7 @@
       },
       {
         "cmp": "<=",
-        "left": {"agg": "sum", "member": "total_asset", "scope": "HS-M08-self-parents"},
+        "left": {"agg": "sum", "member": "total_assets", "scope": "HS-M08-self-parents"},
         "right": {"const": 345000000, "unit": "KRW"}
       },
       {

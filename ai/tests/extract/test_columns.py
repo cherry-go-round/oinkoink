@@ -18,11 +18,10 @@ from oinkoink_ai.extract.columns import (
 )
 from oinkoink_ai.extract.llm_models import CODE_FIELDS, DOC_CODE_FIELDS, list_code_values
 from oinkoink_ai.extract.prompts import build_doc_system_prompt, build_system_prompt
+from oinkoink_ai.judgment.context import UNSUPPORTED_FIELD_PREFIX as _MARKED
 from oinkoink_ai.judgment.derived import HOUSEHOLD_TOTAL_COLUMNS, NO_MATERIAL_COLUMNS
-from oinkoink_ai.judgment.legacy_fields import replace_legacy_rule_fields
-from oinkoink_ai.schema import ExtractionResult
 
-SAMPLES = Path(__file__).parents[1] / "fixtures" / "extraction_samples"
+FIXTURES = Path(__file__).parents[1] / "fixtures"
 CATALOG = {c.key: c for c in get_column_catalog().columns}
 # 옛 임시 목록의 이름 중 카탈로그에 없는 것. 지시에 남으면 엔진이 판정 불가로 읽는다
 OLD_NAMES = (
@@ -163,25 +162,34 @@ def test_prompts_offer_no_self_check_method() -> None:
     assert "rules.method" in CODE_FIELDS and "doc_requirements.method" in DOC_CODE_FIELDS
 
 
-def _replace_legacy(left: dict) -> dict:
-    """규칙 하나를 판정 직전 옛 이름 변환에 넣고 왼쪽 피연산자를 돌려준다."""
-    sample = json.loads((SAMPLES / "jeju-youth-purchase.json").read_text(encoding="utf-8"))
-    sample["rule"][0]["condition"] = {"cmp": "==", "left": left, "right": {"const": True}}
-    extraction = replace_legacy_rule_fields(ExtractionResult.model_validate(sample))
-    dumped = extraction.rule[0].model_dump(mode="json", by_alias=True)
-    return dumped["condition"]["left"]
+def _list_operand_names(value: object, tag: str, found: set[str]) -> set[str]:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == tag and isinstance(item, str):
+                found.add(item)
+            _list_operand_names(item, tag, found)
+    elif isinstance(value, list):
+        for item in value:
+            _list_operand_names(item, tag, found)
+    return found
 
 
-@pytest.mark.parametrize("name", sorted(USER_COLUMNS))
-def test_engine_conversion_keeps_user_columns(name: str) -> None:
-    """새 규칙의 칸 이름을 엔진의 옛 이름 변환이 바꾸면 칸이 어긋난다(-414)."""
-    assert _replace_legacy({"user": name}) == {"user": name}
+# LLM 출력 샘플(`llm_outputs`)은 카탈로그 밖 칸 변환(`convert.py`)을 시험하려고 옛 이름을 둔다
+RULE_FIXTURES = sorted(
+    p
+    for folder in ("extraction_samples", "judgment_cases", "schema_examples")
+    for p in (FIXTURES / folder).glob("*.json")
+)
 
 
-@pytest.mark.parametrize("name", sorted(MEMBER_COLUMNS))
-def test_engine_conversion_keeps_member_columns(name: str) -> None:
-    assert _replace_legacy({"member": name}) == {"member": name}
+@pytest.mark.parametrize("path", RULE_FIXTURES, ids=lambda p: p.name)
+def test_fixtures_use_catalog_names(path: Path) -> None:
+    """엔진은 옛 칸 이름을 바꿔 읽지 않는다(-461). 샘플 규칙도 카탈로그 이름만 쓴다.
 
-
-def test_engine_conversion_keeps_marked_column() -> None:
-    assert _replace_legacy({"user": "UNSUPPORTED|x"}) == {"user": "UNSUPPORTED|x"}
+    대응 칸이 없는 옛 칸은 판정 불가 칸(`UNSUPPORTED|`)으로 적는다.
+    """
+    data = json.loads(path.read_text(encoding="utf-8"))
+    users = {n for n in _list_operand_names(data, "user", set()) if not n.startswith(_MARKED)}
+    members = {n for n in _list_operand_names(data, "member", set()) if not n.startswith(_MARKED)}
+    assert users <= set(CATALOG)
+    assert members <= set(MEMBER_COLUMNS)
