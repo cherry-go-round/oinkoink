@@ -70,16 +70,24 @@ export function HousingDetailScreen({
   const complexesRequest = useNoticeComplexes(noticeId);
   const unitName = detail?.unit?.name ?? null;
   const unitComplexIndex = detail?.unit?.complexIndex ?? null;
+  const unitRegionLabel = detail?.unit?.regionLabel ?? null;
+  // 이름이 빈 모집단위(「」)도 서버가 이은 단지가 있으면 찾는다(-822)
   const unitComplex = useMemo(
     () =>
-      unitName && complexesRequest.data
-        ? findComplexForUnit(complexesRequest.data.complexes, unitName, unitComplexIndex)
+      unitName !== null && complexesRequest.data
+        ? findComplexForUnit(
+            complexesRequest.data.complexes,
+            unitName,
+            unitComplexIndex,
+            unitRegionLabel,
+          )
         : null,
-    [unitName, unitComplexIndex, complexesRequest.data],
+    [unitName, unitComplexIndex, unitRegionLabel, complexesRequest.data],
   );
   const unitComplexes = useMemo(() => (unitComplex ? [unitComplex] : []), [unitComplex]);
   // 코드뿐인 이름(「B04-1」)에는 기관 단지명을 붙여 보인다(-767). 찜·평면도는 원래 이름으로 찾는다.
-  const unitDisplayName = unitName ? getUnitDisplayName(unitName, unitComplex?.name) : null;
+  const unitDisplayName =
+    unitName !== null ? getUnitDisplayName(unitName, unitComplex?.name) || null : null;
   // 평면도(A30)도 부가 정보라 실패하면 칸만 뺀다.
   const floorPlansRequest = useFloorPlans(noticeId);
   const rentRows = detail?.rentConditions.rows;

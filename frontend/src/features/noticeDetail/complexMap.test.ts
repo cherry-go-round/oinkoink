@@ -232,6 +232,30 @@ describe('findComplexForUnit', () => {
   it('공고의 단지가 하나뿐이면 이름이 달라도 그 단지다', () => {
     expect(findComplexForUnit([guri], '행복주택')).toBe(guri);
   });
+
+  it('하나뿐인 단지라도 주소가 모집단위 지역과 다르면 고르지 않는다(실서버 청년매입 20900, -822)', () => {
+    const pocheon: NoticeComplex = { name: null, address: '경기도 포천시 포천로1585번길 8' };
+
+    expect(
+      findComplexForUnit([pocheon], '김포시 구래동(더럭스나인)', null, '경기도 김포시'),
+    ).toBeNull();
+    expect(findComplexForUnit([pocheon], '포천시 신읍동(헤리센트)', null, '경기도 포천시')).toBe(
+      pocheon,
+    );
+    // 지역을 모르면 지금처럼 그 단지다
+    expect(findComplexForUnit([pocheon], '헤리센트', null, null)).toBe(pocheon);
+  });
+
+  it('이름이 빈 모집단위도 서버가 이은 단지를 찾는다(실서버 932, -822)', () => {
+    const complex: NoticeComplex = {
+      complexIndex: 0,
+      name: '도청이전신도시 RH10-2BL 국민임대',
+      address: '충청남도 홍성군 홍북읍 홍예로 163',
+    };
+
+    expect(findComplexForUnit([complex], '', 0, '충청남도 홍성군')).toBe(complex);
+    expect(getUnitDisplayName('', complex.name)).toBe('도청이전신도시 RH10-2BL 국민임대');
+  });
 });
 
 describe('getUnitDisplayName', () => {
