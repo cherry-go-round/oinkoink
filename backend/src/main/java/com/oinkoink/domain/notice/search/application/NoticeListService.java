@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import com.oinkoink.domain.notice.bookmark.application.dto.response.NoticeBookmarkPageResponse;
 import com.oinkoink.domain.notice.bookmark.infrastructure.NoticeBookmarkRepository;
 import com.oinkoink.domain.notice.detail.application.exception.InvalidNoticeFilterException;
+import com.oinkoink.domain.notice.schedule.domain.ReceiptPeriod;
 import com.oinkoink.domain.notice.schedule.domain.ReceiptStatus;
 import com.oinkoink.domain.notice.search.application.NoticeCandidate.Analysis;
 import com.oinkoink.domain.notice.search.application.NoticeCandidate.Publication;
@@ -31,6 +32,7 @@ import com.oinkoink.domain.notice.search.application.NoticeCandidate.SupplyClass
 import com.oinkoink.domain.notice.search.application.NoticeJudgmentPort.Judgment;
 import com.oinkoink.domain.notice.search.application.NoticeJudgmentPort.Status;
 import com.oinkoink.domain.notice.search.application.NoticeJudgmentPort.TrackIdentity;
+import com.oinkoink.domain.notice.search.application.NoticeListQueryRepository.NoticeCountCandidate;
 import com.oinkoink.domain.notice.search.application.dto.request.NoticeSearchServiceRequest;
 import com.oinkoink.domain.notice.search.application.dto.response.NoticeCountResponse;
 import com.oinkoink.domain.notice.search.application.dto.response.NoticeListResponse;
@@ -128,14 +130,26 @@ public class NoticeListService {
         if (regions.stream().anyMatch(code -> !code.matches("[0-9]{5}"))) {
             throw new InvalidNoticeFilterException();
         }
-        NoticeSearchServiceRequest query = new NoticeSearchServiceRequest("", List.of(), List.of(), List.of(), regions,
-            List.of(), List.of(), List.of(), true, 0);
-        validate(query);
-        List<Row> rows = filterByRegions(findRows(query, LocalDateTime.now(clock)), query);
-        long upcoming = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.BEFORE_RECEIPT
-            || row.receipt().status() == RecruitmentStatus.UNKNOWN).count();
-        long open = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.RECEIVING).count();
-        long closed = rows.stream().filter(row -> row.receipt().status() == RecruitmentStatus.CLOSED).count();
+        validateRegions(regions);
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDate today = now.toLocalDate();
+        long upcoming = 0;
+        long open = 0;
+        long closed = 0;
+        for (NoticeCountCandidate candidate : noticeListQueryRepository.findHomeCountCandidates()) {
+            if (!RegionSelection.matchesAny(regions, candidate.regionCodes(), candidate.nationwide())) {
+                continue;
+            }
+            ReceiptStatus receipt = calculateReceipt(candidate.periods(), candidate.canceled(), now);
+            if (!isVisible(receipt, candidate.canceled(), candidate.noticeDate(), true, today)) {
+                continue;
+            }
+            switch (receipt.status()) {
+                case BEFORE_RECEIPT, UNKNOWN -> upcoming++;
+                case RECEIVING -> open++;
+                case CLOSED -> closed++;
+            }
+        }
         return new NoticeStatusCountResponse(upcoming, open, closed);
     }
 
@@ -293,18 +307,24 @@ public class NoticeListService {
     }
 
     private static Row toRow(NoticeCandidate notice, LocalDateTime now) {
-        ReceiptStatus receipt = ReceiptStatus.calculate(notice.recruitment().periods(), now);
-        if (notice.publication().canceled()) {
-            receipt = new ReceiptStatus(RecruitmentStatus.CLOSED, receipt.startsAt(), receipt.endsAt(), "마감");
-        }
-        return new Row(notice, receipt);
+        return new Row(notice, calculateReceipt(notice.recruitment().periods(), notice.publication().canceled(), now));
+    }
+
+    private static ReceiptStatus calculateReceipt(List<ReceiptPeriod> periods, boolean canceled, LocalDateTime now) {
+        ReceiptStatus receipt = ReceiptStatus.calculate(periods, now);
+        return canceled ? new ReceiptStatus(RecruitmentStatus.CLOSED, receipt.startsAt(), receipt.endsAt(), "마감")
+            : receipt;
     }
 
     private static boolean isVisible(Row row, boolean includeClosed, LocalDate today) {
-        ReceiptStatus receipt = row.receipt();
+        Publication publication = row.notice().publication();
+        return isVisible(row.receipt(), publication.canceled(), publication.noticeDate(), includeClosed, today);
+    }
+
+    private static boolean isVisible(ReceiptStatus receipt, boolean canceled, @Nullable LocalDate noticeDate,
+        boolean includeClosed, LocalDate today) {
         LocalDateTime end = receipt.endsAt();
-        if (row.notice().publication().canceled()) {
-            LocalDate noticeDate = row.notice().publication().noticeDate();
+        if (canceled) {
             return includeClosed && (noticeDate == null || !noticeDate.isBefore(today.minusDays(30)));
         }
         return receipt.status() != RecruitmentStatus.CLOSED || (includeClosed && end != null
