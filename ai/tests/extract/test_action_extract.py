@@ -254,3 +254,70 @@ def test_actions_message_lists_tracks(jeju_bundles) -> None:
     )
 
     assert "YOUTH|GENERAL: 청년" in llm.contents[0]
+
+
+def test_same_notice_once_converts(jeju_bundles) -> None:
+    """860: 같은 공고 안 중복 신청 금지는 SAME_NOTICE_ONCE 한 행이다."""
+    bundle = _find(jeju_bundles, DUPLICATE_BUNDLE_ID)
+    once = _restriction(
+        [bundle.clause_ids[0]],
+        restriction_codes=["SAME_NOTICE_ONCE"],
+        same_type_source_text="본 공고 모집대상 주택",
+        release_events=[],
+    )
+
+    converted = convert_duplicate_extraction(
+        LLMDuplicateExtraction(duplicate_restrictions=[once]), bundle, notice_version_id=NV
+    )
+
+    assert not converted.failures
+    assert converted.duplicate_restrictions[0].natural_key == "SAME_NOTICE_ONCE|SAME_PRODUCT"
+
+
+def test_in_notice_and_cross_notice_duplicates_reach_duplicate_bundle(
+    make_clause, make_document
+) -> None:
+    """860: 「중복청약 부적격」, 「공고 2건 중 1건에 한해 신청」 조항도 중복 제한 묶음에 넣는다."""
+    texts = (
+        "1세대 1주택 기준, 1세대 2인 이상 청약 시 중복청약으로 모두 부적격 처리합니다.",
+        "증평군 내 모집공고 2건 중 1건에 한해 신청할 수 있습니다.",
+    )
+    for text in texts:
+        clause = make_clause("C-a-0001", text + "가" * 300, ["■ 신청자격"])
+        bundles = build_bundles(make_document([clause]))
+
+        assert "C-a-0001" in _find(bundles, DUPLICATE_BUNDLE_ID).clause_ids, text
+
+
+def test_duplicate_word_in_definition_list_is_not_collected(make_clause, make_document) -> None:
+    """860: 「주택소유여부, 중복청약 등의 검증대상」은 중복 제한 조항이 아니다."""
+    text = "■ 무주택세대구성원은 주택소유여부, 중복청약 등의 검증대상 및 판단기준이 됩니다."
+    clause = make_clause("C-a-0001", text + "가" * 300, ["■ 신청자격"])
+    bundles = build_bundles(make_document([clause]))
+
+    assert DUPLICATE_BUNDLE_ID not in {b.bundle_id for b in bundles}
+
+
+def test_infant_priority_reaches_selection_bundle(make_clause, make_document) -> None:
+    """860: 일반공급 안의 「30% 범위 내 우선배정」 조항을 선정방식 묶음에 넣는다."""
+    texts = (
+        "• 입주자모집공고일 현재 2세미만의 자녀(세대구성원)가 있는자(태아포함)를 대상으로"
+        " 모집호수(공급형별)의 30퍼센트 범위 내 우선배정하고"
+        " 우선배정 탈락시 잔여물량에 대해 재경쟁합니다.",
+        "2세 미만 자녀가 있는 자에게 모집호수의 30% 범위 내 우선배정",
+    )
+    for text in texts:
+        clause = make_clause("C-a-0001", text + "가" * 300, ["■ 유의사항"])
+        bundles = build_bundles(make_document([clause]))
+
+        assert "C-a-0001" in _find(bundles, SELECTION_BUNDLE_ID).clause_ids, text
+
+
+def test_duplicate_prompt_extracts_same_notice_once() -> None:
+    """860: 같은 공고 안 중복은 더 이상 「내지 않는다」가 아니다."""
+    system = build_duplicate_system_prompt()
+
+    assert "SAME_NOTICE_ONCE" in system
+    assert "1세대 1주택 신청 원칙, 중복 신청하면 전부 무효" in system
+    assert "공고 2건 중 1건" in system and "RESERVE_REPLACED" in system
+    assert "같은 공고 안에서 두 번 신청하면 무효" not in system

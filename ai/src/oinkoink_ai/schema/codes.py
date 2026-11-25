@@ -350,6 +350,8 @@ class RestrictionCode(StrEnum):
     SAME_NOTICE_DATE = "SAME_NOTICE_DATE"
     RESERVE_REPLACED = "RESERVE_REPLACED"
     MOVE_IN_CLEAR = "MOVE_IN_CLEAR"
+    # 같은 공고에 세대당 한 번만 신청, 중복이면 전부 무효(860). 대조는 같은 공고의 본인 기록뿐이다
+    SAME_NOTICE_ONCE = "SAME_NOTICE_ONCE"
 
 
 class RestrictionCompareBasis(StrEnum):
