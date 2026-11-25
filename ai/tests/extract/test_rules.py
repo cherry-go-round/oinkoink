@@ -551,4 +551,15 @@ def test_data_prompt_splits_conversion_endpoints() -> None:
 
     assert 'conversion_decrease_end "4080000/139170"' in system
     assert "증감액(+5,000,000, -17,000,000)이 아니라 전환한 뒤의 금액을 씁니다" in system
-    assert PROMPT_VERSION == "754-v2"
+
+
+def test_prompts_carry_860_examples() -> None:
+    """860-v1: 우선배정은 선정방식 PRIORITY, 기계약자 신청 불가는 결격 칸 규칙이다."""
+    from oinkoink_ai.extract.prompts import build_selection_system_prompt
+
+    selection = build_selection_system_prompt()
+
+    assert PROMPT_VERSION == "860-v1"
+    assert '"priority_ratio": 30' in selection and "잔여물량에서 재경쟁" in selection
+    assert "기계약자 및 그 세대원" in build_system_prompt()
+    assert "is_currently_public_rental_tenant == true, CANNOT_APPLY" in build_system_prompt()

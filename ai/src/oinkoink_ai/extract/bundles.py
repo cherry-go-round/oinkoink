@@ -285,6 +285,10 @@ _DUPLICATE = re.compile(
     r"중복\s*(?:신청|당첨|선정|계약)|(?:서류\s*제출|예비).{0,40}(?:타|다른).{0,20}(?:공고|주택).{0,20}"
     r"(?:신청|불가)|대기자\s*명부|동일\s*(?:유형|공고일).{0,30}(?:신청|불가|제한)"
     r"|모집공고일이\s*(?:같|동일)"
+    # 860: 「1세대 2인 이상 청약 시 중복청약으로 부적격」, 「증평군 내 모집공고 2건 중 1건에
+    # 한해 신청」. 「주택소유여부, 중복청약 등의 검증대상」처럼 낱말을 늘어놓은 정의 문장은 넣지
+    # 않는다(상한에 닿아 진짜 중복 조항을 밀어냄, 개발셋 LH 10년 61188)
+    r"|중복\s*청약(?!\s*(?:[,·]|등))|공고\s*\d+\s*건\s*중\s*\d+\s*건"
 )
 _ACTION = re.compile(
     r"서류\s*(?:제출|접수)\s*(?:기간|기한|일정|방법)|(?:동|호)\s*(?:지정|선택)"
@@ -316,6 +320,11 @@ _SELECTION = re.compile(
 )
 # 경로 전환 문형. 유의사항(안내 묶음)에만 나오는 공고가 있어(SH) 안내 묶음도 이 문형으로 본다(304)
 _TRANSFER = re.compile(r"(?:탈락|낙첨|미달).{0,40}(?:일반\s*공급|전환)")
+# 일반공급 안의 우선배정. 공급 개요 아래 안내 묶음에 있어 안내 묶음도 본다(860 LH 국민임대
+# 「2세미만의 자녀 … 모집호수(공급형별)의 30퍼센트 범위 내 우선배정」)
+_PRIORITY_SHARE = re.compile(
+    r"우선\s*배정.{0,20}\d+\s*(?:%|퍼센트)|\d+\s*(?:%|퍼센트).{0,20}우선\s*배정"
+)
 # 절 제목(마지막 단계)이 이 꼴이면 그 절 조항을 모두 넣는다
 # (순위표 행은 "1순위"뿐이라 문형으로 못 찾는다)
 _SELECTION_TITLE = re.compile(r"순위|선정\s*(?:기준|방법|방식)|입주자\s*선정|경합|추첨")
@@ -510,8 +519,8 @@ def build_bundles(
 
 
 def _build_selection_bundle(bundles: list[Bundle], index: _Index) -> Bundle | None:
-    """조건 묶음의 선정 문형·제목 조항과 안내 묶음의 전환 문형·예비입주자 절 조항을 모은 선정방식
-    묶음(230, 304, 550).
+    """조건 묶음의 선정 문형·제목 조항과 안내 묶음의 전환·우선배정 문형, 예비입주자 절 조항을 모은
+    선정방식 묶음(230, 304, 550, 860).
 
     없으면 None. 상한에 닿아도 안내 조항이 선정 조항을 밀어내지 않게 조건 묶음을 먼저 본다.
     """
@@ -525,7 +534,7 @@ def _build_selection_bundle(bundles: list[Bundle], index: _Index) -> Bundle | No
                 ids = index.list_descendant_ids(clause_id)
                 text = "\n".join(index.clauses[i].text for i in ids)
                 path = index.clauses[clause_id].section_path
-                wanted = bool(_TRANSFER.search(text))
+                wanted = bool(_TRANSFER.search(text) or _PRIORITY_SHARE.search(text))
                 if kind == ClauseKind.CONDITION:
                     titled = bool(path) and bool(_SELECTION_TITLE.search(path[-1]))
                     wanted = wanted or titled or bool(_SELECTION.search(text))
