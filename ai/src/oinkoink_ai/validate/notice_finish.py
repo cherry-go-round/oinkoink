@@ -40,13 +40,17 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from oinkoink_ai.extract.convert import ALWAYS_TRUE
 from oinkoink_ai.extract.notice_prep import NoticePrep
 from oinkoink_ai.schema.codes import (
     Certainty,
     EffectKind,
+    FactSource,
     FailureReason,
+    Grade,
     HouseholdItem,
     JudgmentMethod,
+    LookupTableKind,
     MemberRelation,
     RuleStage,
     ScopeUnitKind,
@@ -56,6 +60,7 @@ from oinkoink_ai.schema.codes import (
 from oinkoink_ai.schema.models import ApplyTrack, HouseholdScope, LookupTable, Rule
 from oinkoink_ai.validate.birth_children import add_prior_minor_axis
 from oinkoink_ai.validate.finalize import (
+    UNSUPPORTED_TOPIC,
     BundleValidation,
     describe_rule_meaning,
     merge_rule,
@@ -109,6 +114,7 @@ def validate_notice_extraction(
     scopes = _fill_resident_conditions(scopes, report)
     rules = _drop_excluded_requirements(rules, clause_texts or {}, report)
     rules = _drop_borrowed_rank_rules(validations, rules, own_clause_ids or {}, report)
+    rules += _block_unused_thresholds(rules, scopes, tables, clause_texts or {}, report)
 
     rules = merge_same_rules(
         rules,
@@ -375,10 +381,37 @@ def _merge_topic_variants(rules: list[Rule], report: NoticeValidation) -> list[R
 
 
 _RELAXED_NOTICE = re.compile(r"자격\s*완화|요건\s*완화|요건을\s*완화")
+# 익산 「소득요건 배제」·공주 「| 소득 | 배제」(448), 증평 송산5단지 21101 「소득 기준(적용배제)」·
+# 「| 총자산가액 | 적용 배제 |」(861). 「총자산 37,900만원은 적용 배제」처럼 금액이 끼어도 받는다.
+# 가운뎃점은 공고마다 글자가 다르다(21101 제목은 U+2024 「․」)
+_DOT = r"[·ㆍ․∙,]"
+_INCOME_ASSET_EXCLUDED = rf"소득\s*{_DOT}\s*(?:총\s*)?자산\s*배제"
 _EXCLUDED_REQUIREMENTS = {
-    "INCOME": re.compile(r"소득\s*요건\s*배제|\|\s*소득\s*\|\s*배제"),
-    "ASSET": re.compile(r"총\s*자산\s*요건\s*배제|\|\s*총자산가액\s*\|\s*배제"),
+    "INCOME": re.compile(
+        r"소득\s*요건\s*배제|\|\s*소득\s*\|\s*(?:적용\s*)?배제|"
+        r"소득\s*기준\s*[(\[]?\s*(?:은\s*)?적용\s*배제|" + _INCOME_ASSET_EXCLUDED
+    ),
+    "ASSET": re.compile(
+        r"총\s*자산\s*요건\s*배제|\|\s*총자산가액\s*\|\s*(?:적용\s*)?배제|"
+        r"총\s*자산(?:가액)?[^|\n]{0,20}?적용\s*배제|" + _INCOME_ASSET_EXCLUDED
+    ),
 }
+# 제목의 「자격완화(소득․자산배제)」(21101). 근거 표가 「적용 배제」 한 칸을 소득·총자산 두 줄에
+# 걸쳐 써서(rowspan) 총자산 규칙의 근거 글에는 배제가 남지 않는다. 완화와 함께 둘 다 뺀다고 밝힌
+# 공고는 근거 조항과 상관없이 소득·총자산 필수 규칙을 뺀다
+_NOTICE_EXCLUDES_BOTH = re.compile(rf"자격\s*완화\W{{0,3}}{_INCOME_ASSET_EXCLUDED}")
+# 일부 계층만 완화하는 공고(포항블루밸리 20963 「통합공공임대 일반공급대상자는 완화 제외」).
+# 유의사항의 「입주자격 완화(소득·총자산배제)로 계약한 사람」이 선언처럼 읽혀, 완화에서 빠진 계층의
+# 소득·총자산 규칙까지 빠졌다. 이런 공고는 선언을 쓰지 않고 근거 조항만 본다
+_RELAXATION_EXCEPTION = re.compile(r"완화\s*(?:대상\s*(?:에서\s*)?)?제외")
+
+
+def _declares_both_excluded(clause_texts: Mapping[str, str]) -> bool:
+    """공고 전체가 소득·총자산을 배제한다고 밝혔는지. 완화에서 빠진 계층이 있으면 아니다."""
+    texts = clause_texts.values()
+    if any(_RELAXATION_EXCEPTION.search(text) for text in texts):
+        return False
+    return any(_NOTICE_EXCLUDES_BOTH.search(text) for text in texts)
 
 
 def _drop_excluded_requirements(
@@ -388,10 +421,12 @@ def _drop_excluded_requirements(
 
     익산은 한 표에 일반 기준과 "소득요건 배제"가 함께 있어 일반 기준까지 뽑혔다. 요건을 잘못
     빼면 지원 가능이 잘못 나오므로, 공고에 완화 문구가 있고 규칙의 근거 조항이 배제를 말할
-    때만 뺀다.
+    때만 뺀다. 「자격완화(소득·자산배제)」처럼 공고가 둘 다 뺀다고 밝히면 근거 조항을 보지
+    않는다(861). 「완화 제외」 계층이 있는 공고는 그 선언을 쓰지 않는다.
     """
     if not any(_RELAXED_NOTICE.search(text) for text in clause_texts.values()):
         return rules
+    declared = _declares_both_excluded(clause_texts)
     kept: list[Rule] = []
     for rule in rules:
         pattern = _EXCLUDED_REQUIREMENTS.get(rule.topic_code)
@@ -399,13 +434,105 @@ def _drop_excluded_requirements(
             pattern is not None
             and rule.effect.kind == EffectKind.ELIGIBLE
             and _is_plain_apply_rule(rule)
-            and any(pattern.search(clause_texts.get(c, "")) for c in rule.evidence_clause_ids)
+            and (
+                declared
+                or any(pattern.search(clause_texts.get(c, "")) for c in rule.evidence_clause_ids)
+            )
         ):
             report.dropped_rule_ids.append(rule.rule_id)
             report.marks.append(f"P6b 요건 배제: {rule.rule_id} {rule.topic_code}")
         else:
             kept.append(rule)
     return kept
+
+
+# 기준표 종류 → (배제 패턴 주제, 그 기준을 판정하는 규칙 주제). 자동차가액 표도 ASSET_THRESHOLD다
+_THRESHOLD_TOPICS = {
+    LookupTableKind.INCOME_THRESHOLD: ("INCOME", frozenset({"INCOME"})),
+    LookupTableKind.ASSET_THRESHOLD: ("ASSET", frozenset({"ASSET", "CAR"})),
+}
+
+
+def _block_unused_thresholds(
+    rules: list[Rule],
+    scopes: Sequence[HouseholdScope],
+    tables: Sequence[LookupTable],
+    clause_texts: Mapping[str, str],
+    report: NoticeValidation,
+) -> list[Rule]:
+    """소득·자산 기준표가 있는데 판정하는 규칙이 없으면 「확인 필요」 규칙을 더한다(861).
+
+    양산대석 21088은 소득·총자산·자동차 표만 뽑고 규칙을 빠뜨려, 소득 확인 없이 「지원 가능」이
+    나왔다. 같은 기준표를 다른 묶음에서 또 뽑고 규칙은 그쪽 표를 쓰는 공고가 많아(40건 중 9건)
+    묶음이 아니라 공고 전체에서 본다. 그 종류의 표를 가리키는 규칙·세대범위도, 그 주제의 규칙도
+    없을 때만 막는다. 자격완화 공고가 그 기준을 배제했으면 막지 않는다. 규칙을 지어내지 않고,
+    빠뜨린 조항(⑦)처럼 「항상 참 + 확인 필요」로 「지원 가능」만 막는다.
+    """
+    used: set[str] = set()
+    for item in (*rules, *scopes):
+        used |= _list_lookup_ids(item.model_dump(mode="json", by_alias=True))
+    topics = {rule.topic_code for rule in rules}
+    relaxed = any(_RELAXED_NOTICE.search(text) for text in clause_texts.values())
+    declared = relaxed and _declares_both_excluded(clause_texts)
+    added: list[Rule] = []
+    for kind, (excluded_topic, judged_by) in _THRESHOLD_TOPICS.items():
+        same_kind = [t for t in tables if t.table_kind == kind]
+        if not same_kind or topics & judged_by:
+            continue
+        if any(t.lookup_table_id in used for t in same_kind):
+            continue
+        clause_ids = [c for t in same_kind for c in (*t.source_clause_ids, *t.evidence_clause_ids)]
+        pattern = _EXCLUDED_REQUIREMENTS[excluded_topic]
+        said = any(pattern.search(clause_texts.get(c, "")) for c in clause_ids)
+        if relaxed and (declared or said):
+            continue
+        rule = _build_unjudged_rule(same_kind[0], kind, len(added) + 1)
+        added.append(rule)
+        table_ids = [t.lookup_table_id for t in same_kind]
+        report.marks.append(f"P6b 쓰이지 않는 기준표: {kind} {table_ids} → {rule.rule_id}")
+    return added
+
+
+def _list_lookup_ids(tree: Any) -> set[str]:
+    found: set[str] = set()
+    stack = [tree]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, list):
+            stack += node
+        elif isinstance(node, dict):
+            if isinstance(node.get("lookup"), str):
+                found.add(node["lookup"])
+            stack += list(node.values())
+    return found
+
+
+def _build_unjudged_rule(table: LookupTable, kind: LookupTableKind, n: int) -> Rule:
+    """기준표 근거 조항으로 만든 공통 「확인 필요」 규칙. 모양은 `finalize`의 빠뜨린 조항 규칙과
+    같다."""
+    clause_id = (table.source_clause_ids or table.evidence_clause_ids)[0]
+    prefix = table.lookup_table_id.split("-")[1]
+    label = " ".join(table.source_label.split())
+    return Rule(
+        rule_id=f"R-{prefix}-N-U{n:02d}",
+        notice_version_id=table.notice_version_id,
+        evidence_clause_ids=[clause_id],
+        stage=RuleStage.APPLY,
+        subject_label=label[:40],
+        condition=ALWAYS_TRUE,
+        base_date={"notice": "notice_date"},
+        effect={"kind": EffectKind.OTHER},
+        grade=Grade.REQUIRED,
+        method=JudgmentMethod.UNSUPPORTED,
+        certainty=Certainty.NEEDS_REVIEW,
+        fact_source=FactSource.USER_INPUT,
+        validation_status=ValidationStatus.UNRESOLVED,
+        failure_reasons=[FailureReason.UNSUPPORTED],
+        source_order=950 + n,
+        source_label=f"기준표를 쓰는 규칙 없음({kind}): {label[:160]}",
+        topic_code=UNSUPPORTED_TOPIC,
+        natural_key=f"UNSUPPORTED|{clause_id}",
+    )
 
 
 def _drop_borrowed_rank_rules(
