@@ -469,6 +469,20 @@ def test_notice_title_excluding_both_drops_without_evidence(sample) -> None:
     assert _finish_requirements(sample, texts) == ["R-CAR"]
 
 
+def test_partial_relaxation_ignores_declaration(sample) -> None:
+    """포항블루밸리 20963: 일부 계층만 완화하면 유의사항의 「완화(소득·총자산배제)」로 빼지 않는다.
+
+    「통합공공임대 일반공급대상자는 완화 제외」라 그 계층의 소득·총자산 규칙은 남아야 한다.
+    """
+    texts = {
+        "C-t-0": "입주자격완화 행복주택 입주자모집",
+        "C-t-2": "* 통합공공임대 일반공급대상자는 완화 제외",
+        "C-t-3": "입주자격 완화(소득·총자산배제)로 계약한 사람의 경우 1회차 재계약은 가능",
+        "C-t-1": "신청일 현재, 무주택세대구성원으로서 아래의 소득과 자산요건을 갖춘 자",
+    }
+    assert _finish_requirements(sample, texts) == ["R-ASSET", "R-CAR", "R-INCOME"]
+
+
 def test_exclusion_title_without_relaxed_word_keeps_rules(sample) -> None:
     """완화 낱말 없이 「소득·자산배제」만 있는 글은 공고 전체 선언으로 보지 않는다."""
     texts = {"C-t-0": "자격완화 모집", "C-t-2": "(소득·자산배제 대상 아님)", "C-t-1": "기준 이하"}

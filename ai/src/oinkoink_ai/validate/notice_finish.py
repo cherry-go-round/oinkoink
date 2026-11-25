@@ -400,6 +400,18 @@ _EXCLUDED_REQUIREMENTS = {
 # 걸쳐 써서(rowspan) 총자산 규칙의 근거 글에는 배제가 남지 않는다. 완화와 함께 둘 다 뺀다고 밝힌
 # 공고는 근거 조항과 상관없이 소득·총자산 필수 규칙을 뺀다
 _NOTICE_EXCLUDES_BOTH = re.compile(rf"자격\s*완화\W{{0,3}}{_INCOME_ASSET_EXCLUDED}")
+# 일부 계층만 완화하는 공고(포항블루밸리 20963 「통합공공임대 일반공급대상자는 완화 제외」).
+# 유의사항의 「입주자격 완화(소득·총자산배제)로 계약한 사람」이 선언처럼 읽혀, 완화에서 빠진 계층의
+# 소득·총자산 규칙까지 빠졌다. 이런 공고는 선언을 쓰지 않고 근거 조항만 본다
+_RELAXATION_EXCEPTION = re.compile(r"완화\s*(?:대상\s*(?:에서\s*)?)?제외")
+
+
+def _declares_both_excluded(clause_texts: Mapping[str, str]) -> bool:
+    """공고 전체가 소득·총자산을 배제한다고 밝혔는지. 완화에서 빠진 계층이 있으면 아니다."""
+    texts = clause_texts.values()
+    if any(_RELAXATION_EXCEPTION.search(text) for text in texts):
+        return False
+    return any(_NOTICE_EXCLUDES_BOTH.search(text) for text in texts)
 
 
 def _drop_excluded_requirements(
@@ -410,11 +422,11 @@ def _drop_excluded_requirements(
     익산은 한 표에 일반 기준과 "소득요건 배제"가 함께 있어 일반 기준까지 뽑혔다. 요건을 잘못
     빼면 지원 가능이 잘못 나오므로, 공고에 완화 문구가 있고 규칙의 근거 조항이 배제를 말할
     때만 뺀다. 「자격완화(소득·자산배제)」처럼 공고가 둘 다 뺀다고 밝히면 근거 조항을 보지
-    않는다(861).
+    않는다(861). 「완화 제외」 계층이 있는 공고는 그 선언을 쓰지 않는다.
     """
     if not any(_RELAXED_NOTICE.search(text) for text in clause_texts.values()):
         return rules
-    declared = any(_NOTICE_EXCLUDES_BOTH.search(text) for text in clause_texts.values())
+    declared = _declares_both_excluded(clause_texts)
     kept: list[Rule] = []
     for rule in rules:
         pattern = _EXCLUDED_REQUIREMENTS.get(rule.topic_code)
@@ -461,7 +473,7 @@ def _block_unused_thresholds(
         used |= _list_lookup_ids(item.model_dump(mode="json", by_alias=True))
     topics = {rule.topic_code for rule in rules}
     relaxed = any(_RELAXED_NOTICE.search(text) for text in clause_texts.values())
-    declared = relaxed and any(_NOTICE_EXCLUDES_BOTH.search(t) for t in clause_texts.values())
+    declared = relaxed and _declares_both_excluded(clause_texts)
     added: list[Rule] = []
     for kind, (excluded_topic, judged_by) in _THRESHOLD_TOPICS.items():
         same_kind = [t for t in tables if t.table_kind == kind]
