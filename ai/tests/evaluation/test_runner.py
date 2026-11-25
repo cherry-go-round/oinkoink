@@ -142,6 +142,7 @@ def _counts(**changes: int) -> dict[str, int]:
     zero = (
         "failed",
         "track_unmatched",
+        "wrong_ineligible_track",
         *(f"wrong_eligible_{u}" for u in ("notice", "track", "rank")),
     )
     base = {"cases": 8, "cases_eligible": 2, "cases_trap": 2, "tracks": 8, "track_exact": 8}
@@ -150,19 +151,24 @@ def _counts(**changes: int) -> dict[str, int]:
 
 def test_decide_judgment_open_reasons() -> None:
     assert decide_judgment_open(_counts()).passed
-    decision = decide_judgment_open(
-        _counts(cases=7, cases_eligible=0, cases_trap=0, tracks=7, track_exact=6)
-    )
+    wrong = {"wrong_ineligible_track": 1, "track_unmatched": 1}
+    decision = decide_judgment_open(_counts(cases=7, cases_eligible=0, cases_trap=0, **wrong))
     assert not decision.passed
     assert decision.reasons == (
         "케이스 7건(최소 8건)",
         "지원 가능 정답 케이스 없음",
         "함정 케이스 없음",
-        "경로 일치 6/7",
+        "잘못된 '지원 불가' 경로 1건",
+        "맞는 경로 없음 1건",
     )
     assert decide_judgment_open(_counts(wrong_eligible_rank=1)).reasons == (
         "잘못된 '지원 가능' 공고·경로·순위 묶음 0·0·1건",
     )
+
+
+def test_review_or_input_mismatch_still_passes() -> None:
+    """합격 기준 3번(11/06): 정답과 다른 경로가 확인 필요·입력 필요뿐이면 합격이다(-862)."""
+    assert decide_judgment_open(_counts(tracks=20, track_exact=15)).passed
 
 
 def test_main_writes_report(
