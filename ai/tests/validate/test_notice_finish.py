@@ -446,11 +446,45 @@ def _finish_requirements(sample: ExtractionResult, texts: dict[str, str], **chan
     return sorted(r.rule_id for r in report.rules)
 
 
-@pytest.mark.parametrize("table", [IKSAN_TABLE, GONGJU_TABLE])
+# 증평 송산5단지 21101 표기(861)
+JEUNGPYEONG_TABLE = (
+    "| 소득 | 소득 | - 소득 기준(적용배제) 1인 2,669,354 |\n| 자산 | 총자산가액 | 적용 배제 |\n"
+    "| 자산 | 자동차가액 | ( 4,542 )만원 이하 |"
+)
+TITLE_EXCLUDED = "국민임대주택(자격완화, 소득·자산배제) 예비입주자 모집"
+# 21101 제목. 가운뎃점이 U+2024다
+JEUNGPYEONG_TITLE = "증평군 송산5단지 국민임대주택 자격완화\n(소득․자산배제) 예비입주자 모집"
+
+
+@pytest.mark.parametrize("table", [IKSAN_TABLE, GONGJU_TABLE, JEUNGPYEONG_TABLE, TITLE_EXCLUDED])
 def test_relaxed_notice_drops_excluded_income_and_asset(sample, table) -> None:
-    """익산·공주 표기(448): 소득·총자산은 빠지고 완화되지 않는 자동차는 남는다."""
+    """익산·공주(448), 증평(861) 표기: 소득·총자산은 빠지고 완화되지 않는 자동차는 남는다."""
     texts = {"C-t-0": "국민임대주택 자격완화 모집", "C-t-1": table}
     assert _finish_requirements(sample, texts) == ["R-CAR"]
+
+
+def test_notice_title_excluding_both_drops_without_evidence(sample) -> None:
+    """21101: 근거 표가 「적용 배제」 한 칸을 두 줄에 걸쳐 써 총자산 근거에 배제 글이 없다(861)."""
+    texts = {"C-t-0": JEUNGPYEONG_TITLE, "C-t-1": "②총자산가액 (345)백만원 이하 ④자동차가액"}
+    assert _finish_requirements(sample, texts) == ["R-CAR"]
+
+
+def test_exclusion_title_without_relaxed_word_keeps_rules(sample) -> None:
+    """완화 낱말 없이 「소득·자산배제」만 있는 글은 공고 전체 선언으로 보지 않는다."""
+    texts = {"C-t-0": "자격완화 모집", "C-t-2": "(소득·자산배제 대상 아님)", "C-t-1": "기준 이하"}
+    assert _finish_requirements(sample, texts) == ["R-ASSET", "R-CAR", "R-INCOME"]
+
+
+def test_asset_only_exclusion_keeps_income(sample) -> None:
+    """금액이 끼어도 총자산만 빠진다(「총자산 37,900만원은 적용 배제」)."""
+    texts = {"C-t-0": "자격완화 모집", "C-t-1": "자동차 4,996만원(총자산 37,900만원은 적용 배제)"}
+    assert _finish_requirements(sample, texts) == ["R-CAR", "R-INCOME"]
+
+
+def test_other_exclusion_words_keep_rules(sample) -> None:
+    """서류의 「감점 적용 배제」는 소득·자산 배제가 아니다."""
+    texts = {"C-t-0": "자격완화 모집", "C-t-1": "감점 적용 배제 관련 서류, 소득 기준 100% 이하"}
+    assert _finish_requirements(sample, texts) == ["R-ASSET", "R-CAR", "R-INCOME"]
 
 
 def test_excluded_words_without_relaxed_notice_keep_rules(sample) -> None:
@@ -1013,3 +1047,58 @@ def test_scopes_without_definition_or_partial_relations_are_kept() -> None:
     }
     definition = _scope("HS-t-B07-01", "HOUSING", True)
     assert _finish_scopes(definition, parents)["HS-t-B04-01"] == [False, False]
+
+
+def _blocked(report) -> list[Rule]:
+    """쓰이지 않는 기준표 때문에 더한 확인 필요 규칙(861)."""
+    return [r for r in report.rules if r.source_label.startswith("기준표를 쓰는 규칙 없음")]
+
+
+def _finish_with_table(sample, rules, texts=None):
+    table = sample.lookup_table[0]  # LT-M08-income100, INCOME_THRESHOLD, 근거 C-b40127b8-0031
+    report = validate_notice_extraction(
+        [BundleValidation("B04", rules=rules, lookup_tables=[table])],
+        {},
+        _prep(TWO_TRACKS[1]),
+        clause_texts=texts or {},
+    )
+    return _blocked(report)
+
+
+def test_income_table_without_rule_blocks_eligible(sample) -> None:
+    """861 양산대석 21088: 소득 기준표만 있고 소득 규칙이 없으면 확인 필요 규칙을 더한다."""
+    housing = _rule(sample, 0, "COMMON|-|APPLY|HOUSING", topic_code="HOUSING")
+    blocked = _finish_with_table(sample, [housing])
+
+    assert len(blocked) == 1
+    rule = blocked[0]
+    assert rule.evidence_clause_ids == ["C-b40127b8-0031"]
+    assert (rule.method, rule.certainty) == (JudgmentMethod.UNSUPPORTED, Certainty.NEEDS_REVIEW)
+    assert rule.condition.model_dump(by_alias=True, exclude_none=True) == ALWAYS_TRUE
+
+
+def test_table_used_by_rule_is_not_blocked(sample) -> None:
+    table = sample.lookup_table[0]
+    user = next(r for r in sample.rule if table.lookup_table_id in r.model_dump_json())
+    rule = user.model_copy(update={"rule_id": "R-t-B04-01", "apply_track_id": None})
+    assert _finish_with_table(sample, [rule]) == []
+
+
+def test_same_topic_rule_without_table_is_not_blocked(sample) -> None:
+    """다른 묶음에서 금액을 상수로 쓴 소득 규칙이 있으면 표가 남아도 막지 않는다."""
+    income = _rule(sample, 0, "COMMON|-|APPLY|INCOME", topic_code="INCOME")
+    assert _finish_with_table(sample, [income]) == []
+
+
+@pytest.mark.parametrize(
+    "texts",
+    [
+        {"C-t-0": "국민임대 자격완화 모집", "C-b40127b8-0031": "소득요건 배제 | 1인 3,000,000원"},
+        {"C-t-0": JEUNGPYEONG_TITLE},
+    ],
+    ids=["evidence", "title"],
+)
+def test_excluded_income_table_is_not_blocked(sample, texts) -> None:
+    """21018·21101: 자격완화로 소득을 배제한 공고는 소득 규칙이 없는 게 맞다."""
+    housing = _rule(sample, 0, "COMMON|-|APPLY|HOUSING", topic_code="HOUSING")
+    assert _finish_with_table(sample, [housing], texts) == []
