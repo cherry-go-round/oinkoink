@@ -38,36 +38,12 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 public class JdbcNoticeListQueryRepository implements NoticeListQueryRepository {
 
-    private static final String SELECT = """
-        select n.service_notice_id, v.source_notice_version_id,
-               coalesce(v.payload_json->>'title', n.title) title, n.agency,
-               case when m.legal_type <> 'UNMAPPED' then m.display_type end display_type,
-               m.supply_type_key, m.supply_type_name,
-               coalesce(m.supply_frame, v.payload_json->>'supply_frame') supply_frame,
-               history.first_date, v.notice_date,
-               coalesce(v.version_no > 1 or (v.payload_json->>'is_revision')::boolean, false) corrected,
-               coalesce(v.post_status = 'CANCELLED', false) canceled,
-               coalesce(v.payload_json->>'title', n.title) like '%선착순%' first_come,
-               coalesce(loc.regions, '[]') regions, coalesce(loc.nationwide, false) nationwide,
-               coalesce(loc.unknown_region, true) unknown_region,
-               coalesce(dates.periods, '[]') periods, coalesce(tracks.applicants, '[]') applicants,
-               coalesce(groups.labels, '[]') recruitment_groups,
-               coalesce(groups.total_units, allocations.total_units)::bigint total_units,
-               money.minimum_deposit, money.maximum_deposit, money.minimum_rent, money.maximum_rent,
-               coalesce(money.notes, '[]') amount_notes, support.maximum_support,
-               coalesce(m.judgment_enabled, false) judgment_enabled, rev.processing_status
+    private static final String CURRENT_NOTICE_FROM = """
         from housing.notice n
         left join housing.notice_version v on v.notice_version_id = n.current_notice_version_id
-        left join housing.notice_revision rev on rev.notice_version_id = v.notice_version_id
-             and rev.rule_revision = coalesce(v.rule_revision,
-                 (select max(latest.rule_revision) from housing.notice_revision latest
-                  where latest.notice_version_id = v.notice_version_id))
-        left join housing.supply_type_mapping m on m.supply_type_mapping_id = n.supply_type_mapping_id
-        left join lateral (
-            select (array_agg(nv.notice_date order by nv.version_no))[1] first_date,
-                   string_agg(coalesce(nv.payload_json->>'title', ''), ' ') titles
-            from housing.notice_version nv where nv.notice_id = n.notice_id
-        ) history on true
+        """;
+
+    private static final String REGION_AND_RECEIPT_JOINS = """
         left join lateral (
             select jsonb_agg(distinct jsonb_build_object('code', r.region_code,
                        'province', r.province_name, 'district', r.district_name))
@@ -101,6 +77,46 @@ public class JdbcNoticeListQueryRepository implements NoticeListQueryRepository 
             where s.notice_version_id = v.notice_version_id and s.rule_revision = v.rule_revision
                 and s.event = 'APPLY'
         ) dates on true
+        """;
+
+    private static final String VISIBLE_NOTICE_WHERE = "where n.hidden_at is null\n";
+
+    private static final String HOME_COUNT_SELECT = """
+        select v.notice_date, coalesce(v.post_status = 'CANCELLED', false) canceled,
+               coalesce(loc.regions, '[]') regions, coalesce(loc.nationwide, false) nationwide,
+               coalesce(dates.periods, '[]') periods
+        """ + CURRENT_NOTICE_FROM + REGION_AND_RECEIPT_JOINS + VISIBLE_NOTICE_WHERE;
+
+    private static final String SELECT = """
+        select n.service_notice_id, v.source_notice_version_id,
+               coalesce(v.payload_json->>'title', n.title) title, n.agency,
+               case when m.legal_type <> 'UNMAPPED' then m.display_type end display_type,
+               m.supply_type_key, m.supply_type_name,
+               coalesce(m.supply_frame, v.payload_json->>'supply_frame') supply_frame,
+               history.first_date, v.notice_date,
+               coalesce(v.version_no > 1 or (v.payload_json->>'is_revision')::boolean, false) corrected,
+               coalesce(v.post_status = 'CANCELLED', false) canceled,
+               coalesce(v.payload_json->>'title', n.title) like '%선착순%' first_come,
+               coalesce(loc.regions, '[]') regions, coalesce(loc.nationwide, false) nationwide,
+               coalesce(loc.unknown_region, true) unknown_region,
+               coalesce(dates.periods, '[]') periods, coalesce(tracks.applicants, '[]') applicants,
+               coalesce(groups.labels, '[]') recruitment_groups,
+               coalesce(groups.total_units, allocations.total_units)::bigint total_units,
+               money.minimum_deposit, money.maximum_deposit, money.minimum_rent, money.maximum_rent,
+               coalesce(money.notes, '[]') amount_notes, support.maximum_support,
+               coalesce(m.judgment_enabled, false) judgment_enabled, rev.processing_status
+        """ + CURRENT_NOTICE_FROM + """
+        left join housing.notice_revision rev on rev.notice_version_id = v.notice_version_id
+             and rev.rule_revision = coalesce(v.rule_revision,
+                 (select max(latest.rule_revision) from housing.notice_revision latest
+                  where latest.notice_version_id = v.notice_version_id))
+        left join housing.supply_type_mapping m on m.supply_type_mapping_id = n.supply_type_mapping_id
+        left join lateral (
+            select (array_agg(nv.notice_date order by nv.version_no))[1] first_date,
+                   string_agg(coalesce(nv.payload_json->>'title', ''), ' ') titles
+            from housing.notice_version nv where nv.notice_id = n.notice_id
+        ) history on true
+        """ + REGION_AND_RECEIPT_JOINS + """
         left join lateral (
             select jsonb_agg(distinct jsonb_build_object('applyTrackId', a.source_apply_track_id,
                        'code', a.applicant_type, 'label', a.source_label)) applicants
@@ -145,7 +161,7 @@ public class JdbcNoticeListQueryRepository implements NoticeListQueryRepository 
             where t->>'table_kind' = 'SUPPORT_LIMIT' and t->>'unit' = 'KRW'
                 and jsonb_typeof(cell.value) = 'number'
         ) support on true
-        where n.hidden_at is null
+        """ + VISIBLE_NOTICE_WHERE + """
             and (:keyword = '%%' or n.title ilike :keyword or history.titles ilike :keyword
             or loc.region_names ilike :keyword or exists (
                 select 1 from housing.recruitment_unit u
@@ -200,6 +216,14 @@ public class JdbcNoticeListQueryRepository implements NoticeListQueryRepository 
             parameters.put("applicantTypes", query.applicantTypes());
         }
         return jdbcClient.sql(sql).params(parameters).query(this::toCandidate).list();
+    }
+
+    @Override
+    public List<NoticeCountCandidate> findHomeCountCandidates() {
+        return jdbcClient.sql(HOME_COUNT_SELECT).query((rs, rowNum) -> new NoticeCountCandidate(
+            rs.getObject("notice_date", LocalDate.class), rs.getBoolean("canceled"),
+            readRegions(rs).stream().map(Region::code).toList(), rs.getBoolean("nationwide"),
+            readPeriods(rs))).list();
     }
 
     @Override
@@ -258,11 +282,16 @@ public class JdbcNoticeListQueryRepository implements NoticeListQueryRepository 
     private record RegionAlias(String code, String name) {
     }
 
+    private List<Region> readRegions(ResultSet rs) throws SQLException {
+        return mapper.readValue(rs.getString("regions"), new TypeReference<>() { });
+    }
+
+    private List<ReceiptPeriod> readPeriods(ResultSet rs) throws SQLException {
+        List<PeriodRow> periods = mapper.readValue(rs.getString("periods"), new TypeReference<>() { });
+        return periods.stream().map(PeriodRow::toPeriod).toList();
+    }
+
     private NoticeCandidate toCandidate(ResultSet rs, int rowNum) throws SQLException {
-        List<Region> regions = mapper.readValue(rs.getString("regions"), new TypeReference<>() {
-        });
-        List<PeriodRow> periods = mapper.readValue(rs.getString("periods"), new TypeReference<>() {
-        });
         List<Applicant> applicants = mapper.readValue(rs.getString("applicants"), new TypeReference<>() {
         });
         List<AmountNote> notes = mapper.readValue(rs.getString("amount_notes"), new TypeReference<>() {
@@ -286,7 +315,7 @@ public class JdbcNoticeListQueryRepository implements NoticeListQueryRepository 
             rs.getBoolean("corrected"),
             rs.getBoolean("canceled"));
         RegionCoverage regionCoverage = new RegionCoverage(
-            regions,
+            readRegions(rs),
             rs.getBoolean("nationwide"),
             rs.getBoolean("unknown_region"));
         Amounts amounts = new Amounts(
@@ -298,7 +327,7 @@ public class JdbcNoticeListQueryRepository implements NoticeListQueryRepository 
             rs.getObject("maximum_support", Long.class));
         Recruitment recruitment = new Recruitment(
             rs.getBoolean("first_come"),
-            periods.stream().map(PeriodRow::toPeriod).toList(),
+            readPeriods(rs),
             applicants,
             groups,
             amounts,

@@ -34,6 +34,7 @@ import com.oinkoink.domain.notice.search.application.NoticeJudgmentPort.Judgment
 import com.oinkoink.domain.notice.search.application.NoticeJudgmentPort.Outcome;
 import com.oinkoink.domain.notice.search.application.NoticeJudgmentPort.Status;
 import com.oinkoink.domain.notice.search.application.NoticeJudgmentPort.TrackIdentity;
+import com.oinkoink.domain.notice.search.application.NoticeListQueryRepository.NoticeCountCandidate;
 import com.oinkoink.domain.notice.search.application.dto.request.NoticeSearchServiceRequest;
 import com.oinkoink.domain.notice.search.application.dto.response.NoticeListResponse;
 import com.oinkoink.domain.notice.search.application.dto.response.NoticeListResponse.Amounts;
@@ -281,8 +282,11 @@ class NoticeListServiceTest {
 
     @Test
     void homeCountsMatchListWithoutJudgmentAtReceiptEndBoundary() {
-        when(reader.findNotices(any())).thenReturn(List.of(notice("open", "2026-11-10T18:00"),
-            notice("closed", "2026-11-02T12:00")));
+        List<NoticeCandidate> notices = List.of(notice("open", "2026-11-10T18:00"),
+            notice("closed", "2026-11-02T12:00"));
+        when(reader.findNotices(any())).thenReturn(notices);
+        when(reader.findHomeCountCandidates())
+            .thenReturn(notices.stream().map(NoticeListServiceTest::toCount).toList());
         NoticeStatusCountResponse counts = service.countNoticesByStatus(List.of());
         assertThat(counts).isEqualTo(new NoticeStatusCountResponse(0, 1, 1));
         verifyNoInteractions(judgments);
@@ -301,9 +305,12 @@ class NoticeListServiceTest {
         NoticeCandidate nationwide = new NoticeCandidate(base.noticeId(), base.versionId(), base.title(),
             base.agency(), base.supply(), base.publication(), new RegionCoverage(List.of(), true, false),
             base.recruitment(), base.analysis());
-        when(reader.findNotices(any())).thenReturn(List.of(
+        List<NoticeCandidate> notices = List.of(
             notice("boundary", "2026-10-03T00:00"), notice("expired", "2026-10-02T23:59"),
-            notice("open", "2026-11-10T18:00"), nationwide));
+            notice("open", "2026-11-10T18:00"), nationwide);
+        when(reader.findNotices(any())).thenReturn(notices);
+        when(reader.findHomeCountCandidates())
+            .thenReturn(notices.stream().map(NoticeListServiceTest::toCount).toList());
         when(reader.findRegions()).thenReturn(List.of(
             new NoticeRegionOption("11680", "11000", null, "서울", "강남구"),
             new NoticeRegionOption("41110", "41000", null, "경기", "수원시")));
@@ -322,33 +329,23 @@ class NoticeListServiceTest {
 
     @Test
     void homeIncludesUpcomingAndUnknownLikeListAndCountsStartBoundaryAsOpen() {
-        NoticeCandidate original = notice("base", "2026-11-10T18:00");
-        Recruitment upcoming = new Recruitment(false,
-            List.of(new ReceiptPeriod(LocalDateTime.parse("2026-11-03T09:00"),
-                LocalDateTime.parse("2026-11-10T18:00"), "", false)),
-            List.of(), List.of(), original.recruitment().amounts());
-        Recruitment unknown = new Recruitment(false, List.of(), List.of(), List.of(),
-            original.recruitment().amounts());
-        Recruitment starting = new Recruitment(false,
-            List.of(new ReceiptPeriod(LocalDateTime.parse("2026-11-02T12:00"),
-                LocalDateTime.parse("2026-11-10T18:00"), "", false)),
-            List.of(), List.of(), original.recruitment().amounts());
-        when(reader.findNotices(any())).thenReturn(List.of(
-            new NoticeCandidate("future", "future-v", original.title(), original.agency(), original.supply(),
-                original.publication(), original.regionCoverage(), upcoming, original.analysis()),
-            new NoticeCandidate("unknown", "unknown-v", original.title(), original.agency(), original.supply(),
-                original.publication(), original.regionCoverage(), unknown, original.analysis()),
-            new NoticeCandidate("starting", "starting-v", original.title(), original.agency(), original.supply(),
-                original.publication(), original.regionCoverage(), starting, original.analysis())));
+        LocalDate noticeDate = LocalDate.parse("2026-11-01");
+        LocalDateTime end = LocalDateTime.parse("2026-11-10T18:00");
+        ReceiptPeriod upcoming = new ReceiptPeriod(LocalDateTime.parse("2026-11-03T09:00"), end, "", false);
+        ReceiptPeriod starting = new ReceiptPeriod(LocalDateTime.parse("2026-11-02T12:00"), end, "", false);
+        when(reader.findHomeCountCandidates()).thenReturn(List.of(
+            new NoticeCountCandidate(noticeDate, false, List.of(), false, List.of(upcoming)),
+            new NoticeCountCandidate(noticeDate, false, List.of(), false, List.of()),
+            new NoticeCountCandidate(noticeDate, false, List.of(), false, List.of(starting))));
         assertThat(service.countNoticesByStatus(List.of())).isEqualTo(new NoticeStatusCountResponse(2, 1, 0));
         verifyNoInteractions(judgments);
     }
 
     @Test
     void homeReturnsZerosForEmptyAndPropagatesReadFailure() {
-        when(reader.findNotices(any())).thenReturn(List.of());
+        when(reader.findHomeCountCandidates()).thenReturn(List.of());
         assertThat(service.countNoticesByStatus(List.of())).isEqualTo(new NoticeStatusCountResponse(0, 0, 0));
-        when(reader.findNotices(any())).thenThrow(new IllegalStateException("database unavailable"));
+        when(reader.findHomeCountCandidates()).thenThrow(new IllegalStateException("database unavailable"));
         assertThatThrownBy(() -> service.countNoticesByStatus(List.of()))
             .isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(judgments);
@@ -417,6 +414,12 @@ class NoticeListServiceTest {
         when(reader.findNoticesByIds(ids, upcoming)).thenReturn(List.of(withoutDates, closed));
         assertThat(service.findBookmarks(1L, upcoming).items()).extracting(NoticePageResponse.Item::noticeId)
             .containsExactly("unknown");
+    }
+
+    private static NoticeCountCandidate toCount(NoticeCandidate candidate) {
+        return new NoticeCountCandidate(candidate.publication().noticeDate(), candidate.publication().canceled(),
+            candidate.regionCoverage().regions().stream().map(Region::code).toList(),
+            candidate.regionCoverage().nationwide(), candidate.recruitment().periods());
     }
 
     private static NoticeCandidate notice(String id, String end) {
