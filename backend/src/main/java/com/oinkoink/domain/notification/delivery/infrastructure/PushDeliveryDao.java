@@ -42,13 +42,13 @@ public class PushDeliveryDao {
 
     /** 한 번에 한 건을 선점하고 트랜잭션을 마친다. claim_id는 만료 후 늦게 돌아온 처리기를 차단한다. */
     @Transactional
-    public Optional<Claim> claim(Instant now) {
+    public Optional<Claim> claim(Instant now, boolean includeReceipts) {
         UUID claimId = UUID.randomUUID();
         List<Claim> claims = jdbc.sql("""
             with candidate as (
                 select id from housing.push_delivery
-                where (status in ('PENDING', 'RECEIPT') and next_attempt_at <= :now)
-                   or (status in ('SENDING', 'CHECKING') and claim_until <= :now)
+                where ((status = 'PENDING' or (:includeReceipts and status = 'RECEIPT')) and next_attempt_at <= :now)
+                   or ((status = 'SENDING' or (:includeReceipts and status = 'CHECKING')) and claim_until <= :now)
                 order by next_attempt_at, id for update skip locked limit 1
             )
             update housing.push_delivery p set
@@ -56,11 +56,11 @@ public class PushDeliveryDao {
                 attempts = p.attempts + case when p.status in ('PENDING', 'SENDING') then 1 else 0 end,
                 claim_id = :claimId, claim_until = :claimUntil, updated_at = :now
             from candidate c where p.id = c.id
-            returning p.id, p.claim_id, p.member_id, p.installation_id, p.deduplication_key,
+            returning p.id, p.claim_id, p.claim_until, p.member_id, p.installation_id, p.deduplication_key,
                 p.notification_type, p.title, p.body, p.application_id, p.notice_id, p.status,
                 p.attempts, p.scheduled_at, p.ticket_id, p.sent_token, p.sent_registration_at
             """)
-            .param("now", Timestamp.from(now)).param("claimId", claimId)
+            .param("now", Timestamp.from(now)).param("claimId", claimId).param("includeReceipts", includeReceipts)
             .param("claimUntil", Timestamp.from(now.plusSeconds(120)))
             .query((rs, _) -> new Claim(rs.getObject("id", UUID.class), rs.getObject("claim_id", UUID.class),
                 rs.getLong("member_id"), rs.getObject("installation_id", UUID.class),
@@ -68,6 +68,7 @@ public class PushDeliveryDao {
                     PushNotification.Type.valueOf(rs.getString("notification_type")), rs.getString("title"),
                     rs.getString("body"), rs.getString("application_id"), rs.getString("notice_id")),
                 rs.getString("status"), rs.getInt("attempts"), rs.getTimestamp("scheduled_at").toInstant(),
+                rs.getTimestamp("claim_until").toInstant(),
                 rs.getString("ticket_id"), rs.getString("sent_token"),
                 rs.getObject("sent_registration_at", OffsetDateTime.class))).list();
         return claims.stream().findFirst();
@@ -134,6 +135,6 @@ public class PushDeliveryDao {
     public record Device(String token, Instant registeredAt) { }
 
     public record Claim(UUID id, UUID claimId, long memberId, UUID installationId, PushNotification notification,
-        String status, int attempts, Instant scheduledAt, @Nullable String ticketId, @Nullable String sentToken,
-        @Nullable OffsetDateTime sentRegistrationAt) { }
+        String status, int attempts, Instant scheduledAt, Instant claimUntil, @Nullable String ticketId,
+        @Nullable String sentToken, @Nullable OffsetDateTime sentRegistrationAt) { }
 }

@@ -1,12 +1,13 @@
 package com.oinkoink.domain.notification.delivery.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +24,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.oinkoink.domain.member.session.application.AuthService;
+import com.oinkoink.domain.notification.delivery.application.PushGateway.Message;
+import com.oinkoink.domain.notification.delivery.application.PushGateway.Result;
+import com.oinkoink.domain.notification.delivery.application.PushGateway.Status;
 import com.oinkoink.domain.notification.delivery.infrastructure.PushDeliveryDao;
 import com.oinkoink.global.security.JwtProvider;
 import com.oinkoink.support.TestcontainersConfiguration;
@@ -59,7 +63,7 @@ class PushDeliveryIntegrationTest {
         service.enqueue(new PushNotification(member, key, PushNotification.Type.DOCUMENT_DEADLINE,
             "title", "body", "123", null));
         assertThat(count(member)).isEqualTo(1);
-        var claim = repository.claim(clock.instant()).orElseThrow();
+        var claim = repository.claim(clock.instant(), true).orElseThrow();
         assertThat(claim.installationId()).isEqualTo(installation);
         assertThat(claim.notification().type()).isEqualTo(PushNotification.Type.DOCUMENT_DEADLINE);
         jdbc.sql("update housing.notification_preference set application_schedule = true, document_deadline = false "
@@ -78,7 +82,7 @@ class PushDeliveryIntegrationTest {
         worker.processDueDeliveries();
 
         assertThat(statusCount(member, "CANCELLED")).isEqualTo(1);
-        verify(gateway, times(0)).send(anyString(), any());
+        verify(gateway, times(0)).sendBatch(anyList());
     }
 
     @Test
@@ -93,10 +97,10 @@ class PushDeliveryIntegrationTest {
         service.enqueue(notification);
         service.enqueue(notification);
         assertThat(count(member)).isEqualTo(2);
-        when(gateway.send(anyString(), any()))
-            .thenReturn(new PushGateway.Result(PushGateway.Status.ACCEPTED, "ticket"));
+        Result accepted = new Result(Status.ACCEPTED, "ticket");
+        when(gateway.sendBatch(anyList())).thenReturn(List.of(accepted, accepted));
         worker.processDueDeliveries();
-        verify(gateway, times(2)).send(anyString(), any());
+        verify(gateway).sendBatch(argThat(messages -> messages.size() == 2));
         assertThat(statusCount(member, "RECEIPT")).isEqualTo(2);
         jdbc.sql("update housing.push_delivery set next_attempt_at = clock_timestamp() - interval '1 second' "
             + "where member_id = :member").param("member", member).update();
@@ -133,12 +137,12 @@ class PushDeliveryIntegrationTest {
             secondRequest.get();
         }
         assertThat(count(member)).isEqualTo(1);
-        var first = repository.claim(clock.instant());
+        var first = repository.claim(clock.instant(), true);
         assertThat(first).isPresent();
-        assertThat(repository.claim(clock.instant())).isEmpty();
+        assertThat(repository.claim(clock.instant(), true)).isEmpty();
         jdbc.sql("update housing.push_delivery set claim_until = clock_timestamp() - interval '1 second' "
             + "where member_id = :member").param("member", member).update();
-        var recovered = repository.claim(clock.instant()).orElseThrow();
+        var recovered = repository.claim(clock.instant(), true).orElseThrow();
         repository.finish(first.orElseThrow(), "DELIVERED", 1, clock.instant(), null, null, null, clock.instant());
         assertThat(statusCount(member, "SENDING")).isEqualTo(1);
         repository.finish(recovered, "FAILED", recovered.attempts(), clock.instant(), null, null, "TEST",
@@ -151,11 +155,11 @@ class PushDeliveryIntegrationTest {
         enableApplicationSchedule(member);
         UUID installation = device(member, "old");
         service.enqueue(notification(member));
-        when(gateway.send(anyString(), any())).thenAnswer(_ -> {
+        when(gateway.sendBatch(anyList())).thenAnswer(_ -> {
             jdbc.sql("update housing.push_device set push_token = :token where installation_id = :id")
                 .param("token", "ExponentPushToken[new-" + UUID.randomUUID() + "]")
                 .param("id", installation).update();
-            return new PushGateway.Result(PushGateway.Status.INVALID_DEVICE, "DeviceNotRegistered");
+            return List.of(new Result(Status.INVALID_DEVICE, "DeviceNotRegistered"));
         });
         worker.processDueDeliveries();
         assertThat(statusCount(member, "FAILED")).isEqualTo(1);
@@ -169,9 +173,8 @@ class PushDeliveryIntegrationTest {
         enableApplicationSchedule(member);
         device(member, "retry");
         service.enqueue(notification(member));
-        when(gateway.send(anyString(), any()))
-            .thenReturn(new PushGateway.Result(PushGateway.Status.RETRY, "NETWORK_OR_RESPONSE_ERROR"))
-            .thenReturn(new PushGateway.Result(PushGateway.Status.ACCEPTED, "retry-ticket"));
+        when(gateway.sendBatch(anyList())).thenReturn(List.of(new Result(Status.RETRY, "NETWORK_OR_RESPONSE_ERROR")))
+            .thenReturn(List.of(new Result(Status.ACCEPTED, "retry-ticket")));
         worker.processDueDeliveries();
         assertThat(statusCount(member, "PENDING")).isEqualTo(1);
         makeDue(member);
@@ -182,7 +185,7 @@ class PushDeliveryIntegrationTest {
             .thenReturn(new PushGateway.Result(PushGateway.Status.RETRY, "NETWORK_OR_RESPONSE_ERROR"));
         worker.processDueDeliveries();
         assertThat(statusCount(member, "RECEIPT")).isEqualTo(1);
-        verify(gateway, times(2)).send(anyString(), any());
+        verify(gateway, times(2)).sendBatch(anyList());
     }
 
     @Test
@@ -191,8 +194,7 @@ class PushDeliveryIntegrationTest {
         enableApplicationSchedule(member);
         UUID installation = device(member, "reregistered");
         service.enqueue(notification(member));
-        when(gateway.send(anyString(), any()))
-            .thenReturn(new PushGateway.Result(PushGateway.Status.ACCEPTED, "old-ticket"));
+        when(gateway.sendBatch(anyList())).thenReturn(List.of(new Result(Status.ACCEPTED, "old-ticket")));
         worker.processDueDeliveries();
         jdbc.sql("update housing.push_device set updated_at = updated_at + interval '1 second' "
             + "where installation_id = :id").param("id", installation).update();
@@ -233,13 +235,128 @@ class PushDeliveryIntegrationTest {
         jdbc.sql("update housing.notification_preference set application_schedule = true where member_id = :id")
             .param("id", member).update();
         service.enqueue(notification(member));
-        when(gateway.send(anyString(), any()))
-            .thenReturn(new PushGateway.Result(PushGateway.Status.INVALID_DEVICE, "DeviceNotRegistered"));
+        when(gateway.sendBatch(anyList()))
+            .thenReturn(List.of(new Result(Status.INVALID_DEVICE, "DeviceNotRegistered")));
         worker.processDueDeliveries();
         assertThat(statusCount(member, "FAILED")).isEqualTo(1);
         assertThat(jdbc.sql("select count(*) from housing.push_device where installation_id = :id")
             .param("id", installation).query(Integer.class).single()).isZero();
     }
+
+    @Test
+    void limitsOnePollToOneHundredMessages() {
+        long member = member();
+        enableApplicationSchedule(member);
+        device(member, "bulk");
+        for (int i = 0; i < 101; i++) {
+            service.enqueue(notification(member));
+        }
+        when(gateway.sendBatch(anyList())).thenAnswer(invocation -> {
+            List<Message> messages = invocation.getArgument(0);
+            return messages.stream().map(message -> new Result(Status.ACCEPTED, message.notification()
+                .deduplicationKey())).toList();
+        });
+
+        worker.processDueDeliveries();
+
+        verify(gateway).sendBatch(argThat(messages -> messages.size() == 100));
+        assertThat(statusCount(member, "RECEIPT")).isEqualTo(100);
+        assertThat(statusCount(member, "PENDING")).isEqualTo(1);
+        assertThat(jdbc.sql("select count(*) from housing.push_delivery where ticket_id = deduplication_key")
+            .query(Integer.class).single()).isEqualTo(100);
+    }
+
+    @Test
+    void recordsMixedTicketsAndResendsOnlyTheRetryableMessage() {
+        long member = member();
+        enableApplicationSchedule(member);
+        UUID accepted = device(member, "accepted");
+        UUID invalid = device(member, "invalid");
+        UUID retry = device(member, "retry");
+        service.enqueue(notification(member));
+        when(gateway.sendBatch(anyList())).thenAnswer(invocation -> {
+            List<Message> messages = invocation.getArgument(0);
+            return messages.stream().map(PushDeliveryIntegrationTest::mixedTicket).toList();
+        }).thenReturn(List.of(new Result(Status.ACCEPTED, "retry-ticket")));
+
+        worker.processDueDeliveries();
+
+        assertThat(findDelivery(accepted)).isEqualTo(new DeliveryState("RECEIPT", "accepted-ticket"));
+        assertThat(findDelivery(invalid)).isEqualTo(new DeliveryState("FAILED", null));
+        assertThat(findDelivery(retry)).isEqualTo(new DeliveryState("PENDING", null));
+        assertThat(jdbc.sql("select count(*) from housing.push_device where installation_id = :id")
+            .param("id", invalid).query(Integer.class).single()).isZero();
+        jdbc.sql("update housing.push_delivery set next_attempt_at = :due where installation_id = :id")
+            .param("due", Timestamp.from(clock.instant().minusSeconds(1))).param("id", retry).update();
+
+        worker.processDueDeliveries();
+
+        verify(gateway).sendBatch(argThat(messages -> messages.size() == 3));
+        verify(gateway).sendBatch(argThat(messages -> messages.size() == 1
+            && messages.getFirst().token().startsWith("ExponentPushToken[retry")));
+        assertThat(findDelivery(accepted)).isEqualTo(new DeliveryState("RECEIPT", "accepted-ticket"));
+        assertThat(findDelivery(retry)).isEqualTo(new DeliveryState("RECEIPT", "retry-ticket"));
+    }
+
+    @Test
+    void sendsNewMessagesAfterReceiptBudgetIsExhausted() {
+        long member = member();
+        enableApplicationSchedule(member);
+        device(member, "receipt-budget");
+        for (int i = 0; i < 21; i++) {
+            service.enqueue(notification(member));
+        }
+        jdbc.sql("""
+            update housing.push_delivery set status = 'RECEIPT', ticket_id = 'old-ticket', sent_token = 'old-token',
+                sent_registration_at = updated_at, next_attempt_at = clock_timestamp() - interval '1 minute'
+            where member_id = :member
+            """).param("member", member).update();
+        service.enqueue(notification(member));
+        when(gateway.receipt("old-ticket")).thenReturn(new Result(Status.DELIVERED, "OK"));
+        when(gateway.sendBatch(anyList())).thenReturn(List.of(new Result(Status.ACCEPTED, "new-ticket")));
+
+        worker.processDueDeliveries();
+
+        verify(gateway, times(20)).receipt("old-ticket");
+        verify(gateway).sendBatch(anyList());
+        assertThat(statusCount(member, "DELIVERED")).isEqualTo(20);
+        assertThat(statusCount(member, "RECEIPT")).isEqualTo(2);
+    }
+
+    @Test
+    void expiresOldMessagesBeforeSendingTheBatch() {
+        long member = member();
+        enableApplicationSchedule(member);
+        UUID installation = device(member, "old-message");
+        service.enqueue(notification(member));
+        jdbc.sql("update housing.push_delivery set scheduled_at = clock_timestamp() - interval '25 hours' "
+            + "where member_id = :member").param("member", member).update();
+
+        worker.processDueDeliveries();
+
+        verify(gateway, times(0)).sendBatch(anyList());
+        assertThat(findDelivery(installation)).isEqualTo(new DeliveryState("FAILED", null));
+        assertThat(jdbc.sql("select last_error from housing.push_delivery where installation_id = :id")
+            .param("id", installation).query(String.class).single()).isEqualTo("RETRY_EXPIRED");
+    }
+
+    private static Result mixedTicket(Message message) {
+        if (message.token().startsWith("ExponentPushToken[invalid")) {
+            return new Result(Status.INVALID_DEVICE, "DeviceNotRegistered");
+        }
+        if (message.token().startsWith("ExponentPushToken[retry")) {
+            return new Result(Status.RETRY, "MessageRateExceeded");
+        }
+        return new Result(Status.ACCEPTED, "accepted-ticket");
+    }
+
+    private DeliveryState findDelivery(UUID installation) {
+        return jdbc.sql("select status, ticket_id from housing.push_delivery where installation_id = :id")
+            .param("id", installation)
+            .query((rs, _) -> new DeliveryState(rs.getString("status"), rs.getString("ticket_id"))).single();
+    }
+
+    private record DeliveryState(String status, String ticketId) { }
 
     private long member() {
         var tokens = auth.signup(jwt.issueSignupToken("push-test-" + UUID.randomUUID()),
