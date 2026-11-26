@@ -106,11 +106,19 @@ from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.notice_store import SavedRevision
 from oinkoink_ai.store.object_store import RAW_EXTENSIONS, ObjectStore, build_raw_key
 from oinkoink_ai.validate import ClauseIndex, create_bundle_validator, validate_bundle_extraction
-from oinkoink_ai.validate.checks import create_data_validator, create_doc_validator
+from oinkoink_ai.validate.checks import (
+    create_data_validator,
+    create_doc_validator,
+    list_notice_totals,
+)
 from oinkoink_ai.validate.finalize import BundleValidation
 from oinkoink_ai.validate.gated_fields import align_gated_fields
 from oinkoink_ai.validate.house_types import align_house_types
-from oinkoink_ai.validate.notice_data import NoticeData, finish_notice_data
+from oinkoink_ai.validate.notice_data import (
+    NoticeData,
+    drop_whole_unit_allocations,
+    finish_notice_data,
+)
 from oinkoink_ai.validate.notice_docs import finish_notice_docs
 from oinkoink_ai.validate.notice_finish import NoticeValidation, validate_notice_extraction
 from oinkoink_ai.worker.convert_pdf import PdfConverter, attach_converted_pdfs, with_converted_key
@@ -615,6 +623,10 @@ def _run(
     notice_data.supply_allocations = units.supply_allocations
     notice_data.rent_conditions = units.rent_conditions
     notice_data.marks += units.marks
+    # 단지 「전체」 줄과 호별 줄을 다른 묶음에서 겹쳐 배정했으면 「전체」 줄을 뺀다(864)
+    whole = drop_whole_unit_allocations(notice_data.supply_allocations, list_notice_totals(index))
+    notice_data.supply_allocations = whole.supply_allocations
+    notice_data.marks += whole.marks
     # 주택형 칸 규칙의 상수를 공급 배정 이름으로 맞춘다(667)
     houses = align_house_types(finished.rules, notice_data.supply_allocations)
     finished.rules = houses.rules

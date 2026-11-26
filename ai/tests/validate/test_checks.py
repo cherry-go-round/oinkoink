@@ -545,3 +545,42 @@ def test_unit_names_are_not_checked_without_complex_name_cells() -> None:
     )
 
     assert validate_unit_names(ConvertedData(recruit_units=[unit]), []) == []
+
+
+def test_notice_totals_from_sentences_and_total_rows() -> None:
+    """864: 「총 N세대」 문장과 표의 「합계」 행 숫자를 모은다."""
+    from types import SimpleNamespace
+
+    from oinkoink_ai.schema.codes import LocatorKind
+    from oinkoink_ai.validate.checks import list_notice_totals
+
+    clauses = {
+        "1": SimpleNamespace(
+            locator_kind=LocatorKind.PDF_BLOCK, text="공공주택 3개소 총 7세대에 대하여"
+        ),
+        "2": _row("단지명: 합계 | 건설 호수: 1,120 | 모집호수: 60"),
+        "3": _row("단지명: 장성삼계 | 건설 호수: 20"),
+    }
+
+    assert sorted(list_notice_totals(SimpleNamespace(clauses=clauses))) == [7, 60, 1120]
+
+
+def test_allocations_over_notice_total_fail_once_per_group() -> None:
+    """864 SH 동작: 「전체」 줄과 호별 줄을 둘 다 배정하면 합이 공고 합계보다 커 재추출 지시를 낸다.
+    경로마다 나눈 같은 묶음 id 배정은 한 번만 센다."""
+    from types import SimpleNamespace
+
+    from oinkoink_ai.extract.convert_data import ConvertedData
+    from oinkoink_ai.validate.checks import ALLOCATION_OVER_TOTAL, validate_allocation_total
+
+    def alloc(units, group=None):
+        return SimpleNamespace(units=units, allocation_group_id=group)
+
+    doubled = ConvertedData(supply_allocations=[alloc(n) for n in (1, 2, 4, 1, 2, 1, 1, 1, 1)])
+    grouped = ConvertedData(supply_allocations=[alloc(7, "G1") for _ in range(7)] + [alloc(3)])
+
+    [failure] = validate_allocation_total(doubled, [7])
+    assert failure.reason == ALLOCATION_OVER_TOTAL and "14" in failure.detail
+    assert validate_allocation_total(grouped, [10]) == []
+    assert validate_allocation_total(doubled, []) == []
+    assert validate_allocation_total(doubled, [7, 200]) == []

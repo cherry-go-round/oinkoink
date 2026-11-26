@@ -30,7 +30,7 @@ from oinkoink_ai.schema.codes import (
     LookupTableOrigin,
     MemberRelation,
 )
-from oinkoink_ai.schema.models import Clause, LookupTable, Rule
+from oinkoink_ai.schema.models import Clause, LookupTable, Rule, SupplyAllocation
 from oinkoink_ai.validate.numbers import (
     SKIP_NUMBERS,
     find_unit_note,
@@ -55,6 +55,12 @@ _COMPLEX_NAME_HEADER = re.compile(r"^(?:단지명?|단지\(블록\))$")
 # 도로명·지번 주소 꼴 이름(「경기도 안산시 단원구 화정로 9번길 …」, 「… 727번지」)
 _ADDRESS_NAME = re.compile(r"[가-힣0-9](?:로|길)\s*\d|\d+\s*번지")
 _BLANK = re.compile(r"\s+")
+# 배정 합이 공고 합계보다 큼(864, 재추출 지시만). SH 동작 「3개소 총 7세대」에 단지 「전체」 줄과
+# 호별 줄을 둘 다 배정해 합이 14였다
+ALLOCATION_OVER_TOTAL = "ALLOCATION_OVER_TOTAL"
+_TOTAL_SENTENCE = re.compile(r"총\s*(\d[\d,]*)\s*(?:호|세대)")
+_TOTAL_CELL = frozenset({"합계", "총계", "계", "총합계"})
+_INTEGER = re.compile(r"\d[\d,]*")
 _MIN_COMPLEX_NAME = 3  # 이보다 짧은 칸 값(「A4」)은 이어 붙인 이름 판단에 쓰지 않는다
 # 공급 호수 문장. "101동 1203호" 같은 주소는 앞에 총·공급·모집 낱말이 없어 걸리지 않는다
 _SUPPLY_COUNT = re.compile(r"(?:총|공급|모집)[^\n\d]{0,15}\d[\d,]*\s*(?:호|세대)")
@@ -157,12 +163,14 @@ def create_data_validator(documents: Sequence[SourceDocument]) -> DataValidator:
     index = ClauseIndex(documents)
 
     complex_names = list_complex_names(index)
+    totals = list_notice_totals(index)
 
     def validate(converted: ConvertedData, bundle: Bundle) -> list[ObjectFailure]:
         return [
             *validate_data_values(converted, index),
             *validate_supply_coverage(converted, bundle, index),
             *validate_unit_names(converted, complex_names),
+            *validate_allocation_total(converted, totals),
         ]
 
     return validate
@@ -230,6 +238,59 @@ def validate_supply_coverage(
             detail = f"[{clause.clause_id}] '{match.group(0)}'가 있는데 공급 배정이 없음"
             return [ObjectFailure(BUNDLE_TARGET, MISSING_SUPPLY, detail)]
     return []
+
+
+def list_notice_totals(index: ClauseIndex) -> list[int]:
+    """공고의 합계 숫자(864): 「총 N호·N세대」 문장과 표의 「합계·계·총계」 행 숫자.
+
+    표 합계 행에는 금액·면적도 있어 큰 수가 섞인다. 배정 합이 이 중 가장 큰 수보다 클 때만 쓰므로
+    섞인 큰 수는 거절을 줄이는 쪽이다.
+    """
+    totals: list[int] = []
+    for clause in index.clauses.values():
+        totals += [_to_int(m.group(1)) for m in _TOTAL_SENTENCE.finditer(clause.text)]
+        if clause.locator_kind != LocatorKind.PDF_TABLE_ROW:
+            continue
+        cells = [cell.partition(": ")[2] for cell in clause.text.split(" | ")]
+        if any(_BLANK.sub("", c) in _TOTAL_CELL for c in cells):
+            totals += [_to_int(m.group(0)) for c in cells for m in _INTEGER.finditer(c)]
+    return totals
+
+
+def sum_allocation_units(allocations: Sequence[SupplyAllocation]) -> int:
+    """배정 호수의 합. 같은 `allocation_group_id`(경로마다 나눈 공통 배정)는 한 번만 센다(864)."""
+    groups: dict[str, int] = {}
+    total = 0
+    for allocation in allocations:
+        if allocation.allocation_group_id:
+            groups[allocation.allocation_group_id] = allocation.units
+        else:
+            total += allocation.units
+    return total + sum(groups.values())
+
+
+def _to_int(text: str) -> int:
+    return int(text.replace(",", ""))
+
+
+def validate_allocation_total(
+    converted: ConvertedData, totals: Sequence[int]
+) -> list[ObjectFailure]:
+    """⑨ 묶음의 배정 합이 공고의 가장 큰 합계보다 크다(864). 재추출 지시에만 쓴다.
+
+    같은 `allocation_group_id`(경로마다 나눈 공통 배정)는 한 번만 센다. 합계가 없으면 보지 않는다.
+    적게 뽑힌 경우는 보지 않는다(모집호수 일부만 적은 표가 많다).
+    """
+    if not converted.supply_allocations or not totals:
+        return []
+    total = sum_allocation_units(converted.supply_allocations)
+    if total <= max(totals):
+        return []
+    detail = (
+        f"공급 배정 호수의 합 {total}이 공고의 합계(가장 큰 값 {max(totals)})보다 큼."
+        " 같은 호수를 단지 「전체」 줄과 호별·면적별 줄로 두 번 배정하지 않음"
+    )
+    return [ObjectFailure(BUNDLE_TARGET, ALLOCATION_OVER_TOTAL, detail)]
 
 
 def list_complex_names(index: ClauseIndex) -> list[str]:
