@@ -121,6 +121,7 @@ from oinkoink_ai.validate.notice_data import (
 )
 from oinkoink_ai.validate.notice_docs import finish_notice_docs
 from oinkoink_ai.validate.notice_finish import NoticeValidation, validate_notice_extraction
+from oinkoink_ai.validate.recruit_region import align_recruit_regions
 from oinkoink_ai.worker.convert_pdf import PdfConverter, attach_converted_pdfs, with_converted_key
 from oinkoink_ai.worker.llm_batch import (
     BatchFill,
@@ -664,6 +665,20 @@ def _run(
         notice_data.rent_conditions = lease_values.rent_conditions
         notice_data.marks += lease_values.marks
     all_clauses = [clause for _, r in parsed for clause in r.clauses]
+    house_build = build_houses(
+        sources,
+        notice_data.recruit_units,
+        source.supply_frame,
+        version_id,
+        rule_revision=source.rule_revision,
+    )
+    # 「거주하는 모집권역」 조건을 주택 주소의 권역 시·도 규칙으로 바꾼다.
+    # 서류가 규칙을 가리키기 전에 한다(870)
+    regions = align_recruit_regions(
+        finished.rules, house_build.houses, {c.clause_id: c.text for c in all_clauses}
+    )
+    finished.rules = regions.rules
+    notice_data.marks += regions.marks
     finish_notice_docs(
         doc_results,
         notice_data,
@@ -680,13 +695,6 @@ def _run(
     )
     notice_data.marks += pattern.marks
     clauses = relabel_clause_kinds(all_clauses, bundles)
-    house_build = build_houses(
-        sources,
-        notice_data.recruit_units,
-        source.supply_frame,
-        version_id,
-        rule_revision=source.rule_revision,
-    )
     house_rents = list_house_rents(sources, house_build.houses, prep.notice_date)
     notice_data.rent_conditions += house_rents.rent_conditions
     result = _build_result(
