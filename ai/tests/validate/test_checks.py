@@ -478,3 +478,70 @@ def test_member_branch_with_household_size_is_caught() -> None:
     assert _is_member_branch_with_size(wrong)
     assert not _is_member_branch_with_size(_member_branch({"const": 1}))
     assert not _is_member_branch_with_size(head)  # 세대주 갈래는 세대 인원이 맞다
+
+
+def _row(text: str):
+    from types import SimpleNamespace
+
+    from oinkoink_ai.schema.codes import LocatorKind
+
+    return SimpleNamespace(locator_kind=LocatorKind.PDF_TABLE_ROW, text=text)
+
+
+def test_complex_names_keep_only_single_complex_cells() -> None:
+    """863 장성: 일정표 칸 「장성영천2, 장성삼계, 장성수산」은 다른 칸 값을 품어 빠진다."""
+    from types import SimpleNamespace
+
+    from oinkoink_ai.validate.checks import list_complex_names
+
+    rows = [
+        _row("단지명: 장성영천2 | 단지위치: 장성군 장성읍 문화로 21-34"),
+        _row("단지명: 장성삼계 | 공급호수: 20"),
+        _row("단 지 명: 장성수산"),
+        _row("구분: 일정 | 단지명: 장성영천2, 장성삼계, 장성수산"),
+        _row("주택명: 주택관리번호"),
+    ]
+    index = SimpleNamespace(clauses={str(n): r for n, r in enumerate(rows)})
+
+    assert list_complex_names(index) == ["장성삼계", "장성수산", "장성영천2"]
+
+
+def test_unit_names_joining_complexes_or_addresses_fail() -> None:
+    """863: 단지명 둘 이상을 이어 붙인 이름·단지명 없는 주소 이름은 재추출 지시를 낸다."""
+    from types import SimpleNamespace
+
+    from oinkoink_ai.extract.convert_data import ConvertedData
+    from oinkoink_ai.validate.checks import UNIT_NAME_MIXED, validate_unit_names
+
+    names = ["장성삼계", "장성수산", "장성영천2", "대전도안1단지"]
+    units = [
+        SimpleNamespace(recruit_unit_id="RU-1", name="장성영천2 장성삼계, 장성수산"),
+        SimpleNamespace(recruit_unit_id="RU-2", name="장성 수산"),
+        SimpleNamespace(recruit_unit_id="RU-3", name="전남 장성군 장성읍 문화로 21-34"),
+        SimpleNamespace(recruit_unit_id="RU-4", name="대전도안 10단지"),
+        SimpleNamespace(recruit_unit_id="RU-5", name="장성수산(수산리 504번지)"),
+    ]
+    converted = ConvertedData(recruit_units=units, keys={"RU-1": "U1", "RU-3": "U3"})
+
+    failures = validate_unit_names(converted, names)
+
+    # 「장성 수산」(하나), 「대전도안 10단지」(1단지 아님), 단지명이 든 주소 괄호는 통과
+    assert [(f.target_key, f.reason) for f in failures] == [
+        ("U1", UNIT_NAME_MIXED),
+        ("U3", UNIT_NAME_MIXED),
+    ]
+    assert "'장성삼계', '장성수산', '장성영천2'" in failures[0].detail
+
+
+def test_unit_names_are_not_checked_without_complex_name_cells() -> None:
+    """단지명 칸이 없는 공고(매입임대 지역 묶음, 영구임대 단지 하나)는 보지 않는다."""
+    from types import SimpleNamespace
+
+    from oinkoink_ai.extract.convert_data import ConvertedData
+    from oinkoink_ai.validate.checks import validate_unit_names
+
+    unit = SimpleNamespace(
+        recruit_unit_id="RU-1", name="경기도 안산시 단원구 화정로 9번길 영구임대주택"
+    )
+
+    assert validate_unit_names(ConvertedData(recruit_units=[unit]), []) == []

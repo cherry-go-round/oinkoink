@@ -964,3 +964,31 @@ def test_same_bundle_schedules_with_same_condition_still_pick_one() -> None:
     )
 
     assert [i.schedule_item_id for i in data.schedule_items] == ["SI-a-B23-02"]
+
+
+def test_units_differing_by_spaces_or_type_list_merge() -> None:
+    """863: 띄어쓰기(통영 「통영안정」·「통영 안정」)와 끝 주택형 괄호(「장수북동 (36,46,51)」)만
+    다른 단위는 하나다. 먼저 나온 이름을 남기고 가리키던 객체를 옮긴다. 블록 괄호는 다른 단위다."""
+    first = DataExtraction(
+        bundle_id="B11",
+        recruit_units=[_unit("RU-a-B11-01", name="강동리엔파크11단지")],
+        supply_allocations=[_allocation("SA-a-B11-01", "RU-a-B11-01")],
+        track_labels={"SA-a-B11-01": "ELDERLY|GENERAL|DEFAULT"},
+    )
+    second = DataExtraction(
+        bundle_id="B12",
+        recruit_units=[
+            _unit("RU-a-B12-01", name="강동리엔파크 11단지 (29, 39A형)"),
+            _unit("RU-a-B12-02", name="강동리엔파크 11단지 (A1BL)"),
+        ],
+        rent_conditions=[_rent("RC-a-B12-01", "RU-a-B12-01")],
+        track_labels={"RC-a-B12-01": "YOUTH|GENERAL|DEFAULT"},
+    )
+    data = finish_notice_data([first, second], [], _prep(YOUTH, ELDERLY))
+
+    assert [u.name for u in data.recruit_units] == [
+        "강동리엔파크11단지",
+        "강동리엔파크 11단지 (A1BL)",
+    ]
+    [rent] = data.rent_conditions
+    assert rent.recruit_unit_id == data.recruit_units[0].recruit_unit_id == GANGDONG
