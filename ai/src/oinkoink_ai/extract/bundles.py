@@ -72,6 +72,11 @@ _GUIDE_TITLE = re.compile(r"항목\s*설명|자료\s*출처|조회\s*(?:안내|�
 # 주거약자용 편의시설이 자격 규칙이 됐다(21098·21099). 「문의처」 장은 넣지 않는다. 그 아래로
 # 「분양권등의 경우」 같은 부록 절(주택 소유 판정)이 이어지는 공고가 있다(개발셋 LH 20922 등)
 _NO_RULE_CHAPTER = re.compile(r"편의(?:증진)?시설|시행자|시공(?:업체|사)")
+# 분양전환 기준 장(869). 분양전환형 든든전세주택 「6 분양전환 시 기준 등」의 소득·자산 기준은
+# 분양전환 대상자 검증용이고 입주자격과 무관하다(공고문 1쪽). 「분양전환형 든든전세(150호)」·
+# 「(비분양전환)」처럼 장 제목에 든 공고 제목은 걸리지 않게 「시·기준·조건·자격·요건」이 바로
+# 뒤에 올 때만 본다
+_SALE_CONVERSION_CHAPTER = re.compile(r"(?<![비非])분양전환(?:시|기준|조건|자격|요건)")
 _CALC_TITLE = re.compile(
     r"^[^가-힣]*(?:(?:소득|자산|재산|자동차\s*가액)[^>]{0,16})?산정\s*(?:방법|방식)\s*$"
 )
@@ -962,7 +967,10 @@ def _classify(section_path: list[str], own_text: str) -> tuple[ClauseKind, str]:
     is_form = _is_form_path(section_path)
     if kind == ClauseKind.CONDITION and _is_guide_path(section_path):
         kind = ClauseKind.GUIDE
-    no_rule = bool(section_path) and bool(_NO_RULE_CHAPTER.search(_BLANK.sub("", section_path[0])))
+    chapter = _BLANK.sub("", section_path[0]) if section_path else ""
+    if _SALE_CONVERSION_CHAPTER.search(chapter):
+        return ClauseKind.GUIDE, "SALE_CONVERSION"
+    no_rule = bool(_NO_RULE_CHAPTER.search(chapter))
     if kind == ClauseKind.GUIDE and not is_form and not no_rule and _has_prohibition(own_text):
         return ClauseKind.CONDITION, "PROHIBITION"
     if kind == ClauseKind.DATA and len(_RANK_DEFINITION.findall(own_text)) >= _RANK_DEFINITION_MIN:
