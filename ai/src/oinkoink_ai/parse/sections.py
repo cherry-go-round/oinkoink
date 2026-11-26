@@ -52,6 +52,10 @@ _NOT_TITLE = re.compile(
     r"|^\s*(?:위\s+임\s+장|각\s+서|[년월일\s]+)$"
     r"|^\s*\d{0,4}\s*년\s*\d{0,2}\s*월\s*\d{0,2}\s*일"  # 서식 날짜 칸 "20 년 월 일"(익산)
     r"|제\s*\d+\s*조"
+    # 출력 시각·쪽 번호 꼴(863): 쪽마다 찍힌 「2026-11-18 14:44:24」, 「14:44」, 「- 12 -」
+    r"|^\s*\d{4}\s*-\s*\d{1,2}\s*-\s*\d{1,2}(?!\d)"
+    r"|^\s*\d{1,2}\s*:\s*\d{2}(?:\s*:\s*\d{2})?\s*$"
+    r"|^\s*[-–—]\s*\d{1,3}\s*[-–—]\s*$|^\s*\d{1,3}\s*/\s*\d{1,3}\s*$"
 )
 # 항목 줄의 요건 문장·표 설명: "(3) 혼인 중이 아닐 것", "① 신혼부부 맞벌이 우대비율 : 30%p"
 _ITEM_SENTENCE = re.compile(r"^\s*(?:[가-하]\s*\.|[①-⑳]|\(\d+\)).*(?:것|[:：%])")
@@ -77,6 +81,12 @@ _TRAILING_PAREN = re.compile(r"\s*(?:[(（].*|[:：].*)$")
 # 원문자 제목 단계와 차례. 목록으로 온 다음 번호 줄도 형제로 본다(668)
 _CIRCLED_LEVEL = 3
 _CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳"
+# 쪽 위·아래 여백(863). 이 안에서 여러 쪽에 되풀이되는 글은 머리·바닥글이라 제목이 아니다.
+# Upstage가 몇 쪽만 footer가 아닌 paragraph로 보낸다(LH 서울삼전 출력 시각, 35쪽 중 5쪽)
+_TOP_MARGIN, _BOTTOM_MARGIN = 0.08, 0.92
+# 숫자를 지우지 않고 같은 글만 본다. 쪽마다 번호가 다른 서식 제목(「<제출서류 양식2-공통>」)은
+# 제목이다
+MIN_REPEAT_PAGES = 3
 
 
 def find_heading_level(block: Block) -> int | None:
@@ -111,6 +121,7 @@ def find_title_level(title: str) -> int:
 
 def fill_section_paths(blocks: list[Block]) -> None:
     """읽기 순서대로 제목 단계를 쌓아 section_path를 채운다. 제목 블록은 자기 제목까지 담는다."""
+    repeated = _list_margin_repeats(blocks)
     stack: dict[int, str] = {}
     chapter = 0
     bare_style = False  # 앞 장을 점 없는 번호로 잡았는지(656)
@@ -119,9 +130,13 @@ def fill_section_paths(blocks: list[Block]) -> None:
         if block.is_page_furniture:
             block.section_path = []
             continue
+        first = _first_line(block.text)
+        if block.seq in repeated:
+            block.is_heading = False  # 쪽 머리·바닥 되풀이 글(863)
+            block.section_path = [stack[k] for k in sorted(stack)]
+            continue
         level = find_heading_level(block)
         number = _find_chapter_number(block, chapter, bare_style=bare_style)
-        first = _first_line(block.text)
         if number is not None:
             level, chapter = _CHAPTER_LEVEL, number
             bare_style = bool(_CHAPTER_BARE.match(first)) and not _CHAPTER_NUMBER.match(first)
@@ -150,6 +165,25 @@ def fill_section_paths(blocks: list[Block]) -> None:
                 circled = _CIRCLED.find(first[:1]) if level == _CIRCLED_LEVEL else -1
                 next_circled = circled + 1 if circled >= 0 else None
         block.section_path = [stack[k] for k in sorted(stack)]
+
+
+def _list_margin_repeats(blocks: list[Block]) -> set[int]:
+    """쪽 위·아래 여백에서 같은 첫 줄이 `MIN_REPEAT_PAGES`쪽 이상 나오는 블록(863)."""
+    pages: dict[str, set[int]] = {}
+    found: dict[str, list[int]] = {}
+    for block in blocks:
+        if block.bbox is None or block.page_index is None:
+            continue
+        if _TOP_MARGIN < block.bbox[1] and block.bbox[3] < _BOTTOM_MARGIN:
+            continue
+        key = "".join(_first_line(block.text).split())
+        if not key:
+            continue
+        pages.setdefault(key, set()).add(block.page_index)
+        found.setdefault(key, []).append(block.seq)
+    return {
+        seq for key, seqs in found.items() if len(pages[key]) >= MIN_REPEAT_PAGES for seq in seqs
+    }
 
 
 def _is_next_circled(first: str, next_circled: int | None) -> bool:

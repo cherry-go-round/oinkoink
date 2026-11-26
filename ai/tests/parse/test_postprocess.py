@@ -166,6 +166,45 @@ def test_long_chapter_measures_title_without_parentheses() -> None:
     assert blocks[3].section_path == [chapter]
 
 
+def test_print_time_and_repeated_footer_are_not_titles() -> None:
+    """863 LH 서울삼전: 쪽마다 찍힌 출력 시각이 몇 쪽만 paragraph로 와 번호 제목이 됐다."""
+    footer = (0.45, 0.975, 0.55, 0.989)
+    stamp = "2026-11-18 14:44:24"
+    blocks = _blocks(
+        _element(0, 1, "heading1", "3. 신청자격 및 입주자 선정방법"),
+        _element(1, 1, "footer", stamp, box=footer),
+        _element(2, 2, "paragraph", stamp, box=footer),
+        _element(3, 3, "paragraph", "■ 불법전대자 입주자격 제한"),
+        _element(
+            4, 3, "footer", f"{stamp} 공사 승인없이 무단유출 시 법적책임이 있습니다.", box=footer
+        ),
+        _element(5, 4, "footer", stamp, box=footer),
+    )
+
+    assert blocks[2].is_heading is False
+    assert blocks[3].section_path == [
+        "3. 신청자격 및 입주자 선정방법",
+        "■ 불법전대자 입주자격 제한",
+    ]
+
+
+def test_heading_rules_skip_time_and_page_number_lines() -> None:
+    """시각·쪽 번호 꼴은 위치를 몰라도 제목이 아니다. 본문에 한 번 나온 제목은 그대로다."""
+    for text in ("2026-11-18 14:44:24", "14:44:24", "- 12 -", "3 / 35"):
+        assert find_heading_level(_blocks(_element(0, 1, "heading1", text))[0]) is None, text
+    blocks = _blocks(
+        _element(0, 1, "paragraph", "4-2 청년 계층"),
+        _element(1, 2, "paragraph", "4-2 청년 계층", box=(0.1, 0.95, 0.9, 0.99)),
+    )
+    assert blocks[0].is_heading is True
+    # 쪽마다 번호만 다른 서식 제목(LH 순천 「<제출서류 양식2-공통>」)은 되풀이 글이 아니다
+    top = (0.1, 0.02, 0.9, 0.06)
+    forms = _blocks(
+        *(_element(n, n + 1, "heading1", f"<제출서류 양식{n + 1}-공통>", box=top) for n in range(4))
+    )
+    assert all(b.is_heading for b in forms)
+
+
 def test_plain_heading_keeps_chapter_and_items_nest() -> None:
     """408 793·308340: 기호 없는 큰 제목이 장을 덮지 않고 ①·(1)은 그 아래에 쌓인다."""
     blocks = _blocks(

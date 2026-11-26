@@ -1,7 +1,8 @@
 """공고 단위 마무리(P6b)의 데이터 객체 부분(230). LLM을 다시 부르지 않는다.
 
 입력은 데이터 묶음 추출 결과(모집단위·공급 배정·임대조건·일정)와 조건 묶음이 낸 선정방식이다.
-- 모집단위: 묶음끼리 같은 natural_key(이름|시·군·구)를 하나로 합치고 근거를 합친다. 이름에 든
+- 모집단위: 묶음끼리 같은 natural_key(이름|시·군·구)를 하나로 합치고 근거를 합친다. 띄어쓰기와 끝
+  주택형 목록 괄호만 다른 이름도 같은 단위다(863 「통영 안정」·「장수북동 (36,46,51)」). 이름에 든
   도로명 주소가 같은 단위도 합친다(596, 위치 칸이 더 찬 쪽을 남긴다).
   모집 구분은 P2c의 "전체"다. 하나도 못 뽑았으면 P2c의 "전체" 모집단위를 그대로 쓴다.
 - 경로: 표기를 P2c 경로로 맞춘다(`notice_finish.match_track`).
@@ -57,6 +58,10 @@ _BUNDLE_ID_NAME = re.compile(r"B\d+(?:-\d+)?")  # LLM이 묶음 id를 이름으�
 _ROAD_ADDRESS = re.compile(r"[가-힣0-9]+(?:로|길)(?:\s*\d+\s*(?:번길|길))?\s*\d+(?:\s*-\s*\d+)?")
 _BLANK = re.compile(r"\s+")
 _UNIT_NUMBER = re.compile(r"\s*\d+\s*호\s*$")  # 이름 끝 호수(613 「… 해피하우스 202호」)
+# 이름 끝 주택형 목록 괄호(863 「장수북동 (36,46,51)」, 「(36A·46B형)」). 숫자로 시작하는 주택형만
+# 늘어놓은 괄호다. 「(1단지)」·「(A1BL)」·「(1,2,3순위)」는 남긴다(다른 단지일 수 있다)
+_TYPE = r"\d+(?:\.\d+)?[A-Za-z]?(?:형|㎡)?"
+_TRAILING_TYPE_LIST = re.compile(rf"\s*[(（]\s*{_TYPE}(?:\s*[,·/~]\s*{_TYPE})*\s*[)）]\s*$")
 _NOTES = {"amount_basis_note"}  # 합칠 때 이어 붙이는 원문 요약 칸
 # 인터넷 신청 경로(660 명세 값). 같은 날·시각이면 `CHANNEL=ONLINE` 한 줄로 합친다(691)
 _ONLINE_CHANNELS = frozenset({"ONLINE", "ONLINE_PC", "ONLINE_MOBILE"})
@@ -137,17 +142,19 @@ def _merge_units(
     unit_kind = prep.recruit_units[0].unit_kind
     kept: dict[str, RecruitUnit] = {}
     renamed: dict[str, str] = {}
+    by_compact: dict[str, str] = {}  # 정규화 이름표 → 처음 나온 natural_key(863)
     for extraction in extractions:
         for unit in extraction.recruit_units:
-            first = kept.get(unit.natural_key)
+            key = by_compact.setdefault(_compact_unit_key(unit), unit.natural_key)
+            first = kept.get(key)
             if first is None:
-                kept[unit.natural_key] = unit.model_copy(
+                kept[key] = unit.model_copy(
                     update={"recruit_group_id": group_id, "unit_kind": unit_kind}
                 )
                 renamed[unit.recruit_unit_id] = unit.recruit_unit_id
                 continue
             evidence = list(dict.fromkeys([*first.evidence_clause_ids, *unit.evidence_clause_ids]))
-            kept[unit.natural_key] = first.model_copy(update={"evidence_clause_ids": evidence})
+            kept[key] = first.model_copy(update={"evidence_clause_ids": evidence})
             renamed[unit.recruit_unit_id] = first.recruit_unit_id
             report.marks.append(f"P6b 모집단위 {unit.recruit_unit_id} → {first.recruit_unit_id}")
     _drop_bundle_id_units(kept, renamed, report)
@@ -156,6 +163,17 @@ def _merge_units(
         return list(prep.recruit_units), {}
     _set_stable_unit_ids(kept, renamed)
     return list(kept.values()), renamed
+
+
+def _compact_unit_key(unit: RecruitUnit) -> str:
+    """띄어쓰기와 끝 주택형 괄호를 뺀 이름표(863).
+
+    「통영 안정」=「통영안정」, 「장수북동 (36,46,51)」=「장수북동」. 시·군·구가 다르면 다른 단위다.
+    먼저 나온 단위의 이름·natural_key를 남긴다.
+    """
+    name = _BLANK.sub("", _TRAILING_TYPE_LIST.sub("", unit.name))
+    _, _, sigungu = unit.natural_key.partition("|")
+    return f"{name}|{_BLANK.sub('', sigungu)}"
 
 
 def _set_stable_unit_ids(kept: dict[str, RecruitUnit], renamed: dict[str, str]) -> None:

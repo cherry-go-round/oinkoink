@@ -48,6 +48,14 @@ NOT_COVERED = "NOT_COVERED"
 OUT_OF_SCOPE = "OUT_OF_SCOPE"
 MISSING_SUPPLY = "MISSING_SUPPLY"
 HOUSEHOLD_ONLY = "HOUSEHOLD_ONLY"
+# 모집단위 이름이 단지명 칸 둘 이상·주소 문장(863, 재추출 지시만)
+UNIT_NAME_MIXED = "UNIT_NAME_MIXED"
+# 표 행의 단지명 칸 머리글(863). 「주택명」은 매입임대 「주택관리번호」 칸이라 보지 않는다
+_COMPLEX_NAME_HEADER = re.compile(r"^(?:단지명?|단지\(블록\))$")
+# 도로명·지번 주소 꼴 이름(「경기도 안산시 단원구 화정로 9번길 …」, 「… 727번지」)
+_ADDRESS_NAME = re.compile(r"[가-힣0-9](?:로|길)\s*\d|\d+\s*번지")
+_BLANK = re.compile(r"\s+")
+_MIN_COMPLEX_NAME = 3  # 이보다 짧은 칸 값(「A4」)은 이어 붙인 이름 판단에 쓰지 않는다
 # 공급 호수 문장. "101동 1203호" 같은 주소는 앞에 총·공급·모집 낱말이 없어 걸리지 않는다
 _SUPPLY_COUNT = re.compile(r"(?:총|공급|모집)[^\n\d]{0,15}\d[\d,]*\s*(?:호|세대)")
 # 기간 「N년·N개월 이내」는 date_diff < N(만 N년이 되기 전)이다(-308). 나이는 생년월일에서 재고
@@ -148,10 +156,13 @@ def create_data_validator(documents: Sequence[SourceDocument]) -> DataValidator:
     """데이터 묶음 검사 함수(230). 숫자·날짜 원문 대조만 한다(빠뜨림 검사는 하지 않는다)."""
     index = ClauseIndex(documents)
 
+    complex_names = list_complex_names(index)
+
     def validate(converted: ConvertedData, bundle: Bundle) -> list[ObjectFailure]:
         return [
             *validate_data_values(converted, index),
             *validate_supply_coverage(converted, bundle, index),
+            *validate_unit_names(converted, complex_names),
         ]
 
     return validate
@@ -219,6 +230,71 @@ def validate_supply_coverage(
             detail = f"[{clause.clause_id}] '{match.group(0)}'가 있는데 공급 배정이 없음"
             return [ObjectFailure(BUNDLE_TARGET, MISSING_SUPPLY, detail)]
     return []
+
+
+def list_complex_names(index: ClauseIndex) -> list[str]:
+    """공고 표의 단지명 칸 값 중 다른 값을 품지 않은 것(공백 뺌, 863).
+
+    한 칸에 여러 단지를 적은 일정표 칸(「장성영천2, 장성삼계, 장성수산」)은 다른 값을 품어서 빠진다.
+    """
+    values: set[str] = set()
+    for clause in index.clauses.values():
+        if clause.locator_kind != LocatorKind.PDF_TABLE_ROW:
+            continue
+        for cell in clause.text.split(" | "):
+            header, sep, value = cell.partition(": ")
+            name = _BLANK.sub("", value)
+            if sep and _COMPLEX_NAME_HEADER.match(_BLANK.sub("", header)) and len(name) >= 2:
+                values.add(name)
+    return sorted(v for v in values if not any(o != v and contains_unit_name(v, o) for o in values))
+
+
+def contains_unit_name(wider: str, inner: str) -> bool:
+    """공백을 뺀 이름 `wider`가 이름 `inner`를 품는지(863).
+
+    `inner`가 숫자로 끝나면 바로 뒤가 숫자인 자리는 다른 이름이다(「대전도안1단지」 ⊄
+    「대전도안10단지」). `inner`가 짧으면(「A4」) 품지 않은 것으로 본다.
+    """
+    if len(inner) < _MIN_COMPLEX_NAME:
+        return False
+    start = wider.find(inner)
+    while start >= 0:
+        after = wider[start + len(inner) : start + len(inner) + 1]
+        if not (inner[-1].isdigit() and after.isdigit()):
+            return True
+        start = wider.find(inner, start + 1)
+    return False
+
+
+def validate_unit_names(
+    converted: ConvertedData, complex_names: Sequence[str]
+) -> list[ObjectFailure]:
+    """⑧ 모집단위 이름이 단지명 칸 값 둘 이상을 이어 붙였거나 주소 문장이다(863).
+
+    재추출 지시에만 쓴다(UNIT_NAME_MIXED). 단지명 칸이 없는 공고(매입임대 지역 묶음, SH 동 이름
+    주택)는 보지 않는다. 장성 「장성영천2 장성삼계, 장성수산」, 순천 「순천가곡 순천아이탑빌 …」.
+    """
+    if not complex_names:
+        return []
+    failures: list[ObjectFailure] = []
+    for unit in converted.recruit_units:
+        name = _BLANK.sub("", unit.name)
+        inner = [v for v in complex_names if contains_unit_name(name, v)]
+        key = converted.keys.get(unit.recruit_unit_id, unit.recruit_unit_id)
+        if len(inner) >= 2:
+            listed = ", ".join(f"'{v}'" for v in inner[:3])
+            detail = (
+                f"모집단위 이름 '{unit.name}'에 단지명 {listed}이 함께 들어 있음."
+                " 단지마다 모집단위를 따로 내고 이름은 표의 단지명 칸 하나를 그대로 씀"
+            )
+            failures.append(ObjectFailure(key, UNIT_NAME_MIXED, detail))
+        elif not inner and _ADDRESS_NAME.search(unit.name):
+            detail = (
+                f"모집단위 이름 '{unit.name}'이 주소 문장임. 이름은 표의 단지명 칸 값"
+                f"({', '.join(complex_names[:5])} 중)을 그대로 씀"
+            )
+            failures.append(ObjectFailure(key, UNIT_NAME_MIXED, detail))
+    return failures
 
 
 def validate_data_values(converted: ConvertedData, index: ClauseIndex) -> list[ObjectFailure]:
