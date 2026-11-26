@@ -402,6 +402,67 @@ def test_sigungu_with_sido_prefix_and_sido_column_pass(
         assert _sigungu_failures(condition_case, make_rule, make_output, condition) == [], condition
 
 
+def _household_house_failures(case, make_rule, make_output, condition, **labels):
+    rule = make_rule(key="R7", condition_json=json.dumps(condition), **labels)
+    failures = _check(case, make_output(make_rule(), rule))
+    return [(f.target_key, f.reason) for f in failures if "무주택세대구성원" in f.detail]
+
+
+SELF_HOUSE = {"cmp": "==", "left": {"user": "owns_house"}, "right": {"const": False}}
+
+
+def test_household_house_label_with_self_column_asks_retry(
+    condition_case, make_rule, make_output
+) -> None:
+    """주어·출처가 무주택세대구성원인데 본인 칸만 보면 재추출한다(871, 21077 B01-01)."""
+    cases = [
+        {
+            "subject_label": "무주택세대구성원",
+            "source_label": "입주자격: 공고일 기준 무주택세대구성원만 신청 가능",
+        },
+        {"subject_label": "신청자", "source_label": "세대구성원 전원 무주택"},
+    ]
+    for labels in cases:
+        assert _household_house_failures(
+            condition_case, make_rule, make_output, SELF_HOUSE, **labels
+        ) == [("R7", FailureReason.SCHEMA_INVALID)], labels
+
+
+def test_household_house_with_scope_or_self_label_passes(
+    condition_case, make_rule, make_output
+) -> None:
+    """세대범위를 보거나, 주어에 본인이 있거나(「청년은 신청자 본인만 검증」), 무주택자면 통과."""
+    scoped = {
+        "all": [
+            SELF_HOUSE,
+            {
+                "quantify": "all",
+                "scope": "HS1",
+                "where": {"cmp": "==", "left": {"member": "owns_house"}, "right": {"const": False}},
+            },
+        ]
+    }
+    cases = [
+        (scoped, {"subject_label": "무주택세대구성원", "source_label": "입주자격"}),
+        (
+            SELF_HOUSE,
+            {
+                "subject_label": "무주택(청년은 신청자 본인만 검증)",
+                "source_label": "무주택세대구성원",
+            },
+        ),
+        (
+            SELF_HOUSE,
+            {"subject_label": "무주택자", "source_label": "입주자모집공고일 현재 무주택자"},
+        ),
+    ]
+    for condition, labels in cases:
+        assert (
+            _household_house_failures(condition_case, make_rule, make_output, condition, **labels)
+            == []
+        ), labels
+
+
 def _birth_failures(case, make_rule, make_output, condition):
     rule = make_rule(key="R6", topic_code="AGE", condition_json=json.dumps(condition))
     failures = _check(case, make_output(make_rule(), rule))

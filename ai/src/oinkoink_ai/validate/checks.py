@@ -8,6 +8,7 @@
 - ⑦ 본문 조항·항목을 근거로 쓴 객체도 unextracted 기록도 없음 → NOT_COVERED(사유 코드 아님)
 - ⑧ 계층 묶음인데 규칙의 신청 경로 표기가 다른 계층 → OUT_OF_SCOPE(사유 코드 아님)
 - 세대범위 구성원이 HOUSEHOLD_MEMBER뿐(본인 없음) → HOUSEHOLD_ONLY(사유 코드 아님)
+- 주어·출처가 무주택세대구성원인데 본인 주택 칸만 봄 → SCHEMA_INVALID(871)
 재추출 뒤에도 남은 것의 처리는 `finalize.validate_bundle_extraction`이 한다.
 """
 
@@ -58,6 +59,8 @@ _BLANK = re.compile(r"\s+")
 # 배정 합이 공고 합계보다 큼(864, 재추출 지시만). SH 동작 「3개소 총 7세대」에 단지 「전체」 줄과
 # 호별 줄을 둘 다 배정해 합이 14였다
 ALLOCATION_OVER_TOTAL = "ALLOCATION_OVER_TOTAL"
+# 세대 전체의 무주택을 뜻하는 주어·출처(871)
+_HOUSEHOLD_HOUSE_LABEL = re.compile(r"무주택\s*세대\s*구성원|세대\s*구성원\s*(?:전원|모두)")
 _TOTAL_SENTENCE = re.compile(r"총\s*(\d[\d,]*)\s*(?:호|세대)")
 _TOTAL_CELL = frozenset({"합계", "총계", "계", "총합계"})
 _INTEGER = re.compile(r"\d[\d,]*")
@@ -150,6 +153,7 @@ def create_bundle_validator(documents: Sequence[SourceDocument]) -> Validator:
             *validate_period_direction(converted),
             *validate_disqualification_mix(converted),
             *validate_sigungu_values(converted),
+            *validate_household_house(converted),
             *validate_birth_date_compare(converted),
             *validate_member_branch_size(converted),
             *validate_unsupported_placeholder(converted),
@@ -538,6 +542,34 @@ def validate_sigungu_values(converted: ConvertedBundle) -> list[ObjectFailure]:
     for rule in converted.rules:
         condition = rule.model_dump(mode="json", by_alias=True)["condition"]
         if any(_has_bare_sido_value(node) for node in _iter_nodes(condition)):
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def validate_household_house(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """주어·출처가 「무주택세대구성원」인데 본인 주택 칸(`user owns_house`)만 보는 규칙(871).
+
+    21077 B01-01(「입주자격: 공고일 기준 무주택세대구성원만 신청 가능」)이 세대범위 없이 본인 칸만
+    봐서, 세대 분리 배우자가 주택을 가진 사람도 「지원 가능」이었다. 주어·출처에 「본인」이 있으면
+    (「청년은 신청자 본인만 검증」) 원문대로라 보지 않는다. 재추출 뒤에도 남으면 UNRESOLVED가 되어
+    엔진이 「지원 가능」을 내지 않는다.
+    """
+    detail = (
+        "무주택세대구성원·세대구성원 전원 무주택은 세대범위로 쓴다"
+        '({"quantify": "all", "scope": <세대범위>, "where": member owns_house == false}). '
+        "원문이 신청자 본인만 보면 주어(subject_label)에 본인을 적는다"
+    )
+    failures = []
+    for rule in converted.rules:
+        labels = f"{rule.subject_label or ''} {rule.source_label or ''}"
+        if not _HOUSEHOLD_HOUSE_LABEL.search(labels) or "본인" in labels:
+            continue
+        condition = rule.model_dump(mode="json", by_alias=True)["condition"]
+        nodes = list(_iter_nodes(condition))
+        if any(n.get("user") == "owns_house" for n in nodes) and not any(
+            n.get("member") == "owns_house" for n in nodes
+        ):
             key = converted.keys.get(rule.rule_id, rule.rule_id)
             failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
     return failures
