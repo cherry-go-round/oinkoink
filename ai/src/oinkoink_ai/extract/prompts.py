@@ -89,6 +89,8 @@ grammar가 크다고 거절, HTTP 400).
 「공고 N건 중 1건만 신청」을 SAME_NOTICE_DATE·region_scope로, 동일유형 예비 중복선정 불가를 RESERVE_REPLACED로 냄.
 「2세 미만 자녀 30% 우선배정」을 선정방식 PRIORITY·priority_ratio로, 「신청단지 기계약자 신청 불가」를 결격 칸
 is_currently_public_rental_tenant 규칙으로 냄(11/17 국민임대·10년 공공임대 원문 대조에서 빠진 77개 중 32개).
+872-v1: 「단, 대학생·청년·예비신혼부부·한부모가족은 성년자가 아닌 경우에도 신청 가능」이면 그 계층 경로에는 성년 규칙을
+만들지 않음(행복주택 13건에서 그 계층·공통에 성년 규칙이 붙어 미성년 대학생 등이 지원 불가). 공고 마무리 후처리도 함께 맞춘다.
 """
 
 import json
@@ -114,7 +116,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "860-v1"
+PROMPT_VERSION = "872-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -180,6 +182,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   갈래마다 신청할 수 있는 지역을 정한 단서(예: "대학생은 본인의 대학 소재 지역 및 연접 시·군으로만 신청 가능")는 자격 대안이 아닙니다. 대안 조건에 넣지 않고 그 갈래의 금지 규칙(다른 지역으로 신청하면 CANNOT_APPLY)으로 따로 두며, 맞는 칸이 없으면 그 규칙만 method="UNSUPPORTED" 입니다. 통과 조건(ELIGIBLE)으로 두지 않습니다. 그러면 다른 갈래 신청자까지 확인 필요가 됩니다.
   성년 요건의 미성년 예외만은 미등록으로 두지 않습니다. 조건식 {"any": [{"cmp": ">=", "left": {"date_diff": {"from": {"user": "birth_date"}, "to": 기준일, "unit": "years"}}, "right": {"const": 19, "unit": "years"}}, {"all": [is_household_head == true, {"in": {"user": "minor_head_exception_type"}, "set": [원문에 있는 유형]}]}]} 와 certainty="CONFIRMED", topic_code="OTHER_ADULT" 로 씁니다.
   유형은 원문에 있는 것만 넣습니다: 자녀가 있는 (미성년) 세대주 → "HAS_CHILD", 직계존속의 사망·실종·행방불명 등으로 형제자매를 부양하는 미성년 세대주 → "SUPPORTS_SIBLINGS", 외국인 부모와 미성년 자녀(내국인) 세대주로 된 한부모가족 → "FOREIGN_PARENT_SINGLE_PARENT". 「자녀·형제자매가 같은 세대별 주민등록표에 등재」 단서는 유형 뜻에 들어 있으므로 unextracted 에 적지 않습니다.
+  원문이 「단, 대학생, 청년, 예비신혼부부, 한부모가족은 성년자가 아닌 경우에도 신청 가능」처럼 계층을 성년 요건에서 빼면, 그 계층 경로에는 성년 규칙을 만들지 않고 나머지 경로에만 둡니다.
 - 가점은 effect_kind="ADD_POINTS", 감점은 "SUBTRACT_POINTS" 이고 effect_value 는 점수입니다. 원문에 배점이 없으면 점수를 만들지 않습니다.
   배점 항목마다(가·나·다 단계마다) 규칙을 하나씩 만들고, 그 배점이 걸리는 순위가 원문에 있으면 scope_unit 으로 적습니다. stage 는 "SELECT" 입니다.
 - apply_track_label 에는 입력 끝 "이 공고의 신청 경로" 목록의 경로 키를 씁니다. 모든 경로에 같은 조건이면 "" 입니다.

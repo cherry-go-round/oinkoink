@@ -559,7 +559,14 @@ def test_prompts_carry_860_examples() -> None:
 
     selection = build_selection_system_prompt()
 
-    assert PROMPT_VERSION == "860-v1"
     assert '"priority_ratio": 30' in selection and "잔여물량에서 재경쟁" in selection
     assert "기계약자 및 그 세대원" in build_system_prompt()
     assert "is_currently_public_rental_tenant == true, CANNOT_APPLY" in build_system_prompt()
+
+
+def test_prompt_keeps_adult_rule_off_exempt_tiers() -> None:
+    """872-v1: 성년 요건에서 뺀 계층(대학생·청년 등) 경로에는 성년 규칙을 만들지 않는다."""
+    assert PROMPT_VERSION == "872-v1"
+    assert (
+        "그 계층 경로에는 성년 규칙을 만들지 않고 나머지 경로에만 둡니다" in build_system_prompt()
+    )

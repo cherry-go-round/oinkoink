@@ -106,6 +106,7 @@ from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.notice_store import SavedRevision
 from oinkoink_ai.store.object_store import RAW_EXTENSIONS, ObjectStore, build_raw_key
 from oinkoink_ai.validate import ClauseIndex, create_bundle_validator, validate_bundle_extraction
+from oinkoink_ai.validate.adult_exceptions import align_adult_exceptions
 from oinkoink_ai.validate.checks import (
     create_data_validator,
     create_doc_validator,
@@ -674,11 +675,14 @@ def _run(
     )
     # 「거주하는 모집권역」 조건을 주택 주소의 권역 시·도 규칙으로 바꾼다.
     # 서류가 규칙을 가리키기 전에 한다(870)
-    regions = align_recruit_regions(
-        finished.rules, house_build.houses, {c.clause_id: c.text for c in all_clauses}
-    )
+    clause_texts = {c.clause_id: c.text for c in all_clauses}
+    regions = align_recruit_regions(finished.rules, house_build.houses, clause_texts)
     finished.rules = regions.rules
     notice_data.marks += regions.marks
+    # 성년 요건의 계층 예외·미성년 세대주 예외 유형을 원문대로 맞춘다(872)
+    adults = align_adult_exceptions(finished.rules, finished.apply_tracks, clause_texts)
+    finished.rules = adults.rules
+    notice_data.marks += adults.marks
     finish_notice_docs(
         doc_results,
         notice_data,
