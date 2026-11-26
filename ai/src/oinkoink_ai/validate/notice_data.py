@@ -30,6 +30,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from oinkoink_ai.extract.convert_data import WHOLE_HOUSE_TYPE
 from oinkoink_ai.extract.notice_prep import NoticePrep
 from oinkoink_ai.extract.rules import DataExtraction
 from oinkoink_ai.schema.codes import ScheduleEvent, SupplyClass, ValueStatus
@@ -45,6 +46,7 @@ from oinkoink_ai.schema.models import (
     SelectionMethod,
     SupplyAllocation,
 )
+from oinkoink_ai.validate.checks import sum_allocation_units
 from oinkoink_ai.validate.notice_finish import COMMON, match_track
 from oinkoink_ai.validate.track_conditions import find_same_group_general_track
 
@@ -813,3 +815,34 @@ def _find_general_track(
     if track.supply_class != SupplyClass.PRIORITY or "일반공급" not in text.replace(" ", ""):
         return None
     return find_same_group_general_track(track, tracks)
+
+
+@dataclass
+class AllocationTotalFix:
+    supply_allocations: list[SupplyAllocation]
+    marks: list[str] = field(default_factory=list)
+
+
+def drop_whole_unit_allocations(
+    allocations: Sequence[SupplyAllocation], totals: Sequence[int]
+) -> AllocationTotalFix:
+    """공고 배정 합이 공고 합계보다 크면 단지 「전체」 배정 줄을 뺀다(864).
+
+    SH 동작 홀몸어르신(「3개소 총 7세대」)은 개요 표 묶음이 단지마다 「전체」 줄(1·2·4)을, 임대료 표
+    묶음이 호별 줄(401호 등)을 따로 배정해 합이 14였다. 묶음마다는 합계 이하라 재추출 검사
+    (`checks.validate_allocation_total`)에 걸리지 않는다. 「전체」 줄을 빼고 남은 합이 0보다 크고
+    합계 이하일 때만 뺀다(호별 줄이 주택형·호수를 더 자세히 갖는다). 합계는 가장 큰 값을 쓴다.
+    """
+    fix = AllocationTotalFix(list(allocations))
+    if not totals or sum_allocation_units(allocations) <= max(totals):
+        return fix
+    rest = [a for a in allocations if _BLANK.sub("", a.house_type) != WHOLE_HOUSE_TYPE]
+    rest_total = sum_allocation_units(rest)
+    if len(rest) == len(allocations) or not 0 < rest_total <= max(totals):
+        return fix
+    fix.supply_allocations = rest
+    fix.marks.append(
+        f"P6b 배정 합 {sum_allocation_units(allocations)} > 공고 합계 {max(totals)}: "
+        f"「전체」 배정 {len(allocations) - len(rest)}줄을 뺌(남은 합 {rest_total})"
+    )
+    return fix

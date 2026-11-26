@@ -67,6 +67,11 @@ _FORM_TITLE = re.compile(
 # 499 개발셋 조건 입력의 약 30%였고, 기존 기록 29묶음에서 규칙 5개가 나왔는데 모두 합쳐 들어온
 # 절(962 자동차가액 기준)이거나 되풀이였다. "무주택기간 산정 기준일"(무주택 예외)은 잡지 않는다
 _GUIDE_TITLE = re.compile(r"항목\s*설명|자료\s*출처|조회\s*(?:안내|방법|절차)")
+# 규칙이 나오지 않는 안내 장(864). 금지 문형이 있어도 조건 묶음으로 올리지 않는다. 행복주택
+# 「10. 편의시설 설치 안내」의 「장애인 편의증진시설 중복 신청 필요 없음」이 「중복 신청」에 걸려
+# 주거약자용 편의시설이 자격 규칙이 됐다(21098·21099). 「문의처」 장은 넣지 않는다. 그 아래로
+# 「분양권등의 경우」 같은 부록 절(주택 소유 판정)이 이어지는 공고가 있다(개발셋 LH 20922 등)
+_NO_RULE_CHAPTER = re.compile(r"편의(?:증진)?시설|시행자|시공(?:업체|사)")
 _CALC_TITLE = re.compile(
     r"^[^가-힣]*(?:(?:소득|자산|재산|자동차\s*가액)[^>]{0,16})?산정\s*(?:방법|방식)\s*$"
 )
@@ -957,7 +962,8 @@ def _classify(section_path: list[str], own_text: str) -> tuple[ClauseKind, str]:
     is_form = _is_form_path(section_path)
     if kind == ClauseKind.CONDITION and _is_guide_path(section_path):
         kind = ClauseKind.GUIDE
-    if kind == ClauseKind.GUIDE and not is_form and _has_prohibition(own_text):
+    no_rule = bool(section_path) and bool(_NO_RULE_CHAPTER.search(_BLANK.sub("", section_path[0])))
+    if kind == ClauseKind.GUIDE and not is_form and not no_rule and _has_prohibition(own_text):
         return ClauseKind.CONDITION, "PROHIBITION"
     if kind == ClauseKind.DATA and len(_RANK_DEFINITION.findall(own_text)) >= _RANK_DEFINITION_MIN:
         return ClauseKind.CONDITION, "RANK"  # 656: 일정 장 안의 순위 기준 표

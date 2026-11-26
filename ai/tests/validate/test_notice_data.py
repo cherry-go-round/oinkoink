@@ -992,3 +992,22 @@ def test_units_differing_by_spaces_or_type_list_merge() -> None:
     ]
     [rent] = data.rent_conditions
     assert rent.recruit_unit_id == data.recruit_units[0].recruit_unit_id == GANGDONG
+
+
+def test_whole_unit_allocations_drop_when_over_notice_total() -> None:
+    """864 SH 동작: 「전체」 줄(1·2·4)과 호별 줄(합 7)이 다른 묶음에서 겹쳐 합이 14였다.
+    공고 합계(총 7세대)보다 크면 「전체」 줄을 뺀다. 빼도 합계보다 크거나 합계 이하면 그대로다."""
+    from oinkoink_ai.validate.notice_data import drop_whole_unit_allocations
+
+    def alloc(n: int, house_type: str, units: int) -> SupplyAllocation:
+        return _allocation(f"SA-{n}", "RU-1", units).model_copy(update={"house_type": house_type})
+
+    whole = [alloc(1, "전체", 1), alloc(2, "전체", 2), alloc(3, "전체", 4)]
+    rooms = [alloc(n, f"{n}01호", 1) for n in range(4, 11)]
+
+    fixed = drop_whole_unit_allocations([*whole, *rooms], [7])
+    assert [a.house_type for a in fixed.supply_allocations] == [a.house_type for a in rooms]
+    assert "「전체」 배정 3줄" in fixed.marks[0]
+    assert len(drop_whole_unit_allocations([*whole, *rooms], [14]).supply_allocations) == 10
+    assert len(drop_whole_unit_allocations([*whole, *rooms], [5]).supply_allocations) == 10
+    assert len(drop_whole_unit_allocations([*whole, *rooms], []).supply_allocations) == 10

@@ -84,6 +84,11 @@ _BLANK = re.compile(r"\s+")
 # 현장 신청자가 신청할 때 지참하는 서류 절(652)
 # 「■ 현장방문 신청시 본인 또는 대리인 구비(제출)서류」
 _ONSITE_PATH = re.compile(r"현장|방문|대리")
+# 서류를 신청할 때 낸다는 시점 표기(864). LH 국민임대 「■ 기본서류」 표의 「(제출시점) 청약신청 시
+# 제출」. 「현장 신청자는 현장 신청 시 제출 필요」처럼 사람마다 시점이 다른 문장은 보지 않는다
+_APPLY_TIMING = re.compile(r"제출\s*시점\s*\)?\s*[:：]?\s*(?:청약\s*)?(?:신청|접수)\s*시")
+# 신청할 때 내는 서류 절 제목(864): 「■ 신청시 제출서류」, 「신청 시 구비서류」
+_APPLY_PATH = re.compile(r"(?:신청|접수)\s*시\s*(?:제출|구비)\s*서류")
 
 
 def finish_notice_docs(
@@ -102,6 +107,7 @@ def finish_notice_docs(
     finisher = _Finisher(prep, labels, {}, {}, report)
     points_items = {rule.points_item for rule in rules if rule.points_item}
     clause_paths = {clause.clause_id: clause.section_path for clause in clauses}
+    clause_texts = {clause.clause_id: clause.text for clause in clauses}
     finished = []
     for extraction in extractions:
         for doc in extraction.doc_requirements:
@@ -109,7 +115,10 @@ def finish_notice_docs(
             track = finisher.resolve_common_track(doc_id)
             track_id = track.apply_track_id if track else None
             doc = _check_points_codes(doc, points_items, report)
-            doc = _move_to_review(doc, track_id, clause_paths, report)
+            if _is_apply_timed(doc, clause_paths, clause_texts):
+                doc = _set_stage(doc, DocStage.APPLY, report, "신청 시점 표기라 APPLY로")
+            else:
+                doc = _move_to_review(doc, track_id, clause_paths, report)
             finished.append(
                 doc.model_copy(
                     update={
@@ -170,11 +179,33 @@ def _move_to_review(
     paths = [" ".join(clause_paths.get(cid, [])) for cid in doc.evidence_clause_ids]
     if any(_ONSITE_PATH.search(_BLANK.sub("", path)) for path in paths):
         return doc
-    report.marks.append(f"P6b {doc.doc_requirement_id}: 서류제출 대상자 발표가 있어 REVIEW로")
+    return _set_stage(doc, DocStage.REVIEW, report, "서류제출 대상자 발표가 있어 REVIEW로")
+
+
+def _is_apply_timed(
+    doc: DocRequirement, clause_paths: dict[str, list[str]], clause_texts: dict[str, str]
+) -> bool:
+    """근거 조항이 신청할 때 낸다고 적었는지(864). 시점 표기 또는 「신청 시 제출서류」 절."""
+    for clause_id in doc.evidence_clause_ids:
+        if _APPLY_TIMING.search(_BLANK.sub(" ", clause_texts.get(clause_id, ""))):
+            return True
+        path = clause_paths.get(clause_id, [])
+        if path and _APPLY_PATH.search(path[-1]):
+            return True
+    return False
+
+
+def _set_stage(
+    doc: DocRequirement, stage: DocStage, report: NoticeData, reason: str
+) -> DocRequirement:
+    """단계와 natural_key의 단계 칸(세 번째)을 함께 바꾼다. 같으면 그대로다."""
+    if doc.doc_stage == stage:
+        return doc
+    report.marks.append(f"P6b {doc.doc_requirement_id}: {reason}")
     key = doc.natural_key.split("|")
-    if len(key) >= 3 and key[2] == DocStage.APPLY:
-        key[2] = DocStage.REVIEW
-    return doc.model_copy(update={"doc_stage": DocStage.REVIEW, "natural_key": "|".join(key)})
+    if len(key) >= 3 and key[2] == doc.doc_stage:
+        key[2] = stage
+    return doc.model_copy(update={"doc_stage": stage, "natural_key": "|".join(key)})
 
 
 def _link_selection_method(item: DuplicateRestriction, report: NoticeData) -> DuplicateRestriction:
