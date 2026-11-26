@@ -148,6 +148,7 @@ export function DocumentViewerScreen({
         // 파일이 바뀌면 뷰어를 새로 그린다(한 번 연 뷰어는 다른 PDF로 바꾸지 않는다).
         key={fileId}
         source={{ uri: access.url }}
+        cacheKey={fileId}
         pageIndex={target?.pageIndex ?? 0}
         highlight={target?.highlight ?? null}
         isSpotlightOn={isSpotlightOn}

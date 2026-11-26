@@ -21,6 +21,11 @@ export type PdfSource = number | { uri: string };
 export interface PdfViewerProps {
   /** 바꾸면 다시 읽는다. 주소는 값(uri)으로 비교하므로 매 렌더 새 객체를 넘겨도 된다. */
   source: PdfSource;
+  /**
+   * 같은 파일이면 다시 받지 않게 하는 키(원문 파일 id). 서명 URL은 열 때마다 달라 주소로는 캐시할 수 없다.
+   * 없으면 지금처럼 매번 받는다.
+   */
+  cacheKey?: string;
   /** 처음 보여 줄 쪽(0부터). 바꾸면 그 쪽으로 이동한다. */
   pageIndex: number;
   highlight: PdfHighlight | null;
@@ -38,6 +43,7 @@ export interface PdfViewerProps {
  */
 export function PdfViewer({
   source,
+  cacheKey,
   pageIndex,
   highlight,
   isSpotlightOn,
@@ -61,7 +67,7 @@ export function PdfViewer({
 
   useEffect(() => {
     let isCancelled = false;
-    readPdfAsBase64(source)
+    readPdfAsBase64(source, cacheKey)
       .then((data) => {
         if (!isCancelled) {
           setPdfData(data);
@@ -77,7 +83,7 @@ export function PdfViewer({
     };
     // 주소 객체는 매 렌더 새로 만들어질 수 있어 값(sourceKey)이 바뀔 때만 다시 읽는다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourceKey, onError]);
+  }, [sourceKey, cacheKey, onError]);
 
   const sendCommand = useCallback((command: PdfViewerCommand) => {
     webViewRef.current?.postMessage(JSON.stringify(createPdfViewerMessage(command)));
@@ -101,6 +107,8 @@ export function PdfViewer({
     } else if (viewerEvent?.type === 'page') {
       onPageChange?.(viewerEvent.pageIndex);
     } else if (viewerEvent?.type === 'error') {
+      // 받아 둔 파일이 깨졌을 수 있어 다음에는 다시 받는다
+      forgetCachedPdf(cacheKey);
       onError?.(viewerEvent.message);
     }
   }
@@ -121,7 +129,10 @@ export function PdfViewer({
   );
 }
 
-async function readPdfAsBase64(source: PdfSource): Promise<string> {
+// 마지막에 연 PDF 1건. 같은 파일을 다시 열면 파일을 읽지 않고 바로 넘긴다(866).
+let lastPdf: { cacheKey: string; data: string } | null = null;
+
+async function readPdfAsBase64(source: PdfSource, cacheKey?: string): Promise<string> {
   if (typeof source === 'number') {
     const asset = Asset.fromModule(source);
     await asset.downloadAsync();
@@ -130,11 +141,47 @@ async function readPdfAsBase64(source: PdfSource): Promise<string> {
   if (source.uri.startsWith('file:')) {
     return new File(source.uri).base64();
   }
-  // 서명 URL은 쿼리가 매번 달라 이름을 정할 수 없으니, 캐시의 한 파일에 덮어쓴다(뷰어는 한 번에 하나다).
-  const file = await File.downloadFileAsync(source.uri, new File(Paths.cache, 'pdf-viewer.pdf'), {
-    idempotent: true,
-  });
-  return file.base64();
+  if (cacheKey === undefined) {
+    // 서명 URL은 쿼리가 매번 달라 이름을 정할 수 없으니, 캐시의 한 파일에 덮어쓴다(뷰어는 한 번에 하나다).
+    const file = await File.downloadFileAsync(source.uri, new File(Paths.cache, DOWNLOAD_NAME), {
+      idempotent: true,
+    });
+    return file.base64();
+  }
+  if (lastPdf?.cacheKey === cacheKey) {
+    return lastPdf.data;
+  }
+  const cached = getCachedPdfFile(cacheKey);
+  if (!cached.exists) {
+    // Android는 받다 실패하면 반쯤 쓴 파일이 남을 수 있어, 받기용 파일에 받은 뒤 성공하면 옮긴다.
+    const file = await File.downloadFileAsync(source.uri, new File(Paths.cache, DOWNLOAD_NAME), {
+      idempotent: true,
+    });
+    await file.move(cached, { overwrite: true });
+  }
+  const data = await cached.base64();
+  lastPdf = { cacheKey, data };
+  return data;
+}
+
+const DOWNLOAD_NAME = 'pdf-viewer.pdf';
+
+function getCachedPdfFile(cacheKey: string): File {
+  // 파일 id는 영문·숫자·하이픈이다. 그 밖의 글자는 파일 이름에 넣지 않는다.
+  return new File(Paths.cache, `pdf-viewer-${cacheKey.replace(/[^A-Za-z0-9_-]/g, '_')}.pdf`);
+}
+
+function forgetCachedPdf(cacheKey?: string) {
+  if (cacheKey === undefined) {
+    return;
+  }
+  if (lastPdf?.cacheKey === cacheKey) {
+    lastPdf = null;
+  }
+  const cached = getCachedPdfFile(cacheKey);
+  if (cached.exists) {
+    cached.delete();
+  }
 }
 
 const styles = StyleSheet.create({
