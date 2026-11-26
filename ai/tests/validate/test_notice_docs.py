@@ -772,6 +772,37 @@ def test_apply_docs_move_to_review_when_doc_targets_are_announced() -> None:
     assert any("REVIEW로" in mark for mark in report.marks)
 
 
+def test_docs_with_apply_timing_stay_or_become_apply() -> None:
+    """864 LH 국민임대 「■ 기본서류」: 「(제출시점) 청약신청 시 제출」 행은 서류제출 대상자 발표가
+    있어도 신청 단계다. LLM이 REVIEW로 냈어도 APPLY로 바꾼다. 「신청 시 제출서류」 절도 같다."""
+    path = ["9. 제출서류", "■ 기본서류"]
+    timed = _clause(
+        "C-aaaaaaaa-0011",
+        "구비서류: 국민임대주택 공급신청서 | 제출대상 및 유의사항: • (제출대상) 현장방문 신청자"
+        " • (제출시점) 청약신청 시 제출",
+    ).model_copy(update={"section_path": path})
+    titled = _path_clause("C-aaaaaaaa-0012", ["5. 신청서류", "■ 신청시 제출서류"])
+    mixed = _clause(
+        "C-aaaaaaaa-0013",
+        "제출서류: 주민등록표등본 | 비 고: • 현장 신청자는 현장 신청 시 제출 필요",
+    ).model_copy(update={"section_path": path})
+    docs = [
+        _apply_doc("DR-a-01", "국민임대주택 공급신청서", [timed.clause_id]),
+        _doc("DR-a-02", "영구임대주택 공급신청서", evidence_clause_ids=[titled.clause_id]),
+        _apply_doc("DR-a-03", "주민등록등본", [mixed.clause_id]),
+    ]
+    schedule = _schedule("SI-a-01", "DOC_TARGET_ANNOUNCE")
+
+    report = _finish_docs(docs, [schedule], [timed, titled, mixed])
+
+    stages = {d.name: (d.doc_stage, d.natural_key) for d in report.doc_requirements}
+    assert stages == {
+        "국민임대주택 공급신청서": (DocStage.APPLY, "국민임대주택 공급신청서|SELF|APPLY|COMMON"),
+        "영구임대주택 공급신청서": (DocStage.APPLY, "영구임대주택 공급신청서|SELF|APPLY|COMMON"),
+        "주민등록등본": (DocStage.REVIEW, "주민등록등본|SELF|REVIEW|COMMON"),
+    }
+
+
 def test_apply_docs_stay_without_doc_target_announce() -> None:
     """영구임대처럼 신청할 때 서류를 내는 공고(서류제출 대상자 발표 없음)는 그대로다."""
     basic = _path_clause("C-aaaaaaaa-0011", ["6. 신청서류"])
