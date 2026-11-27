@@ -575,6 +575,14 @@ def test_prompt_keeps_whole_household_income_and_homeless_relax() -> None:
     """874-v1: 세대 전원 합산이면 세대원 갈래를 빼고, 무주택 완화는 자리표시 대안으로."""
     prompt = build_system_prompt()
 
-    assert PROMPT_VERSION == "874-v1"
     assert "세대원 본인 기준을 따로 적지 않으면 갈래를 만들지 않고" in prompt
     assert "엄격한 무주택 규칙을 따로 두지 않습니다" in prompt
+
+
+def test_prompt_reads_resident_registration_as_active() -> None:
+    """876-v1: 주민등록 칸 뜻은 「주민등록 유지」라 말소·거주불명 금지는 == false 로 쓴다."""
+    prompt = build_system_prompt()
+
+    assert PROMPT_VERSION == "876-v1"
+    assert "주민등록 유지(예·아니오). 말소·거주불명이 아니면 예" in prompt
+    assert "주민등록 말소·거주불명 여부" not in prompt
