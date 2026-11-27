@@ -1,4 +1,4 @@
-"""자격 규칙의 세 값 오류를 원문대로 맞춘다(S15P31A303-874). LLM을 부르지 않는다.
+"""자격 규칙의 값 오류를 원문대로 맞춘다(S15P31A303-874·875). LLM을 부르지 않는다.
 
 - 소득 갈래: 원문이 「세대구성원 전원」 합산뿐인데 소득·자산 규칙에 「세대주면 세대 합산,
   세대원이면 본인 값(1인 기준)」 갈래가 붙었다(국민임대 21059·21061·21071 등). 그러면 세대원
@@ -14,6 +14,9 @@
 - 결격 누락: 「불법양도·전대 적발 후 4년 미경과」·「기계약자(세대원·배우자 포함) 신청 불가」
   문장이 있는데 그 결격 칸 규칙이 없으면(지시 860 전에 뽑힌 공고) 경로마다 결격 규칙을 더한다.
   결격 칸은 엔진이 「직접 확인할 사항」으로 보여 준다.
+- 0 하한(875): 소득·자산·자동차 칸 하나를 `>= 0`과만 비교하는 자격 규칙은 늘 참이다. 원문
+  「소득 요건 완화: 150% 이하」를 칸 없이 옮긴 규칙(국민임대 932)처럼 화면에 「소득 월 0만 원
+  이상」이 나오고 미등록이면 모두 「확인 필요」가 되므로 뺀다.
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ _SELF_BASIS = re.compile(
     r"세대원인경우|세대원이거나|본인기준|본인에한하여|본인만해당|세대원인청년|예외가적용"
 )
 _APPLICANT_VALUE = re.compile(r"^applicant_(monthly_income|total_assets|car_value)$")
+_AMOUNT_VALUE = re.compile(r"(?:^|_)(?:monthly_income|total_assets|car_value)$")
 _RELAX = re.compile(
     r"소형[·ㆍ・]?저가주택[^.。]{0,12}?(?:무주택으로간주|허용)"
     r"|외(?:의)?(?:지역)?주택은(?:모두)?무주택으로간주"
@@ -85,11 +89,14 @@ class EligibilityAlignment:
 def align_eligibility_rules(
     rules: Sequence[Rule], tracks: Sequence[ApplyTrack], clause_texts: Mapping[str, str]
 ) -> EligibilityAlignment:
-    """소득 갈래·무주택 완화·결격 누락을 원문대로 맞춘다. 해당 없으면 그대로 둔다."""
+    """소득 갈래·무주택 완화·결격 누락·0 하한을 원문대로 맞춘다. 해당 없으면 그대로 둔다."""
     result = EligibilityAlignment(rules=[])
     squashed = {cid: _BLANK.sub("", text) for cid, text in clause_texts.items()}
     relax = next((m.group() for t in squashed.values() for m in [_RELAX.search(t)] if m), None)
     for rule in rules:
+        if _is_zero_floor(rule):
+            result.marks.append(f"875 {rule.rule_id}: 금액 칸 0 이상 비교뿐이라 늘 참인 규칙을 뺌")
+            continue
         evidence = "".join(squashed.get(i, "") for i in rule.evidence_clause_ids)
         rule = _align_income_branch(rule, evidence, result.marks)
         if relax:
@@ -98,6 +105,26 @@ def align_eligibility_rules(
     for item in _DISQUALIFY:
         result.rules += _add_disqualify(result.rules, tracks, squashed, item, result.marks)
     return result
+
+
+# ---- 0 하한 ----------------------------------------------------------------------
+
+
+def _is_zero_floor(rule: Rule) -> bool:
+    """조건이 금액 칸 하나를 0 이상(`>= 0`·`> 음수`)과 비교하는 것뿐인 자격 규칙."""
+    if rule.effect.kind != EffectKind.ELIGIBLE or rule.condition is None:
+        return False
+    node = _dump_condition(rule)
+    left, right = node.get("left"), node.get("right")
+    if not isinstance(left, dict) or not isinstance(right, dict):
+        return False
+    name = left.get("user") or left.get("member")
+    value = right.get("const")
+    if not isinstance(name, str) or not _AMOUNT_VALUE.search(name):
+        return False
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return False
+    return (node.get("cmp") == ">=" and value <= 0) or (node.get("cmp") == ">" and value < 0)
 
 
 # ---- 소득 갈래 --------------------------------------------------------------------
