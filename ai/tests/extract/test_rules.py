@@ -566,7 +566,15 @@ def test_prompts_carry_860_examples() -> None:
 
 def test_prompt_keeps_adult_rule_off_exempt_tiers() -> None:
     """872-v1: 성년 요건에서 뺀 계층(대학생·청년 등) 경로에는 성년 규칙을 만들지 않는다."""
-    assert PROMPT_VERSION == "872-v1"
     assert (
         "그 계층 경로에는 성년 규칙을 만들지 않고 나머지 경로에만 둡니다" in build_system_prompt()
     )
+
+
+def test_prompt_keeps_whole_household_income_and_homeless_relax() -> None:
+    """874-v1: 세대 전원 합산이면 세대원 갈래를 빼고, 무주택 완화는 자리표시 대안으로."""
+    prompt = build_system_prompt()
+
+    assert PROMPT_VERSION == "874-v1"
+    assert "세대원 본인 기준을 따로 적지 않으면 갈래를 만들지 않고" in prompt
+    assert "엄격한 무주택 규칙을 따로 두지 않습니다" in prompt
