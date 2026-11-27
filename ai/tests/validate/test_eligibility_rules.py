@@ -1,4 +1,4 @@
-"""자격 규칙 값 오류 후처리(874): 소득 갈래·무주택 완화·결격 누락."""
+"""자격 규칙 값 오류 후처리(874·875): 소득 갈래·무주택 완화·결격 누락·0 하한."""
 
 import json
 from pathlib import Path
@@ -167,3 +167,34 @@ def test_unsupported_relax_rule_judged() -> None:
     assert _dump(once.rules[0]) == _dump(relax)
     assert twice.rules == once.rules
     assert twice.marks == []
+
+
+def _floor(cmp: str, value: int, column: str = "applicant_monthly_income") -> dict:
+    return {"cmp": cmp, "left": {"user": column}, "right": {"const": value, "unit": "KRW"}}
+
+
+def test_zero_floor_rule_dropped() -> None:
+    """국민임대 932 꼴: 소득 칸 `>= 0` 비교뿐인 자격 규칙은 늘 참이라 뺀다."""
+    homeless = _rule("R-a-B08-01", HOMELESS, topic="HOUSING")
+    floor = _rule("R-a-B02-01", _floor(">=", 0))
+    negative = _rule("R-a-B02-02", _floor(">", -1, "household_total_assets"))
+
+    result = align_eligibility_rules([homeless, floor, negative], _tracks("general"), {})
+
+    assert result.rules == [homeless]
+    assert len(result.marks) == 2
+
+
+def test_nonzero_floor_and_mixed_rules_kept() -> None:
+    """「소득 있음」(`> 0`)·상한·다른 요건과 섞인 0 하한·칸이 다른 비교는 그대로 둔다."""
+    rules = [
+        _rule("R-a-B02-01", _floor(">", 0)),
+        _rule("R-a-B02-02", SELF_VALUE),
+        _rule("R-a-B02-03", {"all": [_floor(">=", 0), HOMELESS]}),
+        _rule("R-a-B02-04", _floor(">=", 0, "age")),
+        _rule("R-a-B02-05", _floor(">=", 1000000)),
+    ]
+
+    result = align_eligibility_rules(rules, _tracks("general"), {})
+
+    assert result.rules == rules
