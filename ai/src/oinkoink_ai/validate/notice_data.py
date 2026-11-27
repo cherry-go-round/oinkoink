@@ -846,3 +846,48 @@ def drop_whole_unit_allocations(
         f"「전체」 배정 {len(allocations) - len(rest)}줄을 뺌(남은 합 {rest_total})"
     )
     return fix
+
+
+# 표 행의 「칸: 값」(878). 「공급호수 [건설 호수: 470 | … | 예비자 모집호수: 40]」처럼 묶음 머리는
+# 「[」 앞이라 칸 이름에 들지 않는다
+_CELL = re.compile(r"([^|:\[\]]{1,40}?)\s*[:：]\s*(\d[\d,]*)\s*(?:호|세대|명)?\s*(?=[\]|]|$)")
+# 모집호수가 아닌 칸: 건설호수, 현재 공가 호수, 단지 세대수(「세대수」 칸 하나)
+_BUILT_CELL = re.compile(r"건설|공가|^세대\s*수$")
+
+
+def align_waitlist_allocations(
+    allocations: Sequence[SupplyAllocation], clause_texts: dict[str, str]
+) -> AllocationTotalFix:
+    """건설호수·공가 호수를 공급 호수로 뽑은 예비입주자 모집 배정의 호수를 예비 호수로 바꾼다(878).
+
+    예비입주자만 모으는 공고는 공급 호수에도 모집 예비자 수를 둔다(BE·화면이 공급 호수 합을
+    「전체 모집호수」로 쓴다). 그런데 표의 건설호수·세대수·현재 공가 호수 칸을 공급 호수로 뽑아
+    밀양 21041은 447호(세대수), 안성공도 843은 1,039호(건설호수)로 나왔다. 근거 행에서 공급 호수와
+    같은 값의 칸이 모두 그런 칸이고 예비 호수가 있으면 바꾼다. 예비 호수가 없으면 표시만 남긴다.
+    """
+    fix = AllocationTotalFix([])
+    for allocation in allocations:
+        labels = [
+            _BLANK.sub(" ", m.group(1)).strip()
+            for cid in allocation.evidence_clause_ids
+            for m in _CELL.finditer(clause_texts.get(cid, ""))
+            if int(m.group(2).replace(",", "")) == allocation.units
+        ]
+        if not labels or not all(_BUILT_CELL.search(label) for label in labels):
+            fix.supply_allocations.append(allocation)
+            continue
+        if not allocation.waitlist_units:
+            fix.supply_allocations.append(allocation)
+            fix.marks.append(
+                f"P6b {allocation.supply_allocation_id}: 공급 호수 {allocation.units}가 "
+                f"「{labels[0]}」 칸 값인데 예비 호수가 없어 그대로 둠"
+            )
+            continue
+        fix.supply_allocations.append(
+            allocation.model_copy(update={"units": allocation.waitlist_units})
+        )
+        fix.marks.append(
+            f"P6b {allocation.supply_allocation_id}: 공급 호수 {allocation.units}가 "
+            f"「{labels[0]}」 칸 값이라 예비 호수 {allocation.waitlist_units}로 바꿈"
+        )
+    return fix

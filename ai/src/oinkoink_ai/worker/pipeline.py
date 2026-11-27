@@ -118,6 +118,7 @@ from oinkoink_ai.validate.gated_fields import align_gated_fields
 from oinkoink_ai.validate.house_types import align_house_types
 from oinkoink_ai.validate.notice_data import (
     NoticeData,
+    align_waitlist_allocations,
     drop_whole_unit_allocations,
     finish_notice_data,
 )
@@ -631,6 +632,12 @@ def _run(
     whole = drop_whole_unit_allocations(notice_data.supply_allocations, list_notice_totals(index))
     notice_data.supply_allocations = whole.supply_allocations
     notice_data.marks += whole.marks
+    # 예비입주자 모집 배정의 건설호수·공가 호수를 예비 호수로 바꾼다(878)
+    waitlist = align_waitlist_allocations(
+        notice_data.supply_allocations, {cid: c.text for cid, c in index.clauses.items()}
+    )
+    notice_data.supply_allocations = waitlist.supply_allocations
+    notice_data.marks += waitlist.marks
     # 주택형 칸 규칙의 상수를 공급 배정 이름으로 맞춘다(667)
     houses = align_house_types(finished.rules, notice_data.supply_allocations)
     finished.rules = houses.rules
