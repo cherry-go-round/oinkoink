@@ -803,6 +803,29 @@ def test_docs_with_apply_timing_stay_or_become_apply() -> None:
     }
 
 
+def test_header_timing_and_empty_apply_section_are_not_apply_timed() -> None:
+    """877: 표 머리 칸으로 붙은 시점 표기(「…청약신청 시 제출: 값」, 21094-2)와 「신청 시 제출
+    서류 : 없음」 절(282-LH02)은 신청 시점 표기로 보지 않는다. 서류제출 대상자 발표대로 REVIEW다."""
+    header = _clause(
+        "C-aaaaaaaa-0011",
+        "공 통 | 국민임대주택 공급신청서: 금융정보 등 제공 동의서 | • (제출대상) 현장방문 신청자"
+        " • (제출시점) 청약신청 시 제출: • (제출대상) 모든 신청자",
+    ).model_copy(update={"section_path": ["9. 제출서류", "■ 기본서류"]})
+    empty = _path_clause("C-aaaaaaaa-0012", ["7. 제출서류", "■ 신청 시 제출 서류 : 없음"])
+    docs = [
+        _doc("DR-a-01", "금융정보 등 제공 동의서", evidence_clause_ids=[header.clause_id]),
+        _doc("DR-a-02", "주민등록표등본", evidence_clause_ids=[empty.clause_id]),
+    ]
+    schedule = _schedule("SI-a-01", "DOC_TARGET_ANNOUNCE")
+
+    report = _finish_docs(docs, [schedule], [header, empty])
+
+    assert {d.name: d.doc_stage for d in report.doc_requirements} == {
+        "금융정보 등 제공 동의서": DocStage.REVIEW,
+        "주민등록표등본": DocStage.REVIEW,
+    }
+
+
 def test_apply_docs_stay_without_doc_target_announce() -> None:
     """영구임대처럼 신청할 때 서류를 내는 공고(서류제출 대상자 발표 없음)는 그대로다."""
     basic = _path_clause("C-aaaaaaaa-0011", ["6. 신청서류"])
