@@ -94,6 +94,9 @@ is_currently_public_rental_tenant 규칙으로 냄(11/17 국민임대·10년 공
 874-v1: 원문이 세대구성원 전원 합산뿐이면 세대주·세대원 소득 갈래를 만들지 않음(국민임대 13건에 세대원 본인 갈래가 붙음).
 무주택 요건 완화(소형·저가주택 무주택 간주 등)는 무주택 규칙 하나의 any 대안 자리표시로 씀(양산 21094 등 11건이 엄격한
 무주택 규칙만 있어 소형·저가주택 소유자가 지원 불가). 공고 마무리 후처리도 함께 맞춘다.
+876-v1: is_resident_registration_active 뜻을 「주민등록 유지(말소·거주불명이 아니면 예)」로 씀. 카탈로그 이름
+「주민등록 말소·거주불명 여부」가 「예 = 말소」로 읽혀 말소 금지를 == true 로 뒤집어 냄(공개 10개 중 8개).
+공고 마무리 후처리도 함께 맞춘다.
 """
 
 import json
@@ -119,7 +122,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "874-v1"
+PROMPT_VERSION = "876-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
