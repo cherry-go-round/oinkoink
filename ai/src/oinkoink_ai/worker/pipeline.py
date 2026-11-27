@@ -112,6 +112,7 @@ from oinkoink_ai.validate.checks import (
     create_doc_validator,
     list_notice_totals,
 )
+from oinkoink_ai.validate.eligibility_rules import align_eligibility_rules
 from oinkoink_ai.validate.finalize import BundleValidation
 from oinkoink_ai.validate.gated_fields import align_gated_fields
 from oinkoink_ai.validate.house_types import align_house_types
@@ -688,6 +689,10 @@ def _run(
     dups = align_points_duplicates(finished.rules, finished.apply_tracks)
     finished.rules = dups.rules
     notice_data.marks += dups.marks
+    # 소득 갈래·무주택 완화·결격 누락을 원문대로 맞춘다(874)
+    eligibility = align_eligibility_rules(finished.rules, finished.apply_tracks, clause_texts)
+    finished.rules = eligibility.rules
+    notice_data.marks += eligibility.marks
     finish_notice_docs(
         doc_results,
         notice_data,
