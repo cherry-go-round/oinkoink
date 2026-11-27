@@ -122,6 +122,7 @@ from oinkoink_ai.validate.notice_data import (
 )
 from oinkoink_ai.validate.notice_docs import finish_notice_docs
 from oinkoink_ai.validate.notice_finish import NoticeValidation, validate_notice_extraction
+from oinkoink_ai.validate.points_duplicates import align_points_duplicates
 from oinkoink_ai.validate.recruit_region import align_recruit_regions
 from oinkoink_ai.worker.convert_pdf import PdfConverter, attach_converted_pdfs, with_converted_key
 from oinkoink_ai.worker.llm_batch import (
@@ -683,6 +684,10 @@ def _run(
     adults = align_adult_exceptions(finished.rules, finished.apply_tracks, clause_texts)
     finished.rules = adults.rules
     notice_data.marks += adults.marks
+    # 같은 배점이 다른 항목 코드로 두 벌 붙으면 코드를 하나로 맞춘다(873)
+    dups = align_points_duplicates(finished.rules, finished.apply_tracks)
+    finished.rules = dups.rules
+    notice_data.marks += dups.marks
     finish_notice_docs(
         doc_results,
         notice_data,
