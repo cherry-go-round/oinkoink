@@ -1,4 +1,4 @@
-"""자격 규칙 값 오류 후처리(874·875): 소득 갈래·무주택 완화·결격 누락·0 하한."""
+"""자격 규칙 값 오류 후처리(874·875·876): 소득 갈래·무주택 완화·결격 누락·0 하한·주민등록 방향."""
 
 import json
 from pathlib import Path
@@ -198,3 +198,24 @@ def test_nonzero_floor_and_mixed_rules_kept() -> None:
     result = align_eligibility_rules(rules, _tracks("general"), {})
 
     assert result.rules == rules
+
+
+def test_resident_registration_ban_flipped() -> None:
+    """든든전세 918 꼴: 「말소·거주불명이면 신청 불가」를 == true로 뽑았으면 == false로 뒤집는다."""
+    active = {"cmp": "==", "left": {"user": "is_resident_registration_active"}}
+    flipped = _ban_rule("R-a-B20-02", active | {"right": {"const": True}})
+    right = _ban_rule("R-a-B20-03", active | {"right": {"const": False}})
+
+    once = align_eligibility_rules([flipped, right], _tracks("general"), {})
+    twice = align_eligibility_rules(once.rules, _tracks("general"), {})
+
+    assert _dump(once.rules[0]) == active | {"right": {"const": False}}
+    assert once.rules[1] == right
+    assert len(once.marks) == 1
+    assert twice.rules == once.rules
+    assert twice.marks == []
+
+
+def _ban_rule(rule_id: str, condition: dict) -> Rule:
+    data = _rule(rule_id, condition, topic="OTHER").model_dump(mode="json", by_alias=True)
+    return Rule.model_validate(data | {"effect": {"kind": "CANNOT_APPLY"}})

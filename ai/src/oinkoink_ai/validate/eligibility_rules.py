@@ -1,4 +1,4 @@
-"""자격 규칙의 값 오류를 원문대로 맞춘다(S15P31A303-874·875). LLM을 부르지 않는다.
+"""자격 규칙의 값 오류를 원문대로 맞춘다(S15P31A303-874·875·876). LLM을 부르지 않는다.
 
 - 소득 갈래: 원문이 「세대구성원 전원」 합산뿐인데 소득·자산 규칙에 「세대주면 세대 합산,
   세대원이면 본인 값(1인 기준)」 갈래가 붙었다(국민임대 21059·21061·21071 등). 그러면 세대원
@@ -17,6 +17,9 @@
 - 0 하한(875): 소득·자산·자동차 칸 하나를 `>= 0`과만 비교하는 자격 규칙은 늘 참이다. 원문
   「소득 요건 완화: 150% 이하」를 칸 없이 옮긴 규칙(국민임대 932)처럼 화면에 「소득 월 0만 원
   이상」이 나오고 미등록이면 모두 「확인 필요」가 되므로 뺀다.
+- 주민등록 방향(876): 「주민등록 말소·거주불명이면 신청 불가」를 `is_resident_registration_active
+  == true`로 뒤집어 뽑았다(든든전세 918 등). 칸 뜻은 「주민등록 유지」라 이 꼴은 늘 거꾸로이므로
+  `== false`로 바꾼다.
 """
 
 from __future__ import annotations
@@ -40,6 +43,7 @@ _SELF_BASIS = re.compile(
     r"세대원인경우|세대원이거나|본인기준|본인에한하여|본인만해당|세대원인청년|예외가적용"
 )
 _APPLICANT_VALUE = re.compile(r"^applicant_(monthly_income|total_assets|car_value)$")
+_RESIDENT_ACTIVE = {"user": "is_resident_registration_active"}
 _AMOUNT_VALUE = re.compile(r"(?:^|_)(?:monthly_income|total_assets|car_value)$")
 _RELAX = re.compile(
     r"소형[·ㆍ・]?저가주택[^.。]{0,12}?(?:무주택으로간주|허용)"
@@ -89,7 +93,7 @@ class EligibilityAlignment:
 def align_eligibility_rules(
     rules: Sequence[Rule], tracks: Sequence[ApplyTrack], clause_texts: Mapping[str, str]
 ) -> EligibilityAlignment:
-    """소득 갈래·무주택 완화·결격 누락·0 하한을 원문대로 맞춘다. 해당 없으면 그대로 둔다."""
+    """소득 갈래·무주택 완화·결격 누락·0 하한·주민등록 방향을 원문대로 맞춘다. 해당 없으면 둔다."""
     result = EligibilityAlignment(rules=[])
     squashed = {cid: _BLANK.sub("", text) for cid, text in clause_texts.items()}
     relax = next((m.group() for t in squashed.values() for m in [_RELAX.search(t)] if m), None)
@@ -97,6 +101,7 @@ def align_eligibility_rules(
         if _is_zero_floor(rule):
             result.marks.append(f"875 {rule.rule_id}: 금액 칸 0 이상 비교뿐이라 늘 참인 규칙을 뺌")
             continue
+        rule = _align_resident_registration(rule, result.marks)
         evidence = "".join(squashed.get(i, "") for i in rule.evidence_clause_ids)
         rule = _align_income_branch(rule, evidence, result.marks)
         if relax:
@@ -125,6 +130,20 @@ def _is_zero_floor(rule: Rule) -> bool:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return False
     return (node.get("cmp") == ">=" and value <= 0) or (node.get("cmp") == ">" and value < 0)
+
+
+# ---- 주민등록 방향 ------------------------------------------------------------------
+
+
+def _align_resident_registration(rule: Rule, marks: list[str]) -> Rule:
+    """신청 불가 규칙의 `is_resident_registration_active == true`(유지면 불가)를 뒤집는다."""
+    if rule.effect.kind != EffectKind.CANNOT_APPLY or rule.condition is None:
+        return rule
+    node = _dump_condition(rule)
+    if node != {"cmp": "==", "left": _RESIDENT_ACTIVE, "right": {"const": True}}:
+        return rule
+    marks.append(f"876 {rule.rule_id}: 주민등록 말소·거주불명이면 불가라 == false로 뒤집음")
+    return _with_condition(rule, node | {"right": {"const": False}})
 
 
 # ---- 소득 갈래 --------------------------------------------------------------------
