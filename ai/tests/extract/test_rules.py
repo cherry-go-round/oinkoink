@@ -12,7 +12,11 @@ from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.extract import build_bundles, create_extract_client, extract_rules
 from oinkoink_ai.extract.convert import ObjectFailure
 from oinkoink_ai.extract.llm_models import LLMExtraction, LLMRule
-from oinkoink_ai.extract.prompts import PROMPT_VERSION, build_system_prompt
+from oinkoink_ai.extract.prompts import (
+    PROMPT_VERSION,
+    build_data_system_prompt,
+    build_system_prompt,
+)
 from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
 
 NV = "NV-TEST-1"
@@ -583,6 +587,15 @@ def test_prompt_reads_resident_registration_as_active() -> None:
     """876-v1: 주민등록 칸 뜻은 「주민등록 유지」라 말소·거주불명 금지는 == false 로 쓴다."""
     prompt = build_system_prompt()
 
-    assert PROMPT_VERSION == "876-v1"
     assert "주민등록 유지(예·아니오). 말소·거주불명이 아니면 예" in prompt
     assert "주민등록 말소·거주불명 여부" not in prompt
+
+
+def test_data_prompt_keeps_built_counts_out_of_units() -> None:
+    """878-v1: 건설호수·공가 호수는 units 가 아니고, 예비입주자만 모집하면 units 도 예비자 수다."""
+    prompt = build_data_system_prompt()
+
+    assert PROMPT_VERSION == "878-v1"
+    assert "건설호수·세대수·현재 공가 호수 칸은 units 가 아닙니다" in prompt
+    assert "예비입주자만 모집하면 units·waitlist_units 모두 모집 예비자 수입니다" in prompt
+    assert "단지 구성 문장" in prompt

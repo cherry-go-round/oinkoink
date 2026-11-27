@@ -97,6 +97,8 @@ is_currently_public_rental_tenant 규칙으로 냄(11/17 국민임대·10년 공
 876-v1: is_resident_registration_active 뜻을 「주민등록 유지(말소·거주불명이 아니면 예)」로 씀. 카탈로그 이름
 「주민등록 말소·거주불명 여부」가 「예 = 말소」로 읽혀 말소 금지를 == true 로 뒤집어 냄(공개 10개 중 8개).
 공고 마무리 후처리도 함께 맞춘다.
+878-v1: 공급 배정 units 는 이번 공급(모집) 호수. 건설호수·세대수·현재 공가 호수 칸은 쓰지 않고, 예비입주자만
+모집하면 units·waitlist_units 모두 모집 예비자 수. 단지 구성 문장은 배정이 아님(안성공도 843 1,039호 등 20건). 공고 마무리 후처리도 함께 맞춘다.
 """
 
 import json
@@ -122,7 +124,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "876-v1"
+PROMPT_VERSION = "878-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -367,6 +369,9 @@ _DATA_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고�
   단지형은 unit_kind="COMPLEX", 주택군은 "HOUSE_GROUP", 지역은 "REGION" 입니다. sido·sigungu 는 원문에 있을 때만 씁니다(예: "서울특별시", "강남구").
 - supply_allocations: 모집단위·주택형·신청 경로마다 공급 호수입니다. 여러 경로가 나눠 쓰는 호수는 apply_track_label="" 입니다.
   공급 호수가 문장으로만 나와도 냅니다(예: "총 23호" → units "23"). 주택형을 나누지 않으면 house_type="" 입니다.
+  units 는 이번에 공급(모집)하는 호수입니다. 건설호수·세대수·현재 공가 호수 칸은 units 가 아닙니다.
+  예비입주자만 모집하면 units·waitlist_units 모두 모집 예비자 수입니다(예: "건설호수 470 | 예비자 모집호수 60" → units "60", waitlist_units "60").
+  단지 구성 문장(예: "국민임대 755세대, 영구임대 502세대")은 배정이 아니므로 내지 않습니다.
 - rent_conditions: 임대보증금·월임대료 등 임대조건 한 줄입니다. 모집단위·주택형마다 다르면 그만큼 냅니다.
   attach_kind 는 붙는 곳입니다. 주택형마다면 "HOUSE_TYPE"(recruit_unit_key·house_type 필수), 모집단위마다면 "RECRUIT_UNIT", 공고 전체면 "NOTICE" 입니다.
   순위·소득 유무처럼 조건마다 금액이 다르면 applies_if_key 로 가릅니다(예: "RANK=1", "RANK=2,3", "INCOME=PRESENT"). 늘 적용이면 "ALL" 입니다.
