@@ -209,6 +209,27 @@ def test_unknown_unit_key_and_bad_number_are_schema_invalid(jeju_bundles, find_b
     assert any("deposit 값" in d for d in details)
 
 
+def test_empty_units_take_waitlist_units(jeju_bundles, find_bundle) -> None:
+    """879 예비입주자 모집: 공급 호수를 비우거나 0으로 내도 예비 호수가 있으면 그 수로 둔다."""
+    bundle = find_bundle(jeju_bundles, RENT_TITLE)
+    output = _output(
+        supply_allocations=[
+            _allocation(key="SA1", units="", waitlist_units="23", house_type="26"),
+            _allocation(key="SA2", units="0", waitlist_units="23", house_type="31"),
+            _allocation(key="SA3", units="", waitlist_units="", house_type="36"),
+        ],
+    )
+    converted = convert_data_extraction(
+        output, bundle, notice_version_id=NV, notice_date=NOTICE_DATE
+    )
+
+    assert [(a.house_type, a.units, a.waitlist_units) for a in converted.supply_allocations] == [
+        ("26", 23, 23),
+        ("31", 23, 23),
+    ]
+    assert any(f.reason == FailureReason.SCHEMA_INVALID for f in converted.failures)
+
+
 def test_rent_attached_to_unit_needs_unit(jeju_bundles, find_bundle) -> None:
     bundle = find_bundle(jeju_bundles, RENT_TITLE)
     output = _output(rent_conditions=[_rent(attach_kind="RECRUIT_UNIT")])
