@@ -20,6 +20,12 @@ grammar 크기 제한에 닿아 칸을 더할 수 없다. 값이 정해진 칸�
   인원 칸이 함께 있는 표에서 만든다. 공급대상의 계층마다 원문 표기가 같은 경로를 찾고, 계층이
   여럿이면 같은 묶음 id(통합 추첨, P33)와 그 행의 모집 인원을 쓴다. 경로·모집단위를 하나로 못
   찾으면 만들지 않고 표시를 남긴다.
+- 공급대상 칸이 없는 표(879, 국민임대 「단지명 | 주택형 | … | 건설 호수 | 대기중인 예비자수 | 모집할
+  예비자수」): 공급대상 칸으로 배정을 하나도 못 만들었으면 주택형·모집호수 칸으로 행마다 만든다.
+  경로가 하나면 그 경로, 여럿이면 모든 경로가 같은 묶음 id로 나눠 쓴다(P33). 예비자 칸이면 예비
+  호수도 같은 값이다(878). 여러 행이 나눠 쓰는 호수 칸(rowspan)은 같은 묶음 id로 잇는다. 머리글에
+  합계가 적혀 있으면(「모집할 예비자수 (70)」) 행 합이 같을 때만 만든다(칸이 어긋나 행이 빠진 표).
+  단지는 이름으로 맞추고, 표에 단지가 하나뿐이고 모집단위도 하나면 그 모집단위다.
 """
 
 from __future__ import annotations
@@ -54,6 +60,9 @@ _COUNT_TOTAL_LABEL = re.compile(r"(?:모집호수|공급호수)계$")
 _TARGET_LABEL = re.compile(r"공급대상|공급계층|신청대상")
 _RECRUIT_LABEL = re.compile(r"^(?:모집인원|금회모집호수|모집호수|공급호수)$")
 _TARGET_SPLIT = re.compile(r"[\s,]+")
+# 머리글에 적힌 합계(「모집할 예비자수 (70)」, 879)
+_STATED_TOTAL = re.compile(r"\((\d[\d,]*)\)")
+_WAITLIST_LABEL = "예비자"
 # 표의 계층 표기 → 경로 원문 표기(빈칸을 지운 값)
 _TARGET_ALIASES = {"산단근로자": "산업단지근로자"}
 _AREA_VALUE = re.compile(r"\d{1,3}(?:\.\d+)?")
@@ -89,6 +98,10 @@ class _Row:
     house_type: str = ""  # 공급형 칸 원문(공급 배정의 house_type, 684)
     targets: tuple[str, ...] = ()  # 공급대상 칸의 계층(684)
     recruit: int | None = None  # 그 행의 모집 인원(684)
+    table_id: str = ""  # 표 첫 블록의 조항 id(879)
+    count_shared: bool = False  # 호수 칸을 앞 행과 나눠 씀(rowspan, 879)
+    waitlist: bool = False  # 호수 칸이 예비자 칸(879)
+    stated_total: int | None = None  # 머리글에 적힌 호수 합계(879)
 
 
 def set_unit_table_values(
@@ -172,7 +185,90 @@ def build_table_allocations(
                         natural_key=key,
                     )
                 )
+    if not result.supply_allocations:
+        _add_count_allocations(_list_rows(sources), recruit_units, apply_tracks, result)
     return result
+
+
+def _add_count_allocations(
+    rows: list[_Row],
+    recruit_units: Sequence[RecruitUnit],
+    apply_tracks: Sequence[ApplyTrack],
+    result: TableAllocations,
+) -> None:
+    """공급대상 칸 없는 표의 주택형·모집호수 칸으로 배정을 만든다(879). 모든 경로가 나눠 쓴다."""
+    rows = [r for r in rows if r.aligned and not r.targets and (r.count or r.count_shared)]
+    tables: dict[str, list[_Row]] = {}
+    for row in rows:
+        tables.setdefault(row.table_id, []).append(row)
+    keys = [(r.complex_name, r.house_types) for r in rows if not r.count_shared]
+    if len(keys) != len(set(keys)):
+        # 같은 단지·주택형이 여러 표에 나오면 요약표와 상세표일 수 있다(394 호수 겹침과 같음)
+        result.marks.append("P6b 배정 표 겹침: 같은 단지·주택형 행이 둘 이상")
+        return
+    shared_tracks = len(apply_tracks) > 1
+    for table_id, table in tables.items():
+        stated = table[0].stated_total
+        total = sum(r.count or 0 for r in table if not r.count_shared)
+        if stated is not None and stated != total:
+            result.marks.append(f"P6b 배정 표 합계 다름: {table_id} 머리글 {stated}, 행 합 {total}")
+            continue
+        complexes = {r.complex_name for r in table}
+        for span in _split_count_spans(table):
+            units = span[0].count or 0
+            if units <= 0:
+                continue
+            prefix = span[0].clause_id.split("-")[1]
+            group = None
+            if len(span) > 1 or shared_tracks:
+                group = f"AG-{prefix}-T{len(result.supply_allocations) + 1:03d}"
+            for row in span:
+                unit = _find_count_unit(row, complexes, recruit_units)
+                if unit is None:
+                    result.marks.append(
+                        f"P6b 배정 모집단위 없음: {row.clause_id} {row.complex_name}"
+                    )
+                    continue
+                for track in apply_tracks:
+                    n = len(result.supply_allocations) + 1
+                    result.supply_allocations.append(
+                        SupplyAllocation(
+                            supply_allocation_id=f"SA-{prefix}-T{n:03d}",
+                            notice_version_id=unit.notice_version_id,
+                            recruit_unit_id=unit.recruit_unit_id,
+                            house_type=row.house_type,
+                            apply_track_id=track.apply_track_id,
+                            units=units,
+                            waitlist_units=units if row.waitlist else None,
+                            allocation_group_id=group,
+                            evidence_clause_ids=[row.clause_id],
+                            natural_key=f"{unit.natural_key}|{row.house_type}|{track.natural_key}",
+                        )
+                    )
+
+
+def _split_count_spans(table: list[_Row]) -> list[list[_Row]]:
+    """호수 칸을 나눠 쓰는 행 묶음. rowspan으로 앞 행의 칸을 쓰는 행은 앞 묶음에 붙는다."""
+    spans: list[list[_Row]] = []
+    for row in table:
+        if row.count_shared and spans:
+            spans[-1].append(row)
+        elif not row.count_shared:
+            spans.append([row])
+    return spans
+
+
+def _find_count_unit(
+    row: _Row, complexes: set[str | None], recruit_units: Sequence[RecruitUnit]
+) -> RecruitUnit | None:
+    """표 행의 모집단위. 단지명으로 하나를 찾고, 표 단지가 하나이고 모집단위도 하나면 그것이다."""
+    if row.complex_name is not None:
+        found = [u for u in recruit_units if _is_same_complex(row.complex_name, _normalize(u.name))]
+        if len(found) == 1:
+            return found[0]
+    if len(complexes) == 1 and len(recruit_units) == 1:
+        return recruit_units[0]
+    return None
 
 
 def _find_target_label(target: str) -> str:
@@ -321,6 +417,11 @@ def _read_table(parts: list[tuple[str, list[GridRow]]]) -> list[_Row]:
     # 칸 수가 머리글과 달라도 면적 칸보다 왼쪽 칸은 어긋나지 않는다(머리글이 뭉개진 표, 496)
     left_of_area = by_sum and max(type_columns + complex_columns[:1]) < area_heads[0]
     has_head = any(r.is_head for r in grid)
+    count_labels = [labels[i] for i in count_columns]
+    stated = [m for label in count_labels for m in [_STATED_TOTAL.search(label)] if m]
+    stated_total = None
+    if len(count_labels) == 1 and stated:
+        stated_total = int(stated[0].group(1).replace(",", ""))
     rows: list[_Row] = []
     first_seen = False
     complex_name: str | None = None
@@ -365,6 +466,12 @@ def _read_table(parts: list[tuple[str, list[GridRow]]]) -> list[_Row]:
                 recruit=_read_count(cells, grid_row.owns, recruit_columns[:1])
                 if aligned and recruit_columns
                 else None,
+                table_id=parts[0][0],
+                count_shared=aligned
+                and bool(count_columns)
+                and not any(grid_row.owns[i] for i in count_columns),
+                waitlist=any(_WAITLIST_LABEL in label for label in count_labels),
+                stated_total=stated_total,
             )
         )
     return rows
