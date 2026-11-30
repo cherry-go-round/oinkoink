@@ -157,14 +157,19 @@ class _DataConverter:
         unit_id = self.find_unit(key, allocation.recruit_unit_key)
         house_type = allocation.house_type.strip() or WHOLE_HOUSE_TYPE
         track = _normalize_track(allocation.apply_track_label)
+        units = self.parse_int(key, allocation.units, "units")
+        waitlist = self.parse_int(key, allocation.waitlist_units, "waitlist_units")
+        # 예비입주자만 모집하면 공급 호수도 모집 예비자 수다. 비우거나 0이면 예비 호수를 쓴다(879)
+        if not units and waitlist:
+            units = waitlist
         values = {
             "supply_allocation_id": allocation_id,
             "notice_version_id": self.notice_version_id,
             "recruit_unit_id": unit_id,
             "house_type": house_type,
             "apply_track_id": PENDING_TRACK_ID,
-            "units": self.parse_int(key, allocation.units, "units"),
-            "waitlist_units": self.parse_int(key, allocation.waitlist_units, "waitlist_units"),
+            "units": units,
+            "waitlist_units": waitlist,
             "evidence_clause_ids": self.filter_evidence(key, allocation.evidence_clause_ids),
             "natural_key": f"{self.unit_keys.get(unit_id or '', '-')}|{house_type}|{track}",
         }
