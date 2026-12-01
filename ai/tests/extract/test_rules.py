@@ -12,7 +12,11 @@ from oinkoink_ai.core.errors import ExternalServiceError
 from oinkoink_ai.extract import build_bundles, create_extract_client, extract_rules
 from oinkoink_ai.extract.convert import ObjectFailure
 from oinkoink_ai.extract.llm_models import LLMExtraction, LLMRule
-from oinkoink_ai.extract.prompts import PROMPT_VERSION, build_system_prompt
+from oinkoink_ai.extract.prompts import (
+    PROMPT_VERSION,
+    build_data_system_prompt,
+    build_system_prompt,
+)
 from oinkoink_ai.schema.codes import FailureReason, ValidationStatus
 
 NV = "NV-TEST-1"
@@ -551,4 +555,47 @@ def test_data_prompt_splits_conversion_endpoints() -> None:
 
     assert 'conversion_decrease_end "4080000/139170"' in system
     assert "증감액(+5,000,000, -17,000,000)이 아니라 전환한 뒤의 금액을 씁니다" in system
-    assert PROMPT_VERSION == "754-v2"
+
+
+def test_prompts_carry_860_examples() -> None:
+    """860-v1: 우선배정은 선정방식 PRIORITY, 기계약자 신청 불가는 결격 칸 규칙이다."""
+    from oinkoink_ai.extract.prompts import build_selection_system_prompt
+
+    selection = build_selection_system_prompt()
+
+    assert '"priority_ratio": 30' in selection and "잔여물량에서 재경쟁" in selection
+    assert "기계약자 및 그 세대원" in build_system_prompt()
+    assert "is_currently_public_rental_tenant == true, CANNOT_APPLY" in build_system_prompt()
+
+
+def test_prompt_keeps_adult_rule_off_exempt_tiers() -> None:
+    """872-v1: 성년 요건에서 뺀 계층(대학생·청년 등) 경로에는 성년 규칙을 만들지 않는다."""
+    assert (
+        "그 계층 경로에는 성년 규칙을 만들지 않고 나머지 경로에만 둡니다" in build_system_prompt()
+    )
+
+
+def test_prompt_keeps_whole_household_income_and_homeless_relax() -> None:
+    """874-v1: 세대 전원 합산이면 세대원 갈래를 빼고, 무주택 완화는 자리표시 대안으로."""
+    prompt = build_system_prompt()
+
+    assert "세대원 본인 기준을 따로 적지 않으면 갈래를 만들지 않고" in prompt
+    assert "엄격한 무주택 규칙을 따로 두지 않습니다" in prompt
+
+
+def test_prompt_reads_resident_registration_as_active() -> None:
+    """876-v1: 주민등록 칸 뜻은 「주민등록 유지」라 말소·거주불명 금지는 == false 로 쓴다."""
+    prompt = build_system_prompt()
+
+    assert "주민등록 유지(예·아니오). 말소·거주불명이 아니면 예" in prompt
+    assert "주민등록 말소·거주불명 여부" not in prompt
+
+
+def test_data_prompt_keeps_built_counts_out_of_units() -> None:
+    """878-v1: 건설호수·공가 호수는 units 가 아니고, 예비입주자만 모집하면 units 도 예비자 수다."""
+    prompt = build_data_system_prompt()
+
+    assert PROMPT_VERSION == "878-v1"
+    assert "건설호수·세대수·현재 공가 호수 칸은 units 가 아닙니다" in prompt
+    assert "예비입주자만 모집하면 units·waitlist_units 모두 모집 예비자 수입니다" in prompt
+    assert "단지 구성 문장" in prompt

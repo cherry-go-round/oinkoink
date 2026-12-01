@@ -85,6 +85,20 @@ any(본인, 배우자 칸)(청년전세 B03·정선 B12·SH B22가 통째로 UNS
 전환한 뒤의 금액(LH 행복주택 표의 증액·감액 끝점이 한 칸에 섞여 A18 보증금 전환이 RULE_INCOMPLETE, 화성동탄2 A4-1).
 754-v2: 끝점을 "보증금/월임대료" 문자열 두 칸(conversion_increase_end·conversion_decrease_end)으로 받음(네 칸이면 GMS가
 grammar가 크다고 거절, HTTP 400).
+860-v1: 같은 공고 안 중복 신청 금지(「1세대 1주택, 중복 신청 시 전부 무효」)를 새 중복 제한 코드 SAME_NOTICE_ONCE로,
+「공고 N건 중 1건만 신청」을 SAME_NOTICE_DATE·region_scope로, 동일유형 예비 중복선정 불가를 RESERVE_REPLACED로 냄.
+「2세 미만 자녀 30% 우선배정」을 선정방식 PRIORITY·priority_ratio로, 「신청단지 기계약자 신청 불가」를 결격 칸
+is_currently_public_rental_tenant 규칙으로 냄(11/17 국민임대·10년 공공임대 원문 대조에서 빠진 77개 중 32개).
+872-v1: 「단, 대학생·청년·예비신혼부부·한부모가족은 성년자가 아닌 경우에도 신청 가능」이면 그 계층 경로에는 성년 규칙을
+만들지 않음(행복주택 13건에서 그 계층·공통에 성년 규칙이 붙어 미성년 대학생 등이 지원 불가). 공고 마무리 후처리도 함께 맞춘다.
+874-v1: 원문이 세대구성원 전원 합산뿐이면 세대주·세대원 소득 갈래를 만들지 않음(국민임대 13건에 세대원 본인 갈래가 붙음).
+무주택 요건 완화(소형·저가주택 무주택 간주 등)는 무주택 규칙 하나의 any 대안 자리표시로 씀(양산 21094 등 11건이 엄격한
+무주택 규칙만 있어 소형·저가주택 소유자가 지원 불가). 공고 마무리 후처리도 함께 맞춘다.
+876-v1: is_resident_registration_active 뜻을 「주민등록 유지(말소·거주불명이 아니면 예)」로 씀. 카탈로그 이름
+「주민등록 말소·거주불명 여부」가 「예 = 말소」로 읽혀 말소 금지를 == true 로 뒤집어 냄(공개 10개 중 8개).
+공고 마무리 후처리도 함께 맞춘다.
+878-v1: 공급 배정 units 는 이번 공급(모집) 호수. 건설호수·세대수·현재 공가 호수 칸은 쓰지 않고, 예비입주자만
+모집하면 units·waitlist_units 모두 모집 예비자 수. 단지 구성 문장은 배정이 아님(안성공도 843 1,039호 등 20건). 공고 마무리 후처리도 함께 맞춘다.
 """
 
 import json
@@ -110,7 +124,7 @@ from oinkoink_ai.extract.llm_models import (
     list_code_values,
 )
 
-PROMPT_VERSION = "754-v2"
+PROMPT_VERSION = "878-v1"
 
 # 조건이 보는 사실. 순위·단계는 붙이지 않는다(P6b가 natural_key로 같은 규칙을 찾는다)
 TOPIC_CODES = (
@@ -148,6 +162,8 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   참조 표에 여러 계층(대학생·청년·신혼부부·고령자 등)이 같이 있으면 이 묶음 제목의 계층 것만 씁니다.
 - 규칙은 "condition_json 이 참이면 effect_kind 가 일어난다"로 읽힙니다. 자격 요건은 요건을 갖춘 상태를 조건으로 쓰고 effect_kind="ELIGIBLE" 입니다
   (예: 무주택 요건 → 조건 owns_house == false, ELIGIBLE). CANNOT_APPLY·VOID 는 원문이 "~하면 신청 불가·무효"라고 할 때만, 그 금지 상태를 조건으로 씁니다.
+  원문이 무주택 요건을 완화하면(예: "소형·저가주택은 무주택으로 간주", "해당지역에 주택이 없으면 허용") 무주택 규칙 하나를
+  {"any": [전원 무주택 조건, {"cmp": "==", "left": {"user": "NO_COLUMN|<완화 원문 짧게>"}, "right": {"const": true}}]} 로 씁니다. 엄격한 무주택 규칙을 따로 두지 않습니다(소형·저가주택 소유자가 지원 불가가 됩니다).
 - 조건 하나가 규칙 하나입니다. 순위(1·2·3순위)는 별도 신청 경로로 만들지 않고 scope_unit_kind="RANK", scope_unit_value="1" 처럼 적습니다.
   순위가 있으면 effect_kind="ASSIGN_RANK", effect_value="1" 입니다. 원문에 순위가 없으면 순위 규칙을 만들지 않습니다.
 - 순위 규칙만은 순위 대안 하나가 규칙 하나입니다. 같은 순위의 순위 부여 규칙끼리는 "그중 하나만 맞으면 그 순위"로 읽히기 때문입니다.
@@ -176,6 +192,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   갈래마다 신청할 수 있는 지역을 정한 단서(예: "대학생은 본인의 대학 소재 지역 및 연접 시·군으로만 신청 가능")는 자격 대안이 아닙니다. 대안 조건에 넣지 않고 그 갈래의 금지 규칙(다른 지역으로 신청하면 CANNOT_APPLY)으로 따로 두며, 맞는 칸이 없으면 그 규칙만 method="UNSUPPORTED" 입니다. 통과 조건(ELIGIBLE)으로 두지 않습니다. 그러면 다른 갈래 신청자까지 확인 필요가 됩니다.
   성년 요건의 미성년 예외만은 미등록으로 두지 않습니다. 조건식 {"any": [{"cmp": ">=", "left": {"date_diff": {"from": {"user": "birth_date"}, "to": 기준일, "unit": "years"}}, "right": {"const": 19, "unit": "years"}}, {"all": [is_household_head == true, {"in": {"user": "minor_head_exception_type"}, "set": [원문에 있는 유형]}]}]} 와 certainty="CONFIRMED", topic_code="OTHER_ADULT" 로 씁니다.
   유형은 원문에 있는 것만 넣습니다: 자녀가 있는 (미성년) 세대주 → "HAS_CHILD", 직계존속의 사망·실종·행방불명 등으로 형제자매를 부양하는 미성년 세대주 → "SUPPORTS_SIBLINGS", 외국인 부모와 미성년 자녀(내국인) 세대주로 된 한부모가족 → "FOREIGN_PARENT_SINGLE_PARENT". 「자녀·형제자매가 같은 세대별 주민등록표에 등재」 단서는 유형 뜻에 들어 있으므로 unextracted 에 적지 않습니다.
+  원문이 「단, 대학생, 청년, 예비신혼부부, 한부모가족은 성년자가 아닌 경우에도 신청 가능」처럼 계층을 성년 요건에서 빼면, 그 계층 경로에는 성년 규칙을 만들지 않고 나머지 경로에만 둡니다.
 - 가점은 effect_kind="ADD_POINTS", 감점은 "SUBTRACT_POINTS" 이고 effect_value 는 점수입니다. 원문에 배점이 없으면 점수를 만들지 않습니다.
   배점 항목마다(가·나·다 단계마다) 규칙을 하나씩 만들고, 그 배점이 걸리는 순위가 원문에 있으면 scope_unit 으로 적습니다. stage 는 "SELECT" 입니다.
 - apply_track_label 에는 입력 끝 "이 공고의 신청 경로" 목록의 경로 키를 씁니다. 모든 경로에 같은 조건이면 "" 입니다.
@@ -249,6 +266,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   원문이 세대주·세대원에 따라 기준 대상을 나누면(예: "해당 세대의(주택공급신청자가 세대원인 경우 신청자 본인 기준) 월평균소득") 갈래를 빠뜨리지 않고 any 로 나눕니다.
   {"any": [{"all": [is_household_head == true, 세대범위 합산 <= 기준]}, {"all": [is_household_head == false, 본인 값(applicant_monthly_income 등) <= 기준]}]}. 세대원 갈래를 빼면 같은 등본 부모 소득까지 더해져 세대원 신청자가 잘못 탈락합니다.
   세대원 갈래는 본인 기준이라 기준표의 가구원수 키도 {"const": 1} 입니다(세대범위 household_size 를 쓰지 않습니다). 출생자녀 수 등 다른 축 키는 그대로 둡니다.
+  원문이 「세대구성원 전원」 합산만 적고 세대원 본인 기준을 따로 적지 않으면 갈래를 만들지 않고 세대범위 합산 비교 하나로 씁니다(국민임대 소득 기준 등).
 - 출생자녀 수에 따른 소득·자산 가산(예: "2023년 3월 28일 이후 출생자녀(태아 포함) 1명 10%p, 2명 이상 20%p")은 출생자녀 세대범위를 따로 둡니다.
   members 는 CHILD 하나이고 구성원 조건은 {"member": "birth_date"} >= 기준일(const "YYYY-MM-DD") 입니다. 원문이 등본을 한정하면 같은 등본 조건도 all 로 넣습니다. 태아는 출산 예정일이 기준일 뒤라 따로 넣지 않습니다.
   소득·자산 기준표는 가구원 수 축과 출생자녀 수 축을 함께 둔 lookup_tables 로 만들고, 출생자녀 수 축 키는 {"agg": "count", "member": "birth_date", "scope": 출생자녀 세대범위} 입니다.
@@ -272,7 +290,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
   대상이 다른 규칙(1순위와 2순위, 신혼부부와 예비신혼부부, 신청자 본인과 배우자)은 충돌이 아닙니다.
 - 컬럼 목록에 없는 사실이 필요하면 질문을 만들지 않고 컬럼도 새로 만들지 않습니다. method="UNSUPPORTED", certainty="NEEDS_REVIEW" 로 두고, 표현할 수 있는 부분이 없으면 condition_json 은 "" 입니다. self_check_question 은 항상 "" 입니다.
   배점 항목·자격 요건·금지는 표현할 칸이 없어도 unextracted 에만 적지 않고 이 UNSUPPORTED 규칙으로 남깁니다(화면 「확인 필요」에 나와야 합니다).
-  같은 공고 안의 "1세대 1주택 신청, 중복 신청 시 전부 무효"와 다른 공고와의 중복 제한은 규칙이 아닙니다. 지금처럼 unextracted 에 "중복 제한(230)"으로 적습니다.
+  같은 공고 안의 "1세대 1주택 신청, 중복 신청 시 전부 무효"와 다른 공고와의 중복 제한은 규칙이 아닙니다(중복 제한으로 따로 뽑습니다). unextracted 에 "중복 제한(230)"으로 적습니다.
   예: "⑤ 부모·자녀간 육아 지원세대(동일단지) 3점" → ADD_POINTS 3, method="UNSUPPORTED". 예: "배우자 세대분리는 중복입주로서 입주 불가"(배우자가 이미 임차인인 경우) → CANNOT_APPLY, method="UNSUPPORTED".
   UNSUPPORTED 규칙의 condition_json 은 원문 요건의 모양(all·any) 그대로 쓰고, 컬럼이 없는 요건 하나하나를 그 자리에 {"cmp": "==", "left": {"user": "NO_COLUMN|<원문 요건 짧게>"}, "right": {"const": true}} 로 둡니다. 표현되는 요건만 남기고 빠진 요건을 지우지 않습니다. 엔진은 NO_COLUMN 을 모르는 값으로 읽어, all 은 아는 요건이 하나라도 안 맞으면 해당 없음, any 는 확인 필요로 봅니다.
   예: "65세 이상 직계존속(배우자의 직계존속 포함)을 같은 등본에서 부양하는 자로서 수급자 선정기준의 소득인정액 이하" → ASSIGN_RANK, method="UNSUPPORTED", 조건 {"all": [{"quantify": "any", "scope": 직계존속 세대범위, "where": 나이 >= 65}, {"cmp": "==", "left": {"user": "NO_COLUMN|수급자 선정기준 소득인정액 이하"}, "right": {"const": true}}]}.
@@ -300,6 +318,7 @@ _SYSTEM_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고
 - 다른 신청·선정·계약 상태와 대조하는 중복신청 제한(예: "서류제출 완료 시 동일 유형 타 공고 신청 불가", "예비자 지위 유지 중 신청 불가")은
   규칙으로 뽑지 않고 unextracted 에 "[조항 id] … — 중복 제한(230)" 으로 적습니다. 괄호 속 "선정자는 계약 후 / 예비자 지위 종료 후"도 별도 제한입니다.
   다만 과거 계약·당첨 사실 자체가 신청 자격이면(예: "공공임대 계약 중인 자 신청 불가") 규칙입니다.
+  예: "신청단지 기계약자 및 그 세대원은 청약신청·계약체결 불가", "청년 매입임대주택 기계약자는 동일한 지자체 모집에 중복신청 불가" → 결격 칸 조건 is_currently_public_rental_tenant == true, CANNOT_APPLY. 결격 칸이라 엔진이 「직접 확인할 사항」으로 보여 줍니다.
 - 신청 방법·일정·서류·임대조건·선정 순서(순위 → 가점 → 추첨)·예비자 유지기간 같은 데이터·절차는 규칙이 아닙니다.
   unextracted 에 "… — 데이터" 로 적습니다(선정방식·데이터는 따로 뽑습니다).
 - topic_code 는 조건이 보는 사실이고 아래 값 중 하나입니다: {topic_codes}
@@ -350,6 +369,9 @@ _DATA_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공고�
   단지형은 unit_kind="COMPLEX", 주택군은 "HOUSE_GROUP", 지역은 "REGION" 입니다. sido·sigungu 는 원문에 있을 때만 씁니다(예: "서울특별시", "강남구").
 - supply_allocations: 모집단위·주택형·신청 경로마다 공급 호수입니다. 여러 경로가 나눠 쓰는 호수는 apply_track_label="" 입니다.
   공급 호수가 문장으로만 나와도 냅니다(예: "총 23호" → units "23"). 주택형을 나누지 않으면 house_type="" 입니다.
+  units 는 이번에 공급(모집)하는 호수입니다. 건설호수·세대수·현재 공가 호수 칸은 units 가 아닙니다.
+  예비입주자만 모집하면 units·waitlist_units 모두 모집 예비자 수입니다(예: "건설호수 470 | 예비자 모집호수 60" → units "60", waitlist_units "60").
+  단지 구성 문장(예: "국민임대 755세대, 영구임대 502세대")은 배정이 아니므로 내지 않습니다.
 - rent_conditions: 임대보증금·월임대료 등 임대조건 한 줄입니다. 모집단위·주택형마다 다르면 그만큼 냅니다.
   attach_kind 는 붙는 곳입니다. 주택형마다면 "HOUSE_TYPE"(recruit_unit_key·house_type 필수), 모집단위마다면 "RECRUIT_UNIT", 공고 전체면 "NOTICE" 입니다.
   순위·소득 유무처럼 조건마다 금액이 다르면 applies_if_key 로 가릅니다(예: "RANK=1", "RANK=2,3", "INCOME=PRESENT"). 늘 적용이면 "ALL" 입니다.
@@ -419,6 +441,9 @@ _SELECTION_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공
   원문이 유지기간을 따로 두지 않거나 영구라고 하면("예비입주자 자격 유효기간은 별도로 없으나", "유효기간은 영구") {"waitlist_validity": {"no_limit": true}} 입니다. 기간이 원문에 없으면 칸을 넣지 않습니다.
   우선공급 미달 물량이 일반공급으로 넘어가면 shortfall_transfer, 우선공급 탈락자가 일반공급 신청자로 넘어가면 rejected_transfer 에 원문 문장을 씁니다. 해당하는 우선공급 경로의 선정방식마다 적습니다.
   계층끼리 모집호수를 바꾸는 말은 경로 전환이 아니므로 쓰지 않습니다.
+- 같은 경로 안에서 조건이 있는 사람에게 모집호수의 일정 비율을 먼저 배정하면(우선배정) steps 맨 앞에 PRIORITY 를 두고 priority_ratio 에 비율을 씁니다. 탈락자가 남은 물량에서 다시 경쟁하면 rejected_transfer 에 원문을 씁니다.
+  예: "공고일 현재 2세 미만 자녀(태아 포함)가 있는 자에게 모집호수의 30% 범위 내 우선배정, 탈락 시 잔여물량에서 재경쟁"(그 뒤 순위·배점으로 선정) → steps ["PRIORITY", "RANK", "POINTS"], detail_json {"priority_ratio": 30, "rejected_transfer": "탈락 시 잔여물량에서 재경쟁"}.
+  우선배정이 모든 경로에 같으면 경로마다 선정방식에 넣습니다. 원문이 빼는 주택(예: "주거약자용 주택 미적용")의 경로에는 넣지 않습니다.
 - 원문에 없는 숫자·순서를 만들지 않습니다. evidence_clause_ids 에는 근거 조항 id 를 입력에 나온 그대로 넣습니다.
 
 코드값 칸은 아래 값 중 하나만 씁니다.
@@ -525,15 +550,21 @@ _DUPLICATE_TEMPLATE = """당신은 한국 공공임대주택 입주자 모집공
 입력은 공고문과 첨부에서 중복에 관한 말이 나온 조항만 모은 것입니다. 각 줄 앞의 [C-…] 가 조항 id 입니다.
 
 - 신청자의 다른 신청·선정·계약 상태와 대조해야 하는 제한 조항 하나가 duplicate_restrictions 하나입니다. 한 문장에 제한이 둘이면 restriction_codes 에 함께 적습니다.
-- 다음은 내지 않습니다. 대조할 다른 신청이 없기 때문입니다.
-  같은 공고 안에서 두 번 신청하면 무효("1인 1주택", "중복 신청 시 전부 무효"), 같은 세대의 2인 신청, 지역·순위 중복 신청, 동의서의 "중복입주 확인" 문구, 주택 소유 요건.
+- 다음은 내지 않습니다. 동의서의 "중복입주 확인" 문구, 주택 소유 요건, 기계약자·현재 임차인의 신청 불가(자격 규칙으로 따로 뽑습니다).
 - restriction_codes 의 뜻:
   DOC_SUBMITTED 서류를 제출하면 일정 시점까지 같은 유형의 다른 공고에 신청할 수 없음.
   RESERVE_HOLD 예비입주자 지위나 선정 상태를 유지하는 동안 다른 공고에 신청할 수 없음.
-  SAME_NOTICE_DATE 모집공고일이 같은 같은 유형 주택에 함께 신청할 수 없음.
+  SAME_NOTICE_DATE 모집공고일이 같은 같은 유형 주택에 함께 신청할 수 없음. 원문이 여러 공고를 묶어 그중 하나만 신청하게 해도 이 코드입니다.
   RESERVE_REPLACED 새 공고의 예비입주자로 선정되면 이전 공고의 예비 지위가 대체·소멸함.
   MOVE_IN_CLEAR 임대주택에 입주하면 다른 대기자·예비자 명부에서 빠짐.
-- compare_basis 는 무엇을 같은 것으로 보는지입니다. 같은 상품(예: 청년 매입임대)이면 SAME_PRODUCT, 같은 법정 유형(예: 국민임대 전체)이면 SAME_LEGAL_TYPE, 모집공고일까지 같은 상품이면 SAME_NOTICE_DATE_PRODUCT 입니다.
+  SAME_NOTICE_ONCE 이 공고 안에서 세대당 한 번(한 주택·한 주택형·한 공급형)만 신청할 수 있고, 두 번 이상 신청하면 전부 무효·부적격임.
+- 같은 공고 안의 중복 신청 금지는 SAME_NOTICE_ONCE 하나로 냅니다. 주택형·공급형·지역·순위 중복과 같은 세대 2인 신청을 한 문장이 함께 말해도 하나입니다.
+  예: "본 공고 모집대상 주택에 1세대 1주택 신청 원칙, 중복 신청하면 전부 무효" → restriction_codes ["SAME_NOTICE_ONCE"], compare_basis "SAME_PRODUCT", same_type_source_text "본 공고 모집대상 주택", release_events [].
+  예: "1세대 내 세대주 및 세대구성원에 한하여 1개의 신청형별만 신청 가능, 중복 신청 시 전부 무효" → SAME_NOTICE_ONCE 하나. 예외(부부 동시 청약 허용, 세대주가 아닌 청년은 각각 신청 가능)는 same_type_source_text 에 원문으로 붙입니다.
+- 다른 공고와의 중복 금지는 기존 코드로 냅니다.
+  예: "증평군 내 모집공고 2건 중 1건에 한해 신청, 공고 간 중복신청 불가" → restriction_codes ["SAME_NOTICE_DATE"], compare_basis "SAME_NOTICE_DATE_PRODUCT", same_type_source_text "증평군 내 모집공고 2건", region_scope "증평군". 같은 조항이 공고 안 중복도 말하면 SAME_NOTICE_ONCE 를 따로 하나 더 냅니다.
+  예: "동일유형 공공임대주택 예비입주자로 중복선정되지 않음(종전 지위 자동탈락)" → restriction_codes ["RESERVE_REPLACED"], compare_basis "SAME_LEGAL_TYPE", same_type_source_text "동일유형 공공임대주택".
+- compare_basis 는 무엇을 같은 것으로 보는지입니다. 같은 상품(예: 청년 매입임대)이면 SAME_PRODUCT, 같은 법정 유형(예: 국민임대 전체)이면 SAME_LEGAL_TYPE, 모집공고일까지 같은 상품이면 SAME_NOTICE_DATE_PRODUCT 입니다. SAME_NOTICE_ONCE 는 SAME_PRODUCT 입니다.
 - same_type_source_text 에는 비교 범위 원문을 그대로 적습니다. 상품을 나열하면 나열까지 적습니다.
 - release_events 는 제한이 풀리는 시점을 코드별로 적습니다. 예비자 순번 발표 후면 WINNER_ANNOUNCE, 서류제출 기간 종료 후면 DOC_SUBMIT_END, 계약 후면 CONTRACT, 예비자 지위 종료 후면 WAITLIST_END 입니다. 둘 중 하나가 되면 풀리면 둘 다 적습니다. 원문에 없으면 [] 입니다.
   예: "서류 제출 시 예비입주자 순번 발표시까지 동일유형 타 공고 신청 불가(선정자는 계약 후 / 예비자 지위 종료 후 신청 가능)" → restriction_codes ["DOC_SUBMITTED", "RESERVE_HOLD"], release_events [{"restriction_code": "DOC_SUBMITTED", "event": "WINNER_ANNOUNCE"}, {"restriction_code": "RESERVE_HOLD", "event": "CONTRACT"}, {"restriction_code": "RESERVE_HOLD", "event": "WAITLIST_END"}].

@@ -49,6 +49,15 @@ _UNKNOWN_ALTERNATIVE_COLUMNS = {
         "배우자 청약통장 보유(예·아니오). 묻지 않는 칸이라 본인 칸과 any 로만 씀"
     ),
 }
+# 카탈로그 이름이 키와 반대로 읽히는 칸. 지시에만 뜻을 덮어쓴다(카탈로그 이름은 직접 확인
+# 안내에 그대로 쓴다). 「주민등록 말소·거주불명 여부」는 「예 = 말소」로 읽혀 말소 금지를
+# == true 로 뒤집어 냈다(S15P31A303-876)
+_MEANING_OVERRIDES = {
+    "is_resident_registration_active": (
+        "주민등록 유지(예·아니오). 말소·거주불명이 아니면 예. "
+        "말소·거주불명이면 신청 불가는 == false"
+    ),
+}
 _TYPE_LABELS = {ValueType.DATE: "날짜", ValueType.LONG: "원", ValueType.BOOL: "예·아니오"}
 
 
@@ -85,7 +94,7 @@ _USER_CATALOG_COLUMNS = tuple(c for c in _CATALOG_COLUMNS if _is_user_column(c))
 
 # 이름 → 뜻. 값 목록이 있는 컬럼은 뜻에 대문자 코드로 적는다
 USER_COLUMNS: dict[str, str] = (
-    {c.key: _describe_column(c) for c in _USER_CATALOG_COLUMNS}
+    {c.key: _MEANING_OVERRIDES.get(c.key) or _describe_column(c) for c in _USER_CATALOG_COLUMNS}
     | {"recipient_benefit_types": f"본인 수급 급여 목록({'·'.join(_BENEFIT_OPTIONS)})"}
     | _UNKNOWN_ALTERNATIVE_COLUMNS
 )

@@ -35,22 +35,29 @@ def jeju_sample() -> dict:
     return use_test_fields(copy.deepcopy(load_json(SAMPLE_DIR / "jeju-youth-purchase.json")))
 
 
-# 카탈로그에는 사람별 장애·부모 수급 칸이 없어 이 조건은 판정 불가가 된다(-414 D1-2). 가점·서류
-# 동작을 보는 이 테스트는 본인 장애를 카탈로그 칸 `is_severely_disabled_employment_act`(중증장애인
-# 확인)로, 세대원 칸은 시험용 이름으로 바꾼다. 카탈로그에 없는 본인 칸은 확인 필요라(-392) 본인 칸은
-# 카탈로그 키여야 한다. 옛 칸(`alive` 등)을 읽는 세대범위 구성원 조건은 뺀다(부모는 늘 세대에 든다)
-TEST_USER_FIELDS = {"is_disabled": "is_severely_disabled_employment_act"}
+# 카탈로그에는 사람별 장애·부모 수급 칸이 없어 샘플의 세대원 칸은 판정 불가(`UNSUPPORTED|`)다
+# (-414 D1-2). 가점·서류 동작을 보는 이 테스트는 본인 장애(`registered_disabled_relations`에 SELF)를
+# 카탈로그 칸 `is_severely_disabled_employment_act`(중증장애인 확인)로, 세대원 칸은 시험용 이름으로
+# 바꾼다. 카탈로그에 없는 본인 칸은 확인 필요라(-392) 본인 칸은 카탈로그 키여야 한다. 판정 불가 칸
+# (`alive` 등)을 읽는 세대범위 구성원 조건은 뺀다(부모는 늘 세대에 든다)
+SELF_DISABLED = {"contains": {"user": "registered_disabled_relations"}, "any_of": ["SELF"]}
+TEST_SELF_DISABLED = {
+    "cmp": "==",
+    "left": {"user": "is_severely_disabled_employment_act"},
+    "right": {"const": True},
+}
 TEST_MEMBER_FIELDS = {
-    "is_disabled": "test_is_disabled",
-    "is_basic_livelihood": "test_is_basic_livelihood",
+    "UNSUPPORTED|is_disabled": "test_is_disabled",
+    "UNSUPPORTED|is_basic_livelihood": "test_is_basic_livelihood",
 }
 
 
 def use_test_fields(sample: dict) -> dict:
     def walk(node: Any) -> None:
         if isinstance(node, dict):
-            if node.get("user") in TEST_USER_FIELDS:
-                node["user"] = TEST_USER_FIELDS[node["user"]]
+            if node == SELF_DISABLED:
+                node.clear()
+                node.update(copy.deepcopy(TEST_SELF_DISABLED))
             if node.get("member") in TEST_MEMBER_FIELDS:
                 node["member"] = TEST_MEMBER_FIELDS[node["member"]]
             for value in node.values():

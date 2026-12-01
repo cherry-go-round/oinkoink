@@ -52,7 +52,8 @@ _SIDO_NAMES: dict[str, tuple[str, ...]] = {
     "경상남도": ("경남",),
     "제주특별자치도": ("제주", "제주도"),
 }
-_SIDO = {name: full for full, names in _SIDO_NAMES.items() for name in (full, *names)}
+# 원문 시·도 이름(줄임 포함) → 정식 이름. 모집권역 후처리(870)도 쓴다
+SIDO_FULL_NAMES = {name: full for full, names in _SIDO_NAMES.items() for name in (full, *names)}
 _SPACE = re.compile(r"\s+")
 _COMPLEX_LABEL = re.compile(r"단지명|^단지$|공급단지")
 _PLACE_LABEL = re.compile(r"위치|소재지|주소")
@@ -133,7 +134,9 @@ def _find_one_place(
 ) -> _Place | None:
     found = {(p.sido, p.sigungu) for p in places}
     if len(found) != 1:
-        result.marks.append(f"P6b 지역 여럿({source}): {unit.recruit_unit_id} {sorted(found)}")
+        # 시·군·구가 빈 후보와 있는 후보가 섞이면 None과 글자를 비교하지 못한다(858)
+        ordered = sorted(found, key=lambda place: (place[0], place[1] or ""))
+        result.marks.append(f"P6b 지역 여럿({source}): {unit.recruit_unit_id} {ordered}")
         return None
     return places[0]
 
@@ -149,7 +152,7 @@ def _find_sido(
     for source in sources:
         for clause in source.clauses:
             for match in pattern.finditer(clause.text):
-                full = _SIDO.get(match.group(1))
+                full = SIDO_FULL_NAMES.get(match.group(1))
                 if full is not None:
                     found.setdefault(full, clause.clause_id)
     if len(found) != 1:
@@ -162,7 +165,9 @@ def _find_sido(
 
 def _set_place(unit: RecruitUnit, found: _Found, result: UnitLocations) -> RecruitUnit:
     place = found.place
-    same_sido = not unit.sido or _SIDO.get(unit.sido.strip(), unit.sido.strip()) == place.sido
+    same_sido = (
+        not unit.sido or SIDO_FULL_NAMES.get(unit.sido.strip(), unit.sido.strip()) == place.sido
+    )
     same_sigungu = (
         not unit.sigungu
         or not place.sigungu
@@ -184,7 +189,7 @@ def _set_place(unit: RecruitUnit, found: _Found, result: UnitLocations) -> Recru
         )
     if unit.sido and unit.sigungu and same_sido and same_sigungu:
         return unit  # 원문과 같다
-    if unit.sido and _SIDO.get(unit.sido.strip(), unit.sido.strip()) != place.sido:
+    if unit.sido and SIDO_FULL_NAMES.get(unit.sido.strip(), unit.sido.strip()) != place.sido:
         result.marks.append(f"P6b 시·도 다름: {unit.recruit_unit_id} {unit.sido} ≠ {place.sido}")
         return unit
     if unit.sigungu and place.sigungu and _normalize(unit.sigungu) != _normalize(place.sigungu):
@@ -274,10 +279,10 @@ def _read_vertical_table(clause_id: str, html: str) -> list[_Place]:
 def _read_address(text: str, clause_id: str) -> _Place | None:
     """「충남 공주시 관골2길 24-5」 → (충청남도, 공주시). 시·도로 시작하지 않으면 None."""
     words = text.split()
-    if not words or words[0] not in _SIDO:
+    if not words or words[0] not in SIDO_FULL_NAMES:
         return None
     sigungu = words[1] if len(words) > 1 and _SIGUNGU.fullmatch(words[1]) else None
-    return _Place(sido=_SIDO[words[0]], sigungu=sigungu, clause_id=clause_id)
+    return _Place(sido=SIDO_FULL_NAMES[words[0]], sigungu=sigungu, clause_id=clause_id)
 
 
 def _normalize(text: str) -> str:

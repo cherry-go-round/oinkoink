@@ -106,13 +106,26 @@ from oinkoink_ai.schema.result import ExtractionResult
 from oinkoink_ai.store.notice_store import SavedRevision
 from oinkoink_ai.store.object_store import RAW_EXTENSIONS, ObjectStore, build_raw_key
 from oinkoink_ai.validate import ClauseIndex, create_bundle_validator, validate_bundle_extraction
-from oinkoink_ai.validate.checks import create_data_validator, create_doc_validator
+from oinkoink_ai.validate.adult_exceptions import align_adult_exceptions
+from oinkoink_ai.validate.checks import (
+    create_data_validator,
+    create_doc_validator,
+    list_notice_totals,
+)
+from oinkoink_ai.validate.eligibility_rules import align_eligibility_rules
 from oinkoink_ai.validate.finalize import BundleValidation
 from oinkoink_ai.validate.gated_fields import align_gated_fields
 from oinkoink_ai.validate.house_types import align_house_types
-from oinkoink_ai.validate.notice_data import NoticeData, finish_notice_data
+from oinkoink_ai.validate.notice_data import (
+    NoticeData,
+    align_waitlist_allocations,
+    drop_whole_unit_allocations,
+    finish_notice_data,
+)
 from oinkoink_ai.validate.notice_docs import finish_notice_docs
 from oinkoink_ai.validate.notice_finish import NoticeValidation, validate_notice_extraction
+from oinkoink_ai.validate.points_duplicates import align_points_duplicates
+from oinkoink_ai.validate.recruit_region import align_recruit_regions
 from oinkoink_ai.worker.convert_pdf import PdfConverter, attach_converted_pdfs, with_converted_key
 from oinkoink_ai.worker.llm_batch import (
     BatchFill,
@@ -615,6 +628,16 @@ def _run(
     notice_data.supply_allocations = units.supply_allocations
     notice_data.rent_conditions = units.rent_conditions
     notice_data.marks += units.marks
+    # 단지 「전체」 줄과 호별 줄을 다른 묶음에서 겹쳐 배정했으면 「전체」 줄을 뺀다(864)
+    whole = drop_whole_unit_allocations(notice_data.supply_allocations, list_notice_totals(index))
+    notice_data.supply_allocations = whole.supply_allocations
+    notice_data.marks += whole.marks
+    # 예비입주자 모집 배정의 건설호수·공가 호수를 예비 호수로 바꾼다(878)
+    waitlist = align_waitlist_allocations(
+        notice_data.supply_allocations, {cid: c.text for cid, c in index.clauses.items()}
+    )
+    notice_data.supply_allocations = waitlist.supply_allocations
+    notice_data.marks += waitlist.marks
     # 주택형 칸 규칙의 상수를 공급 배정 이름으로 맞춘다(667)
     houses = align_house_types(finished.rules, notice_data.supply_allocations)
     finished.rules = houses.rules
@@ -652,6 +675,31 @@ def _run(
         notice_data.rent_conditions = lease_values.rent_conditions
         notice_data.marks += lease_values.marks
     all_clauses = [clause for _, r in parsed for clause in r.clauses]
+    house_build = build_houses(
+        sources,
+        notice_data.recruit_units,
+        source.supply_frame,
+        version_id,
+        rule_revision=source.rule_revision,
+    )
+    # 「거주하는 모집권역」 조건을 주택 주소의 권역 시·도 규칙으로 바꾼다.
+    # 서류가 규칙을 가리키기 전에 한다(870)
+    clause_texts = {c.clause_id: c.text for c in all_clauses}
+    regions = align_recruit_regions(finished.rules, house_build.houses, clause_texts)
+    finished.rules = regions.rules
+    notice_data.marks += regions.marks
+    # 성년 요건의 계층 예외·미성년 세대주 예외 유형을 원문대로 맞춘다(872)
+    adults = align_adult_exceptions(finished.rules, finished.apply_tracks, clause_texts)
+    finished.rules = adults.rules
+    notice_data.marks += adults.marks
+    # 같은 배점이 다른 항목 코드로 두 벌 붙으면 코드를 하나로 맞춘다(873)
+    dups = align_points_duplicates(finished.rules, finished.apply_tracks)
+    finished.rules = dups.rules
+    notice_data.marks += dups.marks
+    # 소득 갈래·무주택 완화·결격 누락을 원문대로 맞춘다(874)
+    eligibility = align_eligibility_rules(finished.rules, finished.apply_tracks, clause_texts)
+    finished.rules = eligibility.rules
+    notice_data.marks += eligibility.marks
     finish_notice_docs(
         doc_results,
         notice_data,
@@ -668,13 +716,6 @@ def _run(
     )
     notice_data.marks += pattern.marks
     clauses = relabel_clause_kinds(all_clauses, bundles)
-    house_build = build_houses(
-        sources,
-        notice_data.recruit_units,
-        source.supply_frame,
-        version_id,
-        rule_revision=source.rule_revision,
-    )
     house_rents = list_house_rents(sources, house_build.houses, prep.notice_date)
     notice_data.rent_conditions += house_rents.rent_conditions
     result = _build_result(

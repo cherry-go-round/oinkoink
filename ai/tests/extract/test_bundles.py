@@ -107,6 +107,44 @@ def test_prohibition_pattern_lifts_guide_bundle(make_clause, make_document) -> N
     assert (bundles[0].clause_kind, bundles[0].kind_basis) == (ClauseKind.CONDITION, "PROHIBITION")
 
 
+def test_facility_chapter_prohibition_stays_guide(make_clause, make_document) -> None:
+    """864 행복주택: 편의시설 안내 장의 「중복 신청 필요 없음」은 금지 문장이 아니다."""
+    text = (
+        "* 주거약자용 주택은 기본 장애인 편의증진시설이 설치되어 있습니다."
+        " (장애인 편의증진시설 중복 신청 필요 없음)"
+        " * 주거약자용 주택 편의시설은 주거약자용 주택 입주자만 신청 가능합니다."
+    )
+    facility = ["10. 편의시설 설치 안내", "■ 주거약자용 주택 편의시설 설치"]
+    other = ["12. 공통 유의사항"]
+    kept = build_bundles(
+        make_document([make_clause("C-aaaaaaaa-0001", text + "가" * 300, facility)])
+    )
+    lifted = build_bundles(
+        make_document([make_clause("C-aaaaaaaa-0001", text + "가" * 300, other)])
+    )
+
+    assert (kept[0].clause_kind, kept[0].kind_basis) == (ClauseKind.GUIDE, "TITLE_WORDS")
+    assert (lifted[0].clause_kind, lifted[0].kind_basis) == (ClauseKind.CONDITION, "PROHIBITION")
+
+
+def test_sale_conversion_criteria_chapter_stays_guide(make_clause, make_document) -> None:
+    """869 분양전환형 든든전세주택: 「6 분양전환 시 기준 등」의 소득·자산 기준은 입주자격이 아니다.
+    장 제목에 든 공고 제목(「분양전환형 든든전세」, 「(비분양전환)」)은 그대로 분류한다."""
+    text = (
+        "가구당 월평균 소득의 130% 이하, 자산기준 362,000,000원 이하. 신청할 수 없습니다."
+        + "가" * 300
+    )
+    criteria = ["6 분양전환 시 기준 등", "■ 분양전환 소득 및 자산 요건"]
+    kept = build_bundles(make_document([make_clause("C-aaaaaaaa-0001", text, criteria)]))
+    assert (kept[0].clause_kind, kept[0].kind_basis) == (ClauseKind.GUIDE, "SALE_CONVERSION")
+
+    chapters = ("분양전환형 든든전세(150호)", "경기남부 든든전세주택(비분양전환) 입주자 모집공고")
+    for chapter in chapters:
+        path = [chapter, "■ 입주자격"]
+        bundles = build_bundles(make_document([make_clause("C-aaaaaaaa-0001", text, path)]))
+        assert bundles[0].kind_basis != "SALE_CONVERSION", chapter
+
+
 def test_rank_definition_lifts_data_bundle(make_clause, make_document) -> None:
     """656: 일정 장 안의 순위 기준 표(GH 국민임대 p.4)는 조건 묶음이고, 일정만 있으면 데이터다."""
     rank = (

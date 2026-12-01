@@ -23,7 +23,6 @@ from fastapi import Depends
 
 from oinkoink_ai.core.config import Settings, get_settings
 from oinkoink_ai.judgment import NoticeBundle, NoticeHead
-from oinkoink_ai.judgment.legacy_fields import replace_legacy_rule_fields
 from oinkoink_ai.schema import SCHEMA_VERSION, ExtractionResult
 from oinkoink_ai.store.bundle_store import ExtractionCache, find_notice_bundle
 from oinkoink_ai.store.db import open_connection
@@ -63,12 +62,9 @@ class SampleBundleStore:
             schema_version=notice_version["schema_version"],
             apply_track_ids=tuple(t["apply_track_id"] for t in raw["apply_track"]),
         )
-        # 모르는 스키마 버전은 모델로 읽을 수 없다. 머리 정보만으로 걸러내기가 답한다(D17).
-        # 옛 칸 이름 샘플은 여기서 한 번 카탈로그 이름으로 바꾼다(-414 D1, -364)
+        # 모르는 스키마 버전은 모델로 읽을 수 없다. 머리 정보만으로 걸러내기가 답한다(D17)
         extraction = (
-            replace_legacy_rule_fields(ExtractionResult.model_validate(raw))
-            if head.schema_version == SCHEMA_VERSION
-            else None
+            ExtractionResult.model_validate(raw) if head.schema_version == SCHEMA_VERSION else None
         )
         return NoticeBundle(
             head=head,

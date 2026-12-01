@@ -18,6 +18,7 @@ import type { PdfViewerProps } from './PdfViewer';
  */
 export function PdfViewer({
   source,
+  cacheKey,
   pageIndex,
   highlight,
   isSpotlightOn,
@@ -41,13 +42,7 @@ export function PdfViewer({
 
   useEffect(() => {
     let isCancelled = false;
-    fetch(sourceUri)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`PDF를 받지 못했어요(${response.status})`);
-        }
-        return response.arrayBuffer();
-      })
+    readPdf(sourceUri, cacheKey)
       .then((data) => {
         if (!isCancelled) {
           setPdfData(data);
@@ -61,7 +56,7 @@ export function PdfViewer({
     return () => {
       isCancelled = true;
     };
-  }, [sourceUri, onError]);
+  }, [sourceUri, cacheKey, onError]);
 
   useEffect(() => {
     function handleMessage(event: MessageEvent) {
@@ -76,12 +71,16 @@ export function PdfViewer({
       } else if (viewerEvent?.type === 'page') {
         onPageChange?.(viewerEvent.pageIndex);
       } else if (viewerEvent?.type === 'error') {
+        // 받아 둔 바이트가 깨졌을 수 있어 다음에는 다시 받는다
+        if (cacheKey !== undefined) {
+          cachedPdfs.delete(cacheKey);
+        }
         onError?.(viewerEvent.message);
       }
     }
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [onLoad, onPageChange, onError]);
+  }, [onLoad, onPageChange, onError, cacheKey]);
 
   const sendCommand = useCallback((command: PdfViewerCommand) => {
     iframeRef.current?.contentWindow?.postMessage(createPdfViewerMessage(command), '*');
@@ -104,4 +103,28 @@ export function PdfViewer({
       style={{ flex: 1, width: '100%', border: 0, backgroundColor: colors.bgSubtle }}
     />
   );
+}
+
+// 최근에 연 PDF 바이트(파일 id → 바이트). 서명 URL이 열 때마다 달라 브라우저 캐시가 맞지 않아서다(866).
+// iframe에는 복사본이 가므로 여기 둔 바이트는 그대로 남는다.
+const MAX_CACHED_PDFS = 3;
+const cachedPdfs = new Map<string, ArrayBuffer>();
+
+async function readPdf(uri: string, cacheKey?: string): Promise<ArrayBuffer> {
+  const cached = cacheKey === undefined ? undefined : cachedPdfs.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+  const response = await fetch(uri);
+  if (!response.ok) {
+    throw new Error(`PDF를 받지 못했어요(${response.status})`);
+  }
+  const data = await response.arrayBuffer();
+  if (cacheKey !== undefined) {
+    cachedPdfs.set(cacheKey, data);
+    if (cachedPdfs.size > MAX_CACHED_PDFS) {
+      cachedPdfs.delete(cachedPdfs.keys().next().value!);
+    }
+  }
+  return data;
 }

@@ -78,6 +78,12 @@ PRODUCTS = {
     ),
     # 654: 개발 DB에 하나뿐인 GH 경기행복주택(24개 단지, 단지마다 1순위 지역이 다름)
     "gh-happy": ("GH|HAPPY|경기행복주택", "NV-GH-839-1", "GHH-"),
+    # 865: 분양전환형(대전·충남, 모집권역 제한 완화)과 비분양전환형(대구경북, 거주 모집권역 한정)
+    "lh-dd-jeonse-purchase": (
+        "LH|PURCHASE|든든전세주택",
+        ("NV-LH-2015122300021077-1", "NV-LH-2015122300020923-1"),
+        "LDP-",
+    ),
 }
 RESULTS = set(OverallResult.__args__)  # type: ignore[attr-defined]
 REASONS = set(ReasonCode.__args__)  # type: ignore[attr-defined]

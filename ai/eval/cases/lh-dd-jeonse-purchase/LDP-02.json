@@ -1,0 +1,77 @@
+{
+  "case_id": "LDP-02",
+  "product_key": "LH|PURCHASE|든든전세주택",
+  "notice_version_id": "NV-LH-2015122300021077-1",
+  "judge_date": "2026-11-23",
+  "title": "서울 거주 무주택 1인(31세) → 지원 가능(모집권역 제한 완화)",
+  "person": {
+    "profile_version": 1,
+    "facts": {
+      "birth_date": "1995-02-02",
+      "residence_sido": "서울특별시",
+      "residence_sigungu": "서울특별시 마포구",
+      "is_household_head": true,
+      "has_children": false,
+      "owns_house": false,
+      "applicant_monthly_income": 3500000,
+      "applicant_total_assets": 80000000,
+      "owns_car": false,
+      "applicant_car_value": 0,
+      "is_basic_livelihood_recipient": false,
+      "is_near_poor": false,
+      "is_single_parent_support_target": false,
+      "is_married_or_engaged": false,
+      "has_co_registered_members": false,
+      "welfare_qualifications": [],
+      "registered_disabled_relations": [],
+      "minor_head_exception_type": "NONE"
+    },
+    "unknown_fields": [],
+    "members": [],
+    "history": {
+      "state": "NONE"
+    },
+    "not_applicable_fields": [
+      "is_engaged"
+    ]
+  },
+  "expected": {
+    "notice": {
+      "result": "ELIGIBLE"
+    },
+    "tracks": [
+      {
+        "applicant_type": "GENERAL",
+        "supply_class": null,
+        "result": "ELIGIBLE",
+        "best_rank": null,
+        "ranks": null,
+        "expected_rank": null,
+        "main_reason": null,
+        "fields_to_ask": []
+      }
+    ]
+  },
+  "notes": [
+    {
+      "condition": "공고일 현재 무주택세대구성원(공고문 p.1·p.3 입주자격)",
+      "pages": [
+        "공고문 p.3 입주자격"
+      ]
+    },
+    {
+      "condition": "모집권역 제한 완화: 거주지에 따른 모집권역 제한 없이 신청 가능",
+      "pages": [
+        "공고문 p.1 (거주지역)",
+        "공고문 p.3 입주자격"
+      ]
+    },
+    {
+      "condition": "무주택세대구성원: 신청자·배우자(세대 분리 배우자 포함)·같은 등본 직계존비속 전원이 주택(분양권등 포함) 미소유",
+      "pages": [
+        "공고문 p.4 무주택세대구성원"
+      ]
+    }
+  ],
+  "trap": null
+}

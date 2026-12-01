@@ -295,7 +295,7 @@
       "condition": {
         "cmp": "==",
         "left": {
-          "user": "owns_house_self"
+          "user": "owns_house"
         },
         "right": {
           "const": false
@@ -404,13 +404,26 @@
       "stage": "APPLY",
       "subject_label": "신청자",
       "condition": {
-        "cmp": "==",
-        "left": {
-          "user": "is_married"
-        },
-        "right": {
-          "const": false
-        }
+        "any": [
+          {
+            "cmp": "==",
+            "left": {
+              "user": "is_married_or_engaged"
+            },
+            "right": {
+              "const": false
+            }
+          },
+          {
+            "cmp": "==",
+            "left": {
+              "user": "is_engaged"
+            },
+            "right": {
+              "const": true
+            }
+          }
+        ]
       },
       "base_date": {
         "notice": "notice_date"

@@ -67,8 +67,12 @@ def run_evaluation(
 
 
 def decide_judgment_open(counts: dict[str, int]) -> OpenDecision:
-    """합격 기준(171): 케이스 8건 이상(지원 가능 정답·함정 각 1건 이상), 처리 실패 0,
-    잘못된 "지원 가능" 0(공고·경로·순위 묶음), 경로 일치 100%."""
+    """합격 기준(171, `ai/eval/README.md`): 케이스 8건 이상(지원 가능 정답·함정 각 1건 이상),
+    처리 실패 0, 잘못된 "지원 가능" 0(공고·경로·순위 묶음), 잘못된 "지원 불가" 0, 맞는 경로 없음 0.
+
+    정답과 다른 경로 결과는 "확인 필요"·"입력 필요"만 허용한다(3번, 11/06). 원문 조건을 담을 칸이
+    카탈로그에 없으면 엔진은 "확인 필요"를 내기 때문이다. 경로 일치 수는 보고에만 남긴다(-862).
+    """
     reasons = []
     if counts["cases"] < MIN_CASES:
         reasons.append(f"케이스 {counts['cases']}건(최소 {MIN_CASES}건)")
@@ -81,8 +85,10 @@ def decide_judgment_open(counts: dict[str, int]) -> OpenDecision:
     wrong = [counts[f"wrong_eligible_{unit}"] for unit in ("notice", "track", "rank")]
     if any(wrong):
         reasons.append("잘못된 '지원 가능' 공고·경로·순위 묶음 {}·{}·{}건".format(*wrong))
-    if counts["track_exact"] != counts["tracks"] or counts["track_unmatched"]:
-        reasons.append(f"경로 일치 {counts['track_exact']}/{counts['tracks']}")
+    if counts["wrong_ineligible_track"]:
+        reasons.append(f"잘못된 '지원 불가' 경로 {counts['wrong_ineligible_track']}건")
+    if counts["track_unmatched"]:
+        reasons.append(f"맞는 경로 없음 {counts['track_unmatched']}건")
     return OpenDecision(not reasons, tuple(reasons))
 
 
@@ -218,6 +224,9 @@ def _score_track(
             actual_ranks.get(k) == "ELIGIBLE" and v != "ELIGIBLE" for k, v in exp["ranks"].items()
         )
     out["wrong_eligible_track"] = track.result == "ELIGIBLE" and exp["result"] != "ELIGIBLE"
+    # 정답이 지원 불가가 아닌데 지원 불가(합격 기준 3번). 지원 가능과 함께 세면 정답과 다른 결과 중
+    # 확인 필요·입력 필요가 아닌 것을 모두 센다
+    out["wrong_ineligible_track"] = track.result == "INELIGIBLE" and exp["result"] != "INELIGIBLE"
     # 식별이 사람을 잘못 뺀 경로(336). 판정 개방 기준에는 넣지 않는다
     out["wrong_no_match_track"] = (
         track.identification.id_status == "NO_MATCH" and exp["result"] != "INELIGIBLE"
@@ -252,8 +261,8 @@ def summarize_scores(
     """상품별 지표. 케이스 구성(지원 가능 정답·함정 수)도 센다(합격 기준 ④)."""
     keys = (
         "cases cases_eligible cases_trap failed notice_match wrong_eligible_notice tracks "
-        "track_exact track_unmatched wrong_eligible_track wrong_eligible_rank "
-        "wrong_no_match_track case_all_match"
+        "track_exact track_unmatched wrong_eligible_track wrong_ineligible_track "
+        "wrong_eligible_rank wrong_no_match_track case_all_match"
     ).split()
     by_product: dict[str, Counter] = defaultdict(lambda: Counter(dict.fromkeys(keys, 0)))
     for case, row in zip(cases, rows, strict=True):
@@ -271,6 +280,7 @@ def summarize_scores(
         c["track_exact"] += sum(bool(t.get("exact")) for t in tracks)
         c["track_unmatched"] += sum(not t["matched"] for t in tracks)
         c["wrong_eligible_track"] += sum(bool(t.get("wrong_eligible_track")) for t in tracks)
+        c["wrong_ineligible_track"] += sum(bool(t.get("wrong_ineligible_track")) for t in tracks)
         c["wrong_eligible_rank"] += sum(bool(t.get("wrong_eligible_rank")) for t in tracks)
         c["wrong_no_match_track"] += sum(bool(t.get("wrong_no_match_track")) for t in tracks)
         for key in ("ranks", "fields_to_ask", "expected_rank", "main_reason"):

@@ -83,7 +83,12 @@ export function listHousingPins(
     ...list.notOfferedUnits.map((unit) => ({ unit, isOffered: false })),
   ];
   return units.flatMap(({ unit, isOffered }) => {
-    const complex = findComplexForUnit(complexes, unit.name, unit.complexIndex ?? null);
+    const complex = findComplexForUnit(
+      complexes,
+      unit.name,
+      unit.complexIndex ?? null,
+      unit.regionLabel,
+    );
     if (complex?.latitude == null || complex.longitude == null) {
       return [];
     }

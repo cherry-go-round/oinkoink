@@ -159,17 +159,24 @@ class JdbcNoticeListQueryRepositoryTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"30,1", "31,0"})
-    void homeClosedCountMatchesListAtVisibilityBoundary(int daysAfterEnd, int expected) throws Exception {
+    @CsvSource({"30,1,false", "31,0,false", "30,1,true", "31,0,true"})
+    void homeClosedCountMatchesListAtVisibilityBoundary(int daysAfterEnd, int expected, boolean canceled)
+        throws Exception {
         long version = createNotice();
         addUnit(version, "seoul", "{\"sido\":\"서울\",\"sigungu\":\"강남구\"}");
         link(version);
-        jdbc.sql("""
-                insert into housing.notice_schedule(notice_version_id,rule_revision,natural_key,event,
-                    date_status,date_value,end_date_value,end_time_value,payload_json,source_schedule_item_id)
-                values (:id,0,'apply','APPLY','FIXED',:start,:end,time '18:00','{}','S-closed')
-                """).param("id", version).param("start", LocalDate.now(clock).minusDays(40))
-            .param("end", LocalDate.now(clock).minusDays(daysAfterEnd)).update();
+        LocalDate boundary = LocalDate.now(clock).minusDays(daysAfterEnd);
+        if (canceled) {
+            jdbc.sql("update housing.notice_version set post_status='CANCELLED', notice_date=:date "
+                + "where notice_version_id=:id").param("date", boundary).param("id", version).update();
+        } else {
+            jdbc.sql("""
+                    insert into housing.notice_schedule(notice_version_id,rule_revision,natural_key,event,
+                        date_status,date_value,end_date_value,end_time_value,payload_json,source_schedule_item_id)
+                    values (:id,0,'apply','APPLY','FIXED',:start,:end,time '18:00','{}','S-closed')
+                    """).param("id", version).param("start", LocalDate.now(clock).minusDays(40))
+                .param("end", boundary).update();
+        }
         activate(version);
         String token = "Bearer " + jwtProvider.issueAccessToken(987654L);
         for (String region : List.of("11680", "11000")) {
@@ -181,6 +188,21 @@ class JdbcNoticeListQueryRepositoryTest {
                     .param("receiptStatus", "CLOSED").param("region", region))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalCount").value(expected));
         }
+    }
+
+    @Test
+    void hiddenNoticeDisappearsFromHomeCountsAndList() throws Exception {
+        long version = createNotice();
+        activate(version);
+        String token = "Bearer " + jwtProvider.issueAccessToken(987654L);
+        mvc.perform(get("/api/me/home/notice-counts").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.upcomingCount").value(1));
+
+        jdbc.sql("update housing.notice set hidden_at=now() where service_notice_id='N-list'").update();
+
+        mvc.perform(get("/api/me/home/notice-counts").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.upcomingCount").value(0));
+        assertThat(reader.findNotices(NoticeSearchServiceRequest.empty())).isEmpty();
     }
 
     @Test
@@ -440,7 +462,7 @@ class JdbcNoticeListQueryRepositoryTest {
     }
 
     @Test
-    void continuousRecruitmentInTitleIsPreservedWithoutInventingMissingDeadline() {
+    void continuousRecruitmentInTitleIsPreservedWithoutInventingMissingDeadline() throws Exception {
         long version = createNotice();
         jdbc.sql("update housing.notice_version set payload_json='{\"title\":\"청년 전세임대 수시모집\"}' "
             + "where notice_version_id=:id").param("id", version).update();
@@ -456,6 +478,10 @@ class JdbcNoticeListQueryRepositoryTest {
                 assertThat(period.continuous()).isTrue();
                 assertThat(period.endsAt()).isNull();
             }));
+        String token = "Bearer " + jwtProvider.issueAccessToken(987654L);
+        mvc.perform(get("/api/me/home/notice-counts").header("Authorization", token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.openCount").value(1))
+            .andExpect(jsonPath("$.data.upcomingCount").value(0));
     }
 
     @Test

@@ -124,7 +124,7 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
   var DIM_TOGGLE_MS = 180;
   var TAP_ZOOM_MS = 200;
   var viewportMeta = document.getElementById('viewport');
-  var state = { lib: null, pdf: null, pages: [], visible: new Set(), zoom: 1, layoutZoom: 1, baseZoom: 1, highlight: null, spot: null, isSpotlightOn: true, currentPage: -1 };
+  var state = { lib: null, libLoading: null, pdf: null, pages: [], visible: new Set(), zoom: 1, layoutZoom: 1, baseZoom: 1, highlight: null, spot: null, isSpotlightOn: true, currentPage: -1 };
 
   function send(message) {
     message.channel = CHANNEL;
@@ -148,13 +148,22 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
   window.addEventListener('message', receive);
   document.addEventListener('message', receive); // Android WebView는 document로 온다
 
+  // 뷰어가 뜨자마자 부르고(맨 아래), 열기는 같은 약속을 기다린다. PDF를 받는 동안 함께 불러 둔다(866).
   function loadLibrary() {
-    if (state.lib) return Promise.resolve(state.lib);
-    return import(BASE + 'legacy/build/pdf.min.mjs').then(function (lib) {
-      lib.GlobalWorkerOptions.workerSrc = BASE + 'legacy/build/pdf.worker.min.mjs';
-      state.lib = lib;
-      return lib;
-    });
+    if (!state.libLoading) {
+      state.libLoading = import(BASE + 'legacy/build/pdf.min.mjs').then(
+        function (lib) {
+          lib.GlobalWorkerOptions.workerSrc = BASE + 'legacy/build/pdf.worker.min.mjs';
+          state.lib = lib;
+          return lib;
+        },
+        function (error) {
+          state.libLoading = null; // 실패하면 열 때 다시 부른다
+          throw error;
+        },
+      );
+    }
+    return state.libLoading;
   }
 
   function toBytes(data) {
@@ -497,6 +506,7 @@ export function getPdfViewerHtml(theme: PdfViewerTheme): string {
     return lines;
   }
 
+  loadLibrary().catch(function () {}); // 실패는 열 때 다시 부르며 알린다
   send({ type: 'ready' });
 })();
 </script>

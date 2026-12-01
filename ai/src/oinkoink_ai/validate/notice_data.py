@@ -1,7 +1,8 @@
 """공고 단위 마무리(P6b)의 데이터 객체 부분(230). LLM을 다시 부르지 않는다.
 
 입력은 데이터 묶음 추출 결과(모집단위·공급 배정·임대조건·일정)와 조건 묶음이 낸 선정방식이다.
-- 모집단위: 묶음끼리 같은 natural_key(이름|시·군·구)를 하나로 합치고 근거를 합친다. 이름에 든
+- 모집단위: 묶음끼리 같은 natural_key(이름|시·군·구)를 하나로 합치고 근거를 합친다. 띄어쓰기와 끝
+  주택형 목록 괄호만 다른 이름도 같은 단위다(863 「통영 안정」·「장수북동 (36,46,51)」). 이름에 든
   도로명 주소가 같은 단위도 합친다(596, 위치 칸이 더 찬 쪽을 남긴다).
   모집 구분은 P2c의 "전체"다. 하나도 못 뽑았으면 P2c의 "전체" 모집단위를 그대로 쓴다.
 - 경로: 표기를 P2c 경로로 맞춘다(`notice_finish.match_track`).
@@ -29,6 +30,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from oinkoink_ai.extract.convert_data import WHOLE_HOUSE_TYPE
 from oinkoink_ai.extract.notice_prep import NoticePrep
 from oinkoink_ai.extract.rules import DataExtraction
 from oinkoink_ai.schema.codes import ScheduleEvent, SupplyClass, ValueStatus
@@ -44,6 +46,7 @@ from oinkoink_ai.schema.models import (
     SelectionMethod,
     SupplyAllocation,
 )
+from oinkoink_ai.validate.checks import sum_allocation_units
 from oinkoink_ai.validate.notice_finish import COMMON, match_track
 from oinkoink_ai.validate.track_conditions import find_same_group_general_track
 
@@ -57,6 +60,10 @@ _BUNDLE_ID_NAME = re.compile(r"B\d+(?:-\d+)?")  # LLM이 묶음 id를 이름으�
 _ROAD_ADDRESS = re.compile(r"[가-힣0-9]+(?:로|길)(?:\s*\d+\s*(?:번길|길))?\s*\d+(?:\s*-\s*\d+)?")
 _BLANK = re.compile(r"\s+")
 _UNIT_NUMBER = re.compile(r"\s*\d+\s*호\s*$")  # 이름 끝 호수(613 「… 해피하우스 202호」)
+# 이름 끝 주택형 목록 괄호(863 「장수북동 (36,46,51)」, 「(36A·46B형)」). 숫자로 시작하는 주택형만
+# 늘어놓은 괄호다. 「(1단지)」·「(A1BL)」·「(1,2,3순위)」는 남긴다(다른 단지일 수 있다)
+_TYPE = r"\d+(?:\.\d+)?[A-Za-z]?(?:형|㎡)?"
+_TRAILING_TYPE_LIST = re.compile(rf"\s*[(（]\s*{_TYPE}(?:\s*[,·/~]\s*{_TYPE})*\s*[)）]\s*$")
 _NOTES = {"amount_basis_note"}  # 합칠 때 이어 붙이는 원문 요약 칸
 # 인터넷 신청 경로(660 명세 값). 같은 날·시각이면 `CHANNEL=ONLINE` 한 줄로 합친다(691)
 _ONLINE_CHANNELS = frozenset({"ONLINE", "ONLINE_PC", "ONLINE_MOBILE"})
@@ -137,17 +144,19 @@ def _merge_units(
     unit_kind = prep.recruit_units[0].unit_kind
     kept: dict[str, RecruitUnit] = {}
     renamed: dict[str, str] = {}
+    by_compact: dict[str, str] = {}  # 정규화 이름표 → 처음 나온 natural_key(863)
     for extraction in extractions:
         for unit in extraction.recruit_units:
-            first = kept.get(unit.natural_key)
+            key = by_compact.setdefault(_compact_unit_key(unit), unit.natural_key)
+            first = kept.get(key)
             if first is None:
-                kept[unit.natural_key] = unit.model_copy(
+                kept[key] = unit.model_copy(
                     update={"recruit_group_id": group_id, "unit_kind": unit_kind}
                 )
                 renamed[unit.recruit_unit_id] = unit.recruit_unit_id
                 continue
             evidence = list(dict.fromkeys([*first.evidence_clause_ids, *unit.evidence_clause_ids]))
-            kept[unit.natural_key] = first.model_copy(update={"evidence_clause_ids": evidence})
+            kept[key] = first.model_copy(update={"evidence_clause_ids": evidence})
             renamed[unit.recruit_unit_id] = first.recruit_unit_id
             report.marks.append(f"P6b 모집단위 {unit.recruit_unit_id} → {first.recruit_unit_id}")
     _drop_bundle_id_units(kept, renamed, report)
@@ -156,6 +165,17 @@ def _merge_units(
         return list(prep.recruit_units), {}
     _set_stable_unit_ids(kept, renamed)
     return list(kept.values()), renamed
+
+
+def _compact_unit_key(unit: RecruitUnit) -> str:
+    """띄어쓰기와 끝 주택형 괄호를 뺀 이름표(863).
+
+    「통영 안정」=「통영안정」, 「장수북동 (36,46,51)」=「장수북동」. 시·군·구가 다르면 다른 단위다.
+    먼저 나온 단위의 이름·natural_key를 남긴다.
+    """
+    name = _BLANK.sub("", _TRAILING_TYPE_LIST.sub("", unit.name))
+    _, _, sigungu = unit.natural_key.partition("|")
+    return f"{name}|{_BLANK.sub('', sigungu)}"
 
 
 def _set_stable_unit_ids(kept: dict[str, RecruitUnit], renamed: dict[str, str]) -> None:
@@ -795,3 +815,79 @@ def _find_general_track(
     if track.supply_class != SupplyClass.PRIORITY or "일반공급" not in text.replace(" ", ""):
         return None
     return find_same_group_general_track(track, tracks)
+
+
+@dataclass
+class AllocationTotalFix:
+    supply_allocations: list[SupplyAllocation]
+    marks: list[str] = field(default_factory=list)
+
+
+def drop_whole_unit_allocations(
+    allocations: Sequence[SupplyAllocation], totals: Sequence[int]
+) -> AllocationTotalFix:
+    """공고 배정 합이 공고 합계보다 크면 단지 「전체」 배정 줄을 뺀다(864).
+
+    SH 동작 홀몸어르신(「3개소 총 7세대」)은 개요 표 묶음이 단지마다 「전체」 줄(1·2·4)을, 임대료 표
+    묶음이 호별 줄(401호 등)을 따로 배정해 합이 14였다. 묶음마다는 합계 이하라 재추출 검사
+    (`checks.validate_allocation_total`)에 걸리지 않는다. 「전체」 줄을 빼고 남은 합이 0보다 크고
+    합계 이하일 때만 뺀다(호별 줄이 주택형·호수를 더 자세히 갖는다). 합계는 가장 큰 값을 쓴다.
+    """
+    fix = AllocationTotalFix(list(allocations))
+    if not totals or sum_allocation_units(allocations) <= max(totals):
+        return fix
+    rest = [a for a in allocations if _BLANK.sub("", a.house_type) != WHOLE_HOUSE_TYPE]
+    rest_total = sum_allocation_units(rest)
+    if len(rest) == len(allocations) or not 0 < rest_total <= max(totals):
+        return fix
+    fix.supply_allocations = rest
+    fix.marks.append(
+        f"P6b 배정 합 {sum_allocation_units(allocations)} > 공고 합계 {max(totals)}: "
+        f"「전체」 배정 {len(allocations) - len(rest)}줄을 뺌(남은 합 {rest_total})"
+    )
+    return fix
+
+
+# 표 행의 「칸: 값」(878). 「공급호수 [건설 호수: 470 | … | 예비자 모집호수: 40]」처럼 묶음 머리는
+# 「[」 앞이라 칸 이름에 들지 않는다
+_CELL = re.compile(r"([^|:\[\]]{1,40}?)\s*[:：]\s*(\d[\d,]*)\s*(?:호|세대|명)?\s*(?=[\]|]|$)")
+# 모집호수가 아닌 칸: 건설호수, 현재 공가 호수, 단지 세대수(「세대수」 칸 하나)
+_BUILT_CELL = re.compile(r"건설|공가|^세대\s*수$")
+
+
+def align_waitlist_allocations(
+    allocations: Sequence[SupplyAllocation], clause_texts: dict[str, str]
+) -> AllocationTotalFix:
+    """건설호수·공가 호수를 공급 호수로 뽑은 예비입주자 모집 배정의 호수를 예비 호수로 바꾼다(878).
+
+    예비입주자만 모으는 공고는 공급 호수에도 모집 예비자 수를 둔다(BE·화면이 공급 호수 합을
+    「전체 모집호수」로 쓴다). 그런데 표의 건설호수·세대수·현재 공가 호수 칸을 공급 호수로 뽑아
+    밀양 21041은 447호(세대수), 안성공도 843은 1,039호(건설호수)로 나왔다. 근거 행에서 공급 호수와
+    같은 값의 칸이 모두 그런 칸이고 예비 호수가 있으면 바꾼다. 예비 호수가 없으면 표시만 남긴다.
+    """
+    fix = AllocationTotalFix([])
+    for allocation in allocations:
+        labels = [
+            _BLANK.sub(" ", m.group(1)).strip()
+            for cid in allocation.evidence_clause_ids
+            for m in _CELL.finditer(clause_texts.get(cid, ""))
+            if int(m.group(2).replace(",", "")) == allocation.units
+        ]
+        if not labels or not all(_BUILT_CELL.search(label) for label in labels):
+            fix.supply_allocations.append(allocation)
+            continue
+        if not allocation.waitlist_units:
+            fix.supply_allocations.append(allocation)
+            fix.marks.append(
+                f"P6b {allocation.supply_allocation_id}: 공급 호수 {allocation.units}가 "
+                f"「{labels[0]}」 칸 값인데 예비 호수가 없어 그대로 둠"
+            )
+            continue
+        fix.supply_allocations.append(
+            allocation.model_copy(update={"units": allocation.waitlist_units})
+        )
+        fix.marks.append(
+            f"P6b {allocation.supply_allocation_id}: 공급 호수 {allocation.units}가 "
+            f"「{labels[0]}」 칸 값이라 예비 호수 {allocation.waitlist_units}로 바꿈"
+        )
+    return fix

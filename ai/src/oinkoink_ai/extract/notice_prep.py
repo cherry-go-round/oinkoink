@@ -62,6 +62,7 @@ _TIER = re.compile(r"(.+?)\s*계층")
 _NUMBERED_TIER = re.compile(r"^\s*\d+\s*(?:-\s*\d+\s*){1,2}\.?\s+(.+?)\s*$")
 # 앞 대괄호 요약 제목 「[신혼부부·한부모가족 계층]」도 같은 계층 이름이 되게 지운다(798 인천산곡)
 _TIER_NUMBER = re.compile(r"^[\s\d\-.)○◯■▷▶•①-⑳《〈<\[［【]+")
+_HANGUL = re.compile(r"[가-힣]")
 _NOT_TIER_WORDS = ("서류", "가점", "배점")  # "■ 사회취약계층 입증서류", "○ 사회취약계층 가점사항"
 # 괄호 안은 계층 이름이 아니다: "■ 등기우편 신청 시 (65세 이상 고령자 등 정보취약계층)"(510 918)
 _PAREN = re.compile(r"\([^()]*\)?|（[^（）]*）?")
@@ -337,8 +338,8 @@ def _find_tier(title: str, in_axis: bool = False) -> str | None:
     "○ 사회취약계층 가점사항"(408)). 괄호 안 낱말과 신청 방법 제목
     ("■ 등기우편 신청 시 (… 고령자 등 정보취약계층)")도 계층이 아니다(510).
     """
-    if _is_not_tier_title(title):
-        return None
+    if _is_not_tier_title(title) or not _HANGUL.search(_TIER_NUMBER.sub("", title)):
+        return None  # 한글이 없는 제목(출력 시각 「2026-11-18 14:44:24」, 863)은 계층이 아니다
     bare = _PAREN.sub("", title)  # 판정은 괄호를 지우고, 이름은 원문 그대로("(예비)신혼부부")
     if _TIER.search(bare) and (match := _TIER.search(title)):
         label = _UNIT_LIST.sub("", _TIER_NUMBER.sub("", match.group(1))).strip()

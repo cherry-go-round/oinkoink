@@ -446,7 +446,7 @@
       "condition": {
         "cmp": "==",
         "left": {
-          "user": "owns_house_self"
+          "user": "owns_house"
         },
         "right": {
           "const": false
@@ -478,13 +478,26 @@
       "stage": "APPLY",
       "subject_label": "신청자",
       "condition": {
-        "cmp": "==",
-        "left": {
-          "user": "is_married"
-        },
-        "right": {
-          "const": false
-        }
+        "any": [
+          {
+            "cmp": "==",
+            "left": {
+              "user": "is_married_or_engaged"
+            },
+            "right": {
+              "const": false
+            }
+          },
+          {
+            "cmp": "==",
+            "left": {
+              "user": "is_engaged"
+            },
+            "right": {
+              "const": true
+            }
+          }
+        ]
       },
       "base_date": {
         "context": "apply_date"
@@ -539,10 +552,10 @@
               {
                 "cmp": "==",
                 "left": {
-                  "user": "study_work_status"
+                  "user": "is_university_student"
                 },
                 "right": {
-                  "const": "UNIVERSITY"
+                  "const": true
                 }
               },
               {
@@ -592,10 +605,10 @@
               {
                 "cmp": "==",
                 "left": {
-                  "user": "study_work_status"
+                  "user": "is_job_seeker"
                 },
                 "right": {
-                  "const": "JOB_SEEKER"
+                  "const": true
                 }
               },
               {
@@ -643,7 +656,7 @@
                 "left": {
                   "date_diff": {
                     "from": {
-                      "user": "graduation_or_dropout_date"
+                      "user": "graduation_date"
                     },
                     "to": {
                       "notice": "notice_date"
@@ -723,7 +736,7 @@
         "where": {
           "cmp": "==",
           "left": {
-            "member": "is_basic_livelihood"
+            "member": "UNSUPPORTED|is_basic_livelihood"
           },
           "right": {
             "const": true
@@ -768,7 +781,7 @@
         "where": {
           "cmp": "==",
           "left": {
-            "member": "single_parent_certified"
+            "member": "UNSUPPORTED|single_parent_certified"
           },
           "right": {
             "const": true
@@ -813,7 +826,7 @@
         "where": {
           "cmp": "==",
           "left": {
-            "member": "is_near_poverty"
+            "member": "UNSUPPORTED|is_near_poverty"
           },
           "right": {
             "const": true
@@ -1132,7 +1145,7 @@
         "where": {
           "cmp": "==",
           "left": {
-            "member": "is_basic_livelihood"
+            "member": "UNSUPPORTED|is_basic_livelihood"
           },
           "right": {
             "const": true
@@ -1168,10 +1181,10 @@
       "condition": {
         "cmp": "==",
         "left": {
-          "user": "study_work_status"
+          "user": "is_university_student"
         },
         "right": {
-          "const": "UNIVERSITY"
+          "const": true
         }
       },
       "doc_stage": "APPLY",

@@ -7,6 +7,8 @@ LLM이 같은 단지를 이름만 다른 모집단위 여럿으로 낼 때가 �
   주택 탭에서 배정 쪽 카드에 금액이 없고 임대조건 쪽은 「신청할 수 없는 주택」으로 따로 보인다.
 - 동탄 모양(772): 공급 배정이 똑같은 두 모집단위 중 한쪽은 지명 없는 블록 코드(「A4-1블록」),
   다른 쪽은 지명이 있다(「화성동탄2 A4-1블록」). 임대조건이 주택형별로 양쪽에 나뉜다.
+- 빈 덧이름(863): 배정·임대조건이 없는 모집단위가 다른 단위 이름을 품는다(「양산대석 휴먼시아」,
+  이어 붙인 「장성영천2 장성삼계, 장성수산」, 띄어쓰기만 다른 「통영 안정」). 지운다.
 
 남기는 쪽은 배정이 있는 모집단위다(찜은 배정 주택형·모집단위 이름표로 저장한다). 빼는 쪽
 임대조건은 남기는 쪽으로 옮기고 natural_key 앞부분을 남기는 쪽 키로 바꾼다. 짝은 784 단지 이름
@@ -20,12 +22,14 @@ import re
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 
+from oinkoink_ai.schema.codes import RecruitUnitKind
 from oinkoink_ai.schema.models import RecruitUnit, RentCondition, SupplyAllocation
 from oinkoink_ai.store.complex_links import (
     UnitMatchMethod,
     build_house_type_key,
     find_complex_index,
 )
+from oinkoink_ai.validate.checks import contains_unit_name
 
 # 지명 부분을 볼 때 빼는 낱말. FE `complexMap.ts`의 `getNameCore`와 같은 규칙이다(772)
 _NAME_NOISE_WORDS = (
@@ -66,6 +70,7 @@ def merge_split_recruit_units(
     result = UnitMergeResult(list(recruit_units), list(supply_allocations), list(rent_conditions))
     _merge_same_allocation_pairs(result, keep_unit_ids)
     _merge_crossed_pairs(result, keep_unit_ids)
+    _delete_empty_wider_units(result, keep_unit_ids)
     return result
 
 
@@ -283,6 +288,41 @@ def _delete_empty_named_units(
 
 def _replace_key_prefix(key: str, removed_key: str, kept_key: str) -> str:
     return kept_key + key[len(removed_key) :] if key.startswith(f"{removed_key}|") else key
+
+
+# ---- 빈 덧이름(863)
+
+
+def _delete_empty_wider_units(result: UnitMergeResult, keep_unit_ids: Collection[str]) -> None:
+    """배정·임대조건이 없고 이름이 다른 모집단위 이름을 품은 모집단위를 지운다(863).
+
+    「양산대석 휴먼시아」 ⊃ 「양산대석」, 셋을 이어 붙인 「장성영천2 장성삼계, 장성수산」 ⊃
+    「장성영천2」, 띄어쓰기만 다른 「통영 안정」 = 「통영안정」. 아무것도 가리키지 않으니 옮길
+    것이 없다. 단지 단위만 본다. 품는지는 `contains_unit_name`(데이터 묶음 이름 검사와 같다)이 본다.
+    """
+    used = {a.recruit_unit_id for a in result.supply_allocations} | {
+        r.recruit_unit_id for r in result.rent_conditions
+    }
+    for unit in list(result.recruit_units):
+        if unit.recruit_unit_id in used or unit.recruit_unit_id in keep_unit_ids:
+            continue
+        if unit.unit_kind != RecruitUnitKind.COMPLEX:
+            continue  # 주택군·지역 단위는 뒤에서 주택목록 행이 이름으로 찾아 붙는다(build_houses)
+        name = _compact(unit.name)
+        others = [u for u in result.recruit_units if u.recruit_unit_id != unit.recruit_unit_id]
+        inner = next((u for u in others if contains_unit_name(name, _compact(u.name))), None)
+        if inner is None:
+            continue
+        result.recruit_units = [
+            u for u in result.recruit_units if u.recruit_unit_id != unit.recruit_unit_id
+        ]
+        result.marks.append(
+            f"모집단위 합침: 빈 모집단위 {unit.name!r} 지움(다른 단위 이름 {inner.name!r}을 품음)"
+        )
+
+
+def _compact(name: str) -> str:
+    return re.sub(r"\s+", "", name)
 
 
 # ---- 동탄 모양(772)

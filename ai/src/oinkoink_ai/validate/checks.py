@@ -8,6 +8,7 @@
 - ⑦ 본문 조항·항목을 근거로 쓴 객체도 unextracted 기록도 없음 → NOT_COVERED(사유 코드 아님)
 - ⑧ 계층 묶음인데 규칙의 신청 경로 표기가 다른 계층 → OUT_OF_SCOPE(사유 코드 아님)
 - 세대범위 구성원이 HOUSEHOLD_MEMBER뿐(본인 없음) → HOUSEHOLD_ONLY(사유 코드 아님)
+- 주어·출처가 무주택세대구성원인데 본인 주택 칸만 봄 → SCHEMA_INVALID(871)
 재추출 뒤에도 남은 것의 처리는 `finalize.validate_bundle_extraction`이 한다.
 """
 
@@ -30,7 +31,7 @@ from oinkoink_ai.schema.codes import (
     LookupTableOrigin,
     MemberRelation,
 )
-from oinkoink_ai.schema.models import Clause, LookupTable, Rule
+from oinkoink_ai.schema.models import Clause, LookupTable, Rule, SupplyAllocation
 from oinkoink_ai.validate.numbers import (
     SKIP_NUMBERS,
     find_unit_note,
@@ -48,6 +49,22 @@ NOT_COVERED = "NOT_COVERED"
 OUT_OF_SCOPE = "OUT_OF_SCOPE"
 MISSING_SUPPLY = "MISSING_SUPPLY"
 HOUSEHOLD_ONLY = "HOUSEHOLD_ONLY"
+# 모집단위 이름이 단지명 칸 둘 이상·주소 문장(863, 재추출 지시만)
+UNIT_NAME_MIXED = "UNIT_NAME_MIXED"
+# 표 행의 단지명 칸 머리글(863). 「주택명」은 매입임대 「주택관리번호」 칸이라 보지 않는다
+_COMPLEX_NAME_HEADER = re.compile(r"^(?:단지명?|단지\(블록\))$")
+# 도로명·지번 주소 꼴 이름(「경기도 안산시 단원구 화정로 9번길 …」, 「… 727번지」)
+_ADDRESS_NAME = re.compile(r"[가-힣0-9](?:로|길)\s*\d|\d+\s*번지")
+_BLANK = re.compile(r"\s+")
+# 배정 합이 공고 합계보다 큼(864, 재추출 지시만). SH 동작 「3개소 총 7세대」에 단지 「전체」 줄과
+# 호별 줄을 둘 다 배정해 합이 14였다
+ALLOCATION_OVER_TOTAL = "ALLOCATION_OVER_TOTAL"
+# 세대 전체의 무주택을 뜻하는 주어·출처(871)
+_HOUSEHOLD_HOUSE_LABEL = re.compile(r"무주택\s*세대\s*구성원|세대\s*구성원\s*(?:전원|모두)")
+_TOTAL_SENTENCE = re.compile(r"총\s*(\d[\d,]*)\s*(?:호|세대)")
+_TOTAL_CELL = frozenset({"합계", "총계", "계", "총합계"})
+_INTEGER = re.compile(r"\d[\d,]*")
+_MIN_COMPLEX_NAME = 3  # 이보다 짧은 칸 값(「A4」)은 이어 붙인 이름 판단에 쓰지 않는다
 # 공급 호수 문장. "101동 1203호" 같은 주소는 앞에 총·공급·모집 낱말이 없어 걸리지 않는다
 _SUPPLY_COUNT = re.compile(r"(?:총|공급|모집)[^\n\d]{0,15}\d[\d,]*\s*(?:호|세대)")
 # 기간 「N년·N개월 이내」는 date_diff < N(만 N년이 되기 전)이다(-308). 나이는 생년월일에서 재고
@@ -136,6 +153,7 @@ def create_bundle_validator(documents: Sequence[SourceDocument]) -> Validator:
             *validate_period_direction(converted),
             *validate_disqualification_mix(converted),
             *validate_sigungu_values(converted),
+            *validate_household_house(converted),
             *validate_birth_date_compare(converted),
             *validate_member_branch_size(converted),
             *validate_unsupported_placeholder(converted),
@@ -148,10 +166,15 @@ def create_data_validator(documents: Sequence[SourceDocument]) -> DataValidator:
     """데이터 묶음 검사 함수(230). 숫자·날짜 원문 대조만 한다(빠뜨림 검사는 하지 않는다)."""
     index = ClauseIndex(documents)
 
+    complex_names = list_complex_names(index)
+    totals = list_notice_totals(index)
+
     def validate(converted: ConvertedData, bundle: Bundle) -> list[ObjectFailure]:
         return [
             *validate_data_values(converted, index),
             *validate_supply_coverage(converted, bundle, index),
+            *validate_unit_names(converted, complex_names),
+            *validate_allocation_total(converted, totals),
         ]
 
     return validate
@@ -219,6 +242,124 @@ def validate_supply_coverage(
             detail = f"[{clause.clause_id}] '{match.group(0)}'가 있는데 공급 배정이 없음"
             return [ObjectFailure(BUNDLE_TARGET, MISSING_SUPPLY, detail)]
     return []
+
+
+def list_notice_totals(index: ClauseIndex) -> list[int]:
+    """공고의 합계 숫자(864): 「총 N호·N세대」 문장과 표의 「합계·계·총계」 행 숫자.
+
+    표 합계 행에는 금액·면적도 있어 큰 수가 섞인다. 배정 합이 이 중 가장 큰 수보다 클 때만 쓰므로
+    섞인 큰 수는 거절을 줄이는 쪽이다.
+    """
+    totals: list[int] = []
+    for clause in index.clauses.values():
+        totals += [_to_int(m.group(1)) for m in _TOTAL_SENTENCE.finditer(clause.text)]
+        if clause.locator_kind != LocatorKind.PDF_TABLE_ROW:
+            continue
+        cells = [cell.partition(": ")[2] for cell in clause.text.split(" | ")]
+        if any(_BLANK.sub("", c) in _TOTAL_CELL for c in cells):
+            totals += [_to_int(m.group(0)) for c in cells for m in _INTEGER.finditer(c)]
+    return totals
+
+
+def sum_allocation_units(allocations: Sequence[SupplyAllocation]) -> int:
+    """배정 호수의 합. 같은 `allocation_group_id`(경로마다 나눈 공통 배정)는 한 번만 센다(864)."""
+    groups: dict[str, int] = {}
+    total = 0
+    for allocation in allocations:
+        if allocation.allocation_group_id:
+            groups[allocation.allocation_group_id] = allocation.units
+        else:
+            total += allocation.units
+    return total + sum(groups.values())
+
+
+def _to_int(text: str) -> int:
+    return int(text.replace(",", ""))
+
+
+def validate_allocation_total(
+    converted: ConvertedData, totals: Sequence[int]
+) -> list[ObjectFailure]:
+    """⑨ 묶음의 배정 합이 공고의 가장 큰 합계보다 크다(864). 재추출 지시에만 쓴다.
+
+    같은 `allocation_group_id`(경로마다 나눈 공통 배정)는 한 번만 센다. 합계가 없으면 보지 않는다.
+    적게 뽑힌 경우는 보지 않는다(모집호수 일부만 적은 표가 많다).
+    """
+    if not converted.supply_allocations or not totals:
+        return []
+    total = sum_allocation_units(converted.supply_allocations)
+    if total <= max(totals):
+        return []
+    detail = (
+        f"공급 배정 호수의 합 {total}이 공고의 합계(가장 큰 값 {max(totals)})보다 큼."
+        " 같은 호수를 단지 「전체」 줄과 호별·면적별 줄로 두 번 배정하지 않음"
+    )
+    return [ObjectFailure(BUNDLE_TARGET, ALLOCATION_OVER_TOTAL, detail)]
+
+
+def list_complex_names(index: ClauseIndex) -> list[str]:
+    """공고 표의 단지명 칸 값 중 다른 값을 품지 않은 것(공백 뺌, 863).
+
+    한 칸에 여러 단지를 적은 일정표 칸(「장성영천2, 장성삼계, 장성수산」)은 다른 값을 품어서 빠진다.
+    """
+    values: set[str] = set()
+    for clause in index.clauses.values():
+        if clause.locator_kind != LocatorKind.PDF_TABLE_ROW:
+            continue
+        for cell in clause.text.split(" | "):
+            header, sep, value = cell.partition(": ")
+            name = _BLANK.sub("", value)
+            if sep and _COMPLEX_NAME_HEADER.match(_BLANK.sub("", header)) and len(name) >= 2:
+                values.add(name)
+    return sorted(v for v in values if not any(o != v and contains_unit_name(v, o) for o in values))
+
+
+def contains_unit_name(wider: str, inner: str) -> bool:
+    """공백을 뺀 이름 `wider`가 이름 `inner`를 품는지(863).
+
+    `inner`가 숫자로 끝나면 바로 뒤가 숫자인 자리는 다른 이름이다(「대전도안1단지」 ⊄
+    「대전도안10단지」). `inner`가 짧으면(「A4」) 품지 않은 것으로 본다.
+    """
+    if len(inner) < _MIN_COMPLEX_NAME:
+        return False
+    start = wider.find(inner)
+    while start >= 0:
+        after = wider[start + len(inner) : start + len(inner) + 1]
+        if not (inner[-1].isdigit() and after.isdigit()):
+            return True
+        start = wider.find(inner, start + 1)
+    return False
+
+
+def validate_unit_names(
+    converted: ConvertedData, complex_names: Sequence[str]
+) -> list[ObjectFailure]:
+    """⑧ 모집단위 이름이 단지명 칸 값 둘 이상을 이어 붙였거나 주소 문장이다(863).
+
+    재추출 지시에만 쓴다(UNIT_NAME_MIXED). 단지명 칸이 없는 공고(매입임대 지역 묶음, SH 동 이름
+    주택)는 보지 않는다. 장성 「장성영천2 장성삼계, 장성수산」, 순천 「순천가곡 순천아이탑빌 …」.
+    """
+    if not complex_names:
+        return []
+    failures: list[ObjectFailure] = []
+    for unit in converted.recruit_units:
+        name = _BLANK.sub("", unit.name)
+        inner = [v for v in complex_names if contains_unit_name(name, v)]
+        key = converted.keys.get(unit.recruit_unit_id, unit.recruit_unit_id)
+        if len(inner) >= 2:
+            listed = ", ".join(f"'{v}'" for v in inner[:3])
+            detail = (
+                f"모집단위 이름 '{unit.name}'에 단지명 {listed}이 함께 들어 있음."
+                " 단지마다 모집단위를 따로 내고 이름은 표의 단지명 칸 하나를 그대로 씀"
+            )
+            failures.append(ObjectFailure(key, UNIT_NAME_MIXED, detail))
+        elif not inner and _ADDRESS_NAME.search(unit.name):
+            detail = (
+                f"모집단위 이름 '{unit.name}'이 주소 문장임. 이름은 표의 단지명 칸 값"
+                f"({', '.join(complex_names[:5])} 중)을 그대로 씀"
+            )
+            failures.append(ObjectFailure(key, UNIT_NAME_MIXED, detail))
+    return failures
 
 
 def validate_data_values(converted: ConvertedData, index: ClauseIndex) -> list[ObjectFailure]:
@@ -401,6 +542,34 @@ def validate_sigungu_values(converted: ConvertedBundle) -> list[ObjectFailure]:
     for rule in converted.rules:
         condition = rule.model_dump(mode="json", by_alias=True)["condition"]
         if any(_has_bare_sido_value(node) for node in _iter_nodes(condition)):
+            key = converted.keys.get(rule.rule_id, rule.rule_id)
+            failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
+    return failures
+
+
+def validate_household_house(converted: ConvertedBundle) -> list[ObjectFailure]:
+    """주어·출처가 「무주택세대구성원」인데 본인 주택 칸(`user owns_house`)만 보는 규칙(871).
+
+    21077 B01-01(「입주자격: 공고일 기준 무주택세대구성원만 신청 가능」)이 세대범위 없이 본인 칸만
+    봐서, 세대 분리 배우자가 주택을 가진 사람도 「지원 가능」이었다. 주어·출처에 「본인」이 있으면
+    (「청년은 신청자 본인만 검증」) 원문대로라 보지 않는다. 재추출 뒤에도 남으면 UNRESOLVED가 되어
+    엔진이 「지원 가능」을 내지 않는다.
+    """
+    detail = (
+        "무주택세대구성원·세대구성원 전원 무주택은 세대범위로 쓴다"
+        '({"quantify": "all", "scope": <세대범위>, "where": member owns_house == false}). '
+        "원문이 신청자 본인만 보면 주어(subject_label)에 본인을 적는다"
+    )
+    failures = []
+    for rule in converted.rules:
+        labels = f"{rule.subject_label or ''} {rule.source_label or ''}"
+        if not _HOUSEHOLD_HOUSE_LABEL.search(labels) or "본인" in labels:
+            continue
+        condition = rule.model_dump(mode="json", by_alias=True)["condition"]
+        nodes = list(_iter_nodes(condition))
+        if any(n.get("user") == "owns_house" for n in nodes) and not any(
+            n.get("member") == "owns_house" for n in nodes
+        ):
             key = converted.keys.get(rule.rule_id, rule.rule_id)
             failures.append(ObjectFailure(key, FailureReason.SCHEMA_INVALID, detail))
     return failures

@@ -67,6 +67,16 @@ _FORM_TITLE = re.compile(
 # 499 개발셋 조건 입력의 약 30%였고, 기존 기록 29묶음에서 규칙 5개가 나왔는데 모두 합쳐 들어온
 # 절(962 자동차가액 기준)이거나 되풀이였다. "무주택기간 산정 기준일"(무주택 예외)은 잡지 않는다
 _GUIDE_TITLE = re.compile(r"항목\s*설명|자료\s*출처|조회\s*(?:안내|방법|절차)")
+# 규칙이 나오지 않는 안내 장(864). 금지 문형이 있어도 조건 묶음으로 올리지 않는다. 행복주택
+# 「10. 편의시설 설치 안내」의 「장애인 편의증진시설 중복 신청 필요 없음」이 「중복 신청」에 걸려
+# 주거약자용 편의시설이 자격 규칙이 됐다(21098·21099). 「문의처」 장은 넣지 않는다. 그 아래로
+# 「분양권등의 경우」 같은 부록 절(주택 소유 판정)이 이어지는 공고가 있다(개발셋 LH 20922 등)
+_NO_RULE_CHAPTER = re.compile(r"편의(?:증진)?시설|시행자|시공(?:업체|사)")
+# 분양전환 기준 장(869). 분양전환형 든든전세주택 「6 분양전환 시 기준 등」의 소득·자산 기준은
+# 분양전환 대상자 검증용이고 입주자격과 무관하다(공고문 1쪽). 「분양전환형 든든전세(150호)」·
+# 「(비분양전환)」처럼 장 제목에 든 공고 제목은 걸리지 않게 「시·기준·조건·자격·요건」이 바로
+# 뒤에 올 때만 본다
+_SALE_CONVERSION_CHAPTER = re.compile(r"(?<![비非])분양전환(?:시|기준|조건|자격|요건)")
 _CALC_TITLE = re.compile(
     r"^[^가-힣]*(?:(?:소득|자산|재산|자동차\s*가액)[^>]{0,16})?산정\s*(?:방법|방식)\s*$"
 )
@@ -285,6 +295,10 @@ _DUPLICATE = re.compile(
     r"중복\s*(?:신청|당첨|선정|계약)|(?:서류\s*제출|예비).{0,40}(?:타|다른).{0,20}(?:공고|주택).{0,20}"
     r"(?:신청|불가)|대기자\s*명부|동일\s*(?:유형|공고일).{0,30}(?:신청|불가|제한)"
     r"|모집공고일이\s*(?:같|동일)"
+    # 860: 「1세대 2인 이상 청약 시 중복청약으로 부적격」, 「증평군 내 모집공고 2건 중 1건에
+    # 한해 신청」. 「주택소유여부, 중복청약 등의 검증대상」처럼 낱말을 늘어놓은 정의 문장은 넣지
+    # 않는다(상한에 닿아 진짜 중복 조항을 밀어냄, 개발셋 LH 10년 61188)
+    r"|중복\s*청약(?!\s*(?:[,·]|등))|공고\s*\d+\s*건\s*중\s*\d+\s*건"
 )
 _ACTION = re.compile(
     r"서류\s*(?:제출|접수)\s*(?:기간|기한|일정|방법)|(?:동|호)\s*(?:지정|선택)"
@@ -316,6 +330,11 @@ _SELECTION = re.compile(
 )
 # 경로 전환 문형. 유의사항(안내 묶음)에만 나오는 공고가 있어(SH) 안내 묶음도 이 문형으로 본다(304)
 _TRANSFER = re.compile(r"(?:탈락|낙첨|미달).{0,40}(?:일반\s*공급|전환)")
+# 일반공급 안의 우선배정. 공급 개요 아래 안내 묶음에 있어 안내 묶음도 본다(860 LH 국민임대
+# 「2세미만의 자녀 … 모집호수(공급형별)의 30퍼센트 범위 내 우선배정」)
+_PRIORITY_SHARE = re.compile(
+    r"우선\s*배정.{0,20}\d+\s*(?:%|퍼센트)|\d+\s*(?:%|퍼센트).{0,20}우선\s*배정"
+)
 # 절 제목(마지막 단계)이 이 꼴이면 그 절 조항을 모두 넣는다
 # (순위표 행은 "1순위"뿐이라 문형으로 못 찾는다)
 _SELECTION_TITLE = re.compile(r"순위|선정\s*(?:기준|방법|방식)|입주자\s*선정|경합|추첨")
@@ -510,8 +529,8 @@ def build_bundles(
 
 
 def _build_selection_bundle(bundles: list[Bundle], index: _Index) -> Bundle | None:
-    """조건 묶음의 선정 문형·제목 조항과 안내 묶음의 전환 문형·예비입주자 절 조항을 모은 선정방식
-    묶음(230, 304, 550).
+    """조건 묶음의 선정 문형·제목 조항과 안내 묶음의 전환·우선배정 문형, 예비입주자 절 조항을 모은
+    선정방식 묶음(230, 304, 550, 860).
 
     없으면 None. 상한에 닿아도 안내 조항이 선정 조항을 밀어내지 않게 조건 묶음을 먼저 본다.
     """
@@ -525,7 +544,7 @@ def _build_selection_bundle(bundles: list[Bundle], index: _Index) -> Bundle | No
                 ids = index.list_descendant_ids(clause_id)
                 text = "\n".join(index.clauses[i].text for i in ids)
                 path = index.clauses[clause_id].section_path
-                wanted = bool(_TRANSFER.search(text))
+                wanted = bool(_TRANSFER.search(text) or _PRIORITY_SHARE.search(text))
                 if kind == ClauseKind.CONDITION:
                     titled = bool(path) and bool(_SELECTION_TITLE.search(path[-1]))
                     wanted = wanted or titled or bool(_SELECTION.search(text))
@@ -948,7 +967,11 @@ def _classify(section_path: list[str], own_text: str) -> tuple[ClauseKind, str]:
     is_form = _is_form_path(section_path)
     if kind == ClauseKind.CONDITION and _is_guide_path(section_path):
         kind = ClauseKind.GUIDE
-    if kind == ClauseKind.GUIDE and not is_form and _has_prohibition(own_text):
+    chapter = _BLANK.sub("", section_path[0]) if section_path else ""
+    if _SALE_CONVERSION_CHAPTER.search(chapter):
+        return ClauseKind.GUIDE, "SALE_CONVERSION"
+    no_rule = bool(_NO_RULE_CHAPTER.search(chapter))
+    if kind == ClauseKind.GUIDE and not is_form and not no_rule and _has_prohibition(own_text):
         return ClauseKind.CONDITION, "PROHIBITION"
     if kind == ClauseKind.DATA and len(_RANK_DEFINITION.findall(own_text)) >= _RANK_DEFINITION_MIN:
         return ClauseKind.CONDITION, "RANK"  # 656: 일정 장 안의 순위 기준 표

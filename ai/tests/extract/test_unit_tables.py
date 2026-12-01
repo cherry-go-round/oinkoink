@@ -410,3 +410,52 @@ def test_same_complex_in_two_units_shares_one_group() -> None:
     assert len({a.allocation_group_id for a in single}) == 1
     assert single[0].allocation_group_id is not None
     assert any("모집단위 여럿" in m for m in result.marks)
+
+
+def test_waitlist_table_without_target_column_makes_allocations() -> None:
+    """879 국민임대: 공급대상 칸 없는 「모집할 예비자수」 표로 행마다 배정을 만든다(예비 호수 같음).
+    단지명으로 모집단위를 맞추고, 경로가 여럿이면 같은 묶음 id로 나눠 쓴다."""
+    deoksung, shinhan = _unit("공주덕성 그린시티빌"), _unit("공주신한1차")
+    one = [TRACKS[0]]
+
+    result = _allocations(_source(GONGJU), [deoksung, shinhan], one)
+
+    assert [
+        (a.recruit_unit_id, a.house_type, a.units, a.waitlist_units, a.allocation_group_id)
+        for a in result.supply_allocations
+    ] == [
+        (deoksung.recruit_unit_id, "35", 100, 100, None),
+        (deoksung.recruit_unit_id, "41", 20, 20, None),
+        (shinhan.recruit_unit_id, "42", 50, 50, None),
+    ]
+    shared = _allocations(_source(GONGJU), [deoksung, shinhan], TRACKS[:2])
+    assert len(shared.supply_allocations) == 6
+    assert shared.supply_allocations[0].allocation_group_id == (
+        shared.supply_allocations[1].allocation_group_id
+    )
+
+
+def test_waitlist_table_shared_count_and_stated_total() -> None:
+    """879: 두 행이 나눠 쓰는 호수 칸(rowspan)은 같은 묶음 id다. 머리글 합계와 행 합이 다르면
+    만들지 않는다. 단지를 못 맞추면 표시만 남긴다."""
+    iksan = _unit("익산한스빌")
+
+    result = _allocations(_source(IKSAN), [iksan], [TRACKS[0]])
+
+    assert [(a.house_type, a.units) for a in result.supply_allocations] == [
+        ("26A", 170),
+        ("26B", 170),
+    ]
+    groups = {a.allocation_group_id for a in result.supply_allocations}
+    assert len(groups) == 1 and None not in groups
+
+    stated = GONGJU.replace("모집할 예비자수", "모집할 예비자수 (200)")
+    wrong = _allocations(
+        _source(stated), [_unit("공주덕성 그린시티빌"), _unit("공주신한1차")], [TRACKS[0]]
+    )
+    assert wrong.supply_allocations == []
+    assert any("머리글 200, 행 합 170" in m for m in wrong.marks)
+
+    lost = _allocations(_source(GONGJU), [_unit("다른단지"), _unit("또다른단지")], [TRACKS[0]])
+    assert lost.supply_allocations == []
+    assert any("배정 모집단위 없음" in m for m in lost.marks)

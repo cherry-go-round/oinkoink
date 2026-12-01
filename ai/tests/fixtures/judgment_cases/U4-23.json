@@ -46,7 +46,7 @@
                 "cmp": "<=",
                 "left": {
                   "agg": "sum",
-                  "member": "total_asset",
+                  "member": "total_assets",
                   "scope": "HS-M08-self-parents"
                 },
                 "right": {

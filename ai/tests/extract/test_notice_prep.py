@@ -132,6 +132,18 @@ def test_numbered_tier_outside_dictionary_in_axis_chapter(make_clause, make_docu
     ]
 
 
+def test_title_without_hangul_is_not_tier(make_clause, make_document) -> None:
+    """863: 출력 시각 「2026-11-18 14:44:24」가 절 제목이 돼도 경로 「14:44:24」를 만들지 않는다."""
+    path = ["3. 신청자격 및 입주자 선정방법"]
+    clauses = [
+        make_clause("C-aaaaaaaa-0001", "청년", [*path, "3-2. 청년 계층"]),
+        make_clause("C-aaaaaaaa-0002", "기준", [*path, "2026-11-18 14:44:24", "■ 순위"]),
+    ]
+    prep = build_notice_prep(make_document(clauses), _meta("행복주택 예비입주자 모집"))
+
+    assert [t.source_label for t in prep.apply_tracks] == ["청년"]
+
+
 def test_bracketed_summary_tier_is_same_track(make_clause, make_document) -> None:
     """798 인천산곡 행복주택: p.1 요약 「[신혼부부·한부모가족 계층]」과 본문
     「3-1. 신혼부부·한부모가족 계층」은 같은 계층이라 경로가 하나다."""

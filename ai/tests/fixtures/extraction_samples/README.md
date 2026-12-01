@@ -13,7 +13,7 @@
 
 `guri-namyangju-happy-housing.json`은 **판정 테스트용 작은 샘플**이다(S15P31A303-182). U4 테스트 21(조항 충돌, 결과 동일)을 쓰려고 넣었고, 공고 전체를 담지 않는다.
 
-규칙의 사람 칸 이름은 -415 전 임시 목록의 옛 이름 그대로 둔다(지금 `extract/columns.py`는 카탈로그에서 목록을 만든다). 판정 엔진의 옛 이름 변환(`judgment/legacy_fields.py`, -414)을 시험하는 입력으로 쓴다. 옛 이름 공개 차수가 0건이 되어 변환을 지울 때(S15P31A303-461) 카탈로그 이름으로 바꾼다.
+규칙의 사람 칸 이름은 카탈로그 식별자다. 처음에는 -415 전 임시 목록의 옛 이름이었고, S15P31A303-461에서 판정 엔진의 옛 이름 변환(-414 D1)으로 한 번 바꿔 쓴 뒤 변환을 지웠다. 바꾸기 전과 엔진이 읽는 값이 같다. 대응 칸이 없는 옛 세대원 칸은 `UNSUPPORTED|alive`처럼 판정 불가 칸으로 남겼다.
 
 한 파일에 공고 버전 1개가 들어 있다. 최상위 키는 스키마 4.3의 객체 이름이고, 값은 그 객체 행의 배열이다. `schema_version`은 `"1.5"`이다.
 
@@ -30,11 +30,11 @@
 
 ## 만들 때 임시로 쓴 곳
 
-샘플을 쓸 때(10월 말) 스키마·컬럼 목록이 정해지지 않아 임시로 쓴 곳이다. 스키마는 1.5, 컬럼은 카탈로그(`catalog/`)로 정해졌지만 샘플은 위 이유로 그대로 둔다.
+샘플을 쓸 때(10월 말) 스키마·컬럼 목록이 정해지지 않아 임시로 쓴 곳이다. 스키마는 1.5, 컬럼은 카탈로그(`catalog/`)로 정해졌다. 조건식 칸은 -461에서 카탈로그 이름으로 바꿨고, 나머지는 그대로 둔다.
 
-- **조건식 컬럼**: 임시 이름(옛 이름)이다.
-  - 사용자: `birth_date`, `car_value`, `graduation_or_dropout_date`, `income_base_sido`, `income_base_sigungu`, `is_basic_livelihood`, `is_disabled`, `is_householder`, `is_married`, `is_near_poverty`, `monthly_income`, `owns_house_self`, `residence_sido`, `residence_sigungu`, `school_sido`, `school_sigungu`, `single_parent_certified`, `study_work_status`, `subscription_payment_count`, `total_asset`
-  - 세대원: `alive`, `car_value`, `is_basic_livelihood`, `is_disabled`, `is_near_poverty`, `lived_with_before_split`, `monthly_income`, `owns_house`, `parents_divorced`, `same_registry`, `single_parent_certified`, `total_asset`
+- **조건식 컬럼**(-461 뒤):
+  - 사용자: `applicant_car_value`, `applicant_monthly_income`, `applicant_total_assets`, `birth_date`, `graduation_date`, `is_basic_livelihood_recipient`, `is_engaged`, `is_household_head`, `is_job_seeker`, `is_married_or_engaged`, `is_near_poor`, `is_single_parent_support_target`, `is_university_student`, `owns_house`, `registered_disabled_relations`, `residence_sido`, `residence_sigungu`, `subscription_payment_count`, `university_location_sido`, `university_location_sigungu`, `workplace_sido`, `workplace_sigungu`
+  - 세대원: `car_value`, `is_resident_together`, `monthly_income`, `owns_house`, `total_assets`. 대응 칸이 없는 옛 칸은 판정 불가 칸이다: `UNSUPPORTED|alive`, `UNSUPPORTED|is_basic_livelihood`, `UNSUPPORTED|is_disabled`, `UNSUPPORTED|is_near_poverty`, `UNSUPPORTED|lived_with_before_split`, `UNSUPPORTED|parents_divorced`, `UNSUPPORTED|single_parent_certified`
 - **지역 값**: 시·군·구는 `"경기도 의정부시"`처럼 시·도를 앞에 붙인 문자열로 썼다. 같은 이름의 구(서울·부산 강서구)를 가르기 위해서다. U1에서 행정구역 코드로 바꿀 수 있다.
 - **Q&A 조항**: HWP·HWPX Q&A도 Upstage가 쪽으로 나눠 파싱한다. 그 쪽 번호를 `page_index`로 썼다.
 - **기타**: `post_snapshot_*`(LH 필수)는 비웠다. `s3_key`·`parse_result_s3_key`는 `sample/…` 자리표시다.

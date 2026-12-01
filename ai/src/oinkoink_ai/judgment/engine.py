@@ -57,6 +57,7 @@ from oinkoink_ai.judgment.evaluate import (
     uses_unit_attr,
 )
 from oinkoink_ai.judgment.gate import find_gate_response
+from oinkoink_ai.judgment.gated import apply_gated_fields
 from oinkoink_ai.judgment.identify import identify_track
 from oinkoink_ai.judgment.operands import to_date
 from oinkoink_ai.judgment.points import build_points
@@ -67,7 +68,9 @@ from oinkoink_ai.schema.models import ScopeUnit as SchemaScopeUnit
 
 # 같은 입력에 결과가 바뀌는 수정이면 올린다. Java 재사용 조건과 판정 기록에 쓰인다(-270 4절)
 # 678: 가점·감점·금지 효과 조건의 all은 해당 없음이 이겨 켜지지 않음(계약한 적 없으면 감점 없음)
-ENGINE_VERSION = "0.8.3"
+# 461: 옛 칸 이름 규칙 변환을 지움(옛 이름 공개 차수는 서비스에서 내린 QA 공고뿐)
+# 862: 카탈로그 노출 조건이 거짓이고 답이 없는 본인 칸을 해당 없음으로 읽음(BE가 묻지 않는 칸)
+ENGINE_VERSION = "0.8.5"
 
 
 @dataclass(frozen=True)
@@ -99,8 +102,9 @@ def judge(bundle: NoticeBundle, request: DetailRequest) -> DetailResponse:
     # 옛 칸 이름 규칙은 번들을 만들 때 카탈로그 이름으로 바꿔 둔다(-414 D1, -364). 요청은 카탈로그
     # 이름만 온다(-402)
     extraction = bundle.extraction
-    # 이 공고의 공고 전용 답을 사람 스냅샷 위에 덮어 읽는다(-392 D3). 상세·묶음 모두 이 길이다
-    ctx = JudgmentContext.create(extraction, apply_notice_answers(request))
+    # 이 공고의 공고 전용 답을 사람 스냅샷 위에 덮어 읽는다(-392 D3). 상세·묶음 모두 이 길이다.
+    # 노출 조건이 거짓인 본인 칸은 BE가 묻지 않으므로 해당 없음으로 읽는다(-862)
+    ctx = JudgmentContext.create(extraction, apply_gated_fields(apply_notice_answers(request)))
     track_ids = [t.apply_track_id for t in extraction.apply_track]
     # 이 공고 버전에 없는 경로 id면 지정 없음으로 계산한다(D30)
     my_track_id = request.my_apply_track_id if request.my_apply_track_id in track_ids else None

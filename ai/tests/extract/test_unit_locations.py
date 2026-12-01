@@ -150,6 +150,18 @@ def test_skips_rows_that_point_to_different_places() -> None:
     assert any("지역 여럿(표)" in mark for mark in result.marks)
 
 
+def test_skips_rows_when_one_address_has_no_city() -> None:
+    """시·군·구가 빈 후보와 있는 후보가 섞여도 기록만 남기고 넘어간다(858, LH 2015122300021064)."""
+    mixed = GONGJU.replace("공주신한1차", "공주덕성 그린시티빌").replace(
+        "충청남도 공주시 의당면", "충청남도 의당면"
+    )
+
+    result = set_unit_locations([_source((mixed,))], [_unit("공주덕성 그린시티빌")])
+
+    assert _places(result.recruit_units) == [(None, None)]
+    assert any("지역 여럿(표)" in mark for mark in result.marks)
+
+
 def test_fills_single_complex_from_build_site_line() -> None:
     line = "1. 건설위치 : 강원특별자치도 정선군 사북6길 8"
     office = "※ 서류제출 장소(등기우편 발송 주소) : 24365 강원특별자치도 춘천시 공지로 337"

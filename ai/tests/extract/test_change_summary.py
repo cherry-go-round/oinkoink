@@ -132,7 +132,8 @@ def test_doc_changes_are_counted_without_values() -> None:
 
 def test_only_required_rules_count_as_eligibility() -> None:
     current = _next_version()
-    _find(current, "rule", "R-M08X-02")["condition"]["right"] = {"const": True}  # 등급 필수
+    # 등급 필수(미혼 조건 any의 첫 비교)
+    _find(current, "rule", "R-M08X-02")["condition"]["any"][0]["right"] = {"const": True}
     _find(current, "rule", "R-M08X-11")["effect"] = {"kind": "ADD_POINTS", "value": 5}  # 보조
     for clause_id in ("C-b40127b8-0001", "C-b40127b8-0025", "C-b40127b8-0039"):
         _change_text(current, clause_id)

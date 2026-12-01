@@ -3747,7 +3747,8 @@
         "RESERVE_HOLD",
         "SAME_NOTICE_DATE",
         "RESERVE_REPLACED",
-        "MOVE_IN_CLEAR"
+        "MOVE_IN_CLEAR",
+        "SAME_NOTICE_ONCE"
       ],
       "title": "RestrictionCode",
       "type": "string"

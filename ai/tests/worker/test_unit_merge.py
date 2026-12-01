@@ -174,3 +174,49 @@ def test_letter_suffix_only_on_rent_side_still_merges() -> None:
     )
 
     assert [u.recruit_unit_id for u in merged.recruit_units] == ["RU-a"]
+
+
+def test_empty_wider_units_are_deleted() -> None:
+    """863: 배정·임대조건이 없고 다른 단위 이름을 품은 단위(덧이름·이어 붙임·띄어쓰기)를 지운다."""
+    yangsan, yangsan_wide = _unit("RU-1", "양산대석"), _unit("RU-2", "양산대석 휴먼시아")
+    a, b, c = _unit("RU-3", "장성영천2"), _unit("RU-4", "장성삼계"), _unit("RU-5", "장성수산")
+    joined = _unit("RU-6", "장성영천2 장성삼계, 장성수산")
+    tongyeong, spaced = _unit("RU-7", "통영안정"), _unit("RU-8", "통영 안정")
+    units = [yangsan, yangsan_wide, a, b, c, joined, tongyeong, spaced]
+    rents = [_rent(u, "46") for u in (yangsan, a, b, c, tongyeong)]
+
+    merged = merge_split_recruit_units(units, [], rents)
+
+    assert [u.name for u in merged.recruit_units] == [
+        "양산대석",
+        *"장성영천2 장성삼계 장성수산".split(),
+        "통영안정",
+    ]
+    assert len(merged.rent_conditions) == 5 and len(merged.marks) == 3
+
+
+def test_referenced_or_other_number_units_stay() -> None:
+    """가리키는 객체가 있거나, 품은 이름 뒤가 숫자로 이어지거나(1단지 ⊄ 10단지), 짧으면 남긴다."""
+    one, ten = _unit("RU-1", "대전도안 1단지"), _unit("RU-2", "대전도안 10단지")
+    house, house_addr = (
+        _unit("RU-3", "상도4동 미소주택"),
+        _unit("RU-4", "상도4동 미소주택(성대로14길 77)"),
+    )
+    block, wide_block = _unit("RU-5", "A4"), _unit("RU-6", "A4블록")
+    units = [one, ten, house, house_addr, block, wide_block]
+
+    merged = merge_split_recruit_units(units, [_allocation(house_addr, "26")], [_rent(one, "46")])
+
+    assert [u.recruit_unit_id for u in merged.recruit_units] == [
+        "RU-1", "RU-2", "RU-3", "RU-4", "RU-5", "RU-6"
+    ]  # fmt: skip
+
+
+def test_empty_wider_house_group_unit_stays() -> None:
+    """주택군 단위는 뒤에서 주택목록 행이 이름으로 붙으므로 지우지 않는다."""
+    narrow = _unit("RU-1", "대방동 미소주택")
+    wide = _unit("RU-2", "대방동 미소주택 2호").model_copy(update={"unit_kind": "HOUSE_GROUP"})
+
+    merged = merge_split_recruit_units([narrow, wide], [], [_rent(narrow, "26")])
+
+    assert len(merged.recruit_units) == 2

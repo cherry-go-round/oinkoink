@@ -1,6 +1,6 @@
 """판정 엔진 조건식 해석(S15P31A303-271)을 U4 정답 10건과 단위 케이스로 검사한다.
 
-샘플 추출은 옛 칸 이름이라 운영과 같게 `replace_legacy_rule_fields`(-414 D1)를 거쳐 읽는다.
+샘플 추출은 카탈로그 이름이다(-461에서 옛 이름을 바꿔 썼다).
 단위 케이스의 세대범위는 카탈로그 칸(`is_resident_together`)으로 바꾼 것을 쓴다(-414 D1-2).
 
 U4 정답(182)의 조건마다 결과·사유·대표 사유·근거 조항·counted·순위 묶음이 엔진 결과와 같아야 한다.
@@ -25,7 +25,6 @@ from oinkoink_ai.judgment import (
     list_used_fields,
 )
 from oinkoink_ai.judgment.evaluate import ConditionRole
-from oinkoink_ai.judgment.legacy_fields import replace_legacy_rule_fields
 from oinkoink_ai.schema import ExtractionResult
 from oinkoink_ai.schema.expr import Expr
 from oinkoink_ai.schema.models import Rule
@@ -55,8 +54,7 @@ def build_case_input(case: dict) -> dict:
 
 
 def read_extraction(sample: dict) -> ExtractionResult:
-    """옛 칸 이름 샘플을 운영(`judge()`)과 같게 카탈로그 이름으로 읽는다(-414 D1)."""
-    return replace_legacy_rule_fields(ExtractionResult.model_validate(sample))
+    return ExtractionResult.model_validate(sample)
 
 
 def build_context(case: dict) -> JudgmentContext:
@@ -1037,7 +1035,7 @@ def test_unsupported_rule_with_placeholder_keeps_known_not_met(
 
 def test_unsupported_rule_without_placeholder_stays_needs_review() -> None:
     """자리표시가 없는 미등록 규칙은 표현되는 대안만 썼을 수 있어(지시 488-v1까지) 충족 안
-    됨이어도 지금처럼 확인 필요다. 옛 이름 변환 표시(`UNSUPPORTED|`)도 근거가 아니다."""
+    됨이어도 지금처럼 확인 필요다. 카탈로그 밖 칸 표시(`UNSUPPORTED|`)도 근거가 아니다."""
     legacy = cmp(user("UNSUPPORTED|old_field"), "==", const(True))
     for condition in (MARRIED, {"all": [MARRIED, legacy]}):
         e = evaluate_rule(

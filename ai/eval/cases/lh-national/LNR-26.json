@@ -59,7 +59,7 @@
         },
         "expected_rank": 1,
         "main_reason": null,
-        "fields_to_ask": []
+        "fields_to_ask": ["long_term_care_grade"]
       }
     ]
   },
