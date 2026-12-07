@@ -1,6 +1,6 @@
 <div align="center">
   <img src="frontend/public/share/kakao-card.png" alt="어디살까 · oinkoink" width="600">
-  <h1>공공임대, 공고를 찾고 신청을 챙기는 앱</h1>
+  <h1>내 조건대로 찾는 공공임대</h1>
   <p>LH·SH·GH 공고를 한곳에서 찾고, 내 조건에 맞는지 확인하세요.<br>신청을 기록하면 다음 일정과 필요한 서류도 함께 챙길 수 있어요.</p>
   <p><strong>6인 팀 프로젝트</strong> · 홍석호 / 백엔드 개발</p>
   <p>
