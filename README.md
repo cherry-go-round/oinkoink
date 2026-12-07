@@ -86,8 +86,10 @@ docker compose ps
 
 ## 함께 만든 사람들
 
-**프런트엔드** 김예원 · 조은진<br>
-**백엔드** 이가은 · 임지영 · 홍석호<br>
-**AI** 심재현
+| 역할 | 팀원 |
+| --- | --- |
+| 프런트엔드 | 김예원 · 조은진 |
+| 백엔드 | 이가은 · 임지영 · 홍석호 |
+| AI | 심재현 |
 
 [API 명세](docs/api/notice-analysis-api.md) · [백엔드 설계 결정](backend/docs/adr/README.md) · [AI 처리 흐름](ai/docs/pipeline.md) · [문서 색인](docs/README.md)
