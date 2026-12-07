@@ -22,6 +22,12 @@
 | ⚙️ **Backend** | 이가은 · 임지영 · 홍석호 |
 | 🤖 **AI** | 심재현 |
 
+## 백엔드 기여 · 홍석호
+
+- **신청 기록과 서류 체크**를 맡았습니다. 여러 서비스에 흩어진 상태 변경·종료·제출 제한을 `HousingApplicationRecord`로 모아 DB 없이 검증할 수 있게 했습니다. 루트에는 판단에 필요한 기록 상태와 제출 단계만 읽어 들이도록 했습니다. 같은 공고를 AI가 다시 분석해 서류 ID가 바뀌어도 기존 체크를 유지하도록 서류의 `natural_key`와 단계·대상자를 함께 비교했습니다. [신청 기록 구현](https://github.com/cherry-go-round/oinkoink/commit/604dee242ce816e8e6f4ee44ea426302ae842ddb) · [설계 결정](backend/docs/adr/0025-application-record-aggregate.md) · [서류 체크 구현](https://github.com/cherry-go-round/oinkoink/commit/4cb19a245b36580623325922ee4a67dea0264985)
+- **신청·서류 마감 알림과 예약 푸시**를 구현했습니다. 알림을 한 건씩 보내던 워커를 최대 100건씩 발송하도록 바꾸고, 접수 결과와 재시도는 알림별로 기록했습니다. 로컬 Expo HTTP 대역에 알림 1,000건을 보내는 시험에서 발송 요청이 **1,000회에서 10회**로 줄었습니다. [마감 알림 구현](https://github.com/cherry-go-round/oinkoink/commit/23eddef6b5fbf73d593f60301be4ccf48540db97) · [묶음 발송 구현](https://github.com/cherry-go-round/oinkoink/commit/d07354f59cf5a57f6bca6cbbbde37e8eceb4debf) · [측정 결과](docs/result/backend/push-send-batching.md)
+- **홈 공고 건수 조회**를 개선했습니다. 목록과 같은 지역·접수 상태 규칙을 적용하면서 카드 표시용 집계를 생략하는 전용 조회를 만들었습니다. 개발 DB에서 후보 152건의 조회 결과가 이전과 일치했고, SQL 실행 시간 중앙값은 **70.78ms에서 11.25ms**로 줄었습니다. [조회 구현](https://github.com/cherry-go-round/oinkoink/commit/b460b9914bd6cabee5c5006770952c4f67bfede9) · [측정 결과](docs/result/backend/home-notice-count-query.md)
+
 ## 📁 프로젝트 구조
 
 ```text
