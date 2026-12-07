@@ -1,8 +1,7 @@
 <div align="center">
-  <img src="frontend/public/share/kakao-card.png" alt="어디살까 · oinkoink" width="600">
-  <h1>내 조건대로 찾는 공공임대</h1>
-  <p>LH·SH·GH 공고를 한곳에서 찾고, 내 조건에 맞는지 확인하세요.<br>신청을 기록하면 다음 일정과 필요한 서류도 함께 챙길 수 있어요.</p>
-  <p><strong>6인 팀 프로젝트</strong> · 홍석호 / 백엔드 개발</p>
+  <h1>어디살까</h1>
+  <p><strong>내 조건대로 찾는 공공임대</strong></p>
+  <p>LH·SH·GH 공고를 한곳에서 찾고, 자격 확인부터 주택 비교와 서류 준비까지.</p>
   <p>
     <a href="frontend/README.md#로컬-실행">샘플 데이터로 둘러보기</a> ·
     <a href="#백엔드-기여--홍석호">개인 기여</a> ·
@@ -10,22 +9,20 @@
   </p>
 </div>
 
-> AWS 개발 서버 운영은 종료했습니다. 앱 화면은 로컬 샘플 데이터로 살펴볼 수 있습니다.
-
-<br>
-
 ## 어디살까에서 할 수 있는 일
-
-지역과 접수 상태로 공고를 찾고, 내 자격을 확인한 뒤 주택 비교와 서류 준비까지 이어갈 수 있어요.
 
 | 신청 자격 확인 | 주택 비교 | 서류 준비 |
 | :---: | :---: | :---: |
 | <a href="docs/screenshots/eligibility.png"><img src="docs/screenshots/eligibility.png" alt="신청 자격 충족 여부와 예상 순위를 보여주는 화면" width="210"></a> | <a href="docs/screenshots/housing-comparison.png"><img src="docs/screenshots/housing-comparison.png" alt="두 주택의 보증금, 임대료, 면적과 주변 시설을 비교하는 화면" width="210"></a> | <a href="docs/screenshots/document-checklist.png"><img src="docs/screenshots/document-checklist.png" alt="제출 기한과 서류별 준비 상태를 보여주는 체크리스트 화면" width="210"></a> |
 | 충족 근거와 예상 순위 확인 | 보증금·임대료·생활 여건 비교 | 제출 기한과 준비 상태 확인 |
 
+> AWS 개발 서버 운영은 종료했습니다. 앱 화면은 로컬 샘플 데이터로 살펴볼 수 있습니다.
+
 <br>
 
 ## 백엔드 기여 · 홍석호
+
+6인 팀 프로젝트에서 백엔드를 맡았습니다.
 
 ### 홈 공고 건수 조회
 
