@@ -2852,11 +2852,11 @@ GET /notices/{noticeId}
 | --- | --- |
 | 공고명 | `title` |
 | 접수 마감 | `receipt.end`(`date`, `time`은 원문에 시각이 있을 때만). `end`가 `null`이면 마감일을 쓰지 않는다. `rolling: true`면 상시 모집, `rounds[]`가 있으면 차수마다 마감이 다르다. 문구는 A11 카드·A14 상단과 같은 규칙을 쓴다 |
-| 웹 링크(`webUrl`·`mobileWebUrl`) | `https://oinkoink.kr/announcements/{noticeId}`. 웹 공고 상세 화면이다 |
+| 웹 링크(`webUrl`·`mobileWebUrl`) | `https://oinkoink.kr/announcements/{noticeId}`. 과거 배포에서 공고 상세 화면을 열었다. AWS 서버 종료로 현재는 이용할 수 없다. |
 | 앱 실행 파라미터(`androidExecutionParams`) | `{ "noticeId": "{noticeId}" }`. 키 이름은 `noticeId`로 고정한다 |
 
 - 앱이 설치된 Android 카카오톡에서 버튼을 누르면 카카오톡이 `kakao{네이티브 앱 키}://kakaolink?noticeId=…`로 앱을 연다. 앱은 이 링크를 공고 상세(`/announcements/{noticeId}`)로 바꿔 연다(FE -564). 네이티브 앱 키는 카카오 로그인(-609)과 같은 값이다.
-- Android App Links(`/.well-known/assetlinks.json`)·nginx 설정은 두지 않는다. 카카오톡 공유는 위 실행 파라미터로 앱을 열기 때문이다. 카카오톡 밖(문자·브라우저 등)에 붙인 `oinkoink.kr` 주소는 웹으로 열린다. 이것도 앱으로 열어야 하면 별도 티켓으로 한다.
+- Android App Links(`/.well-known/assetlinks.json`)·nginx 설정은 두지 않는다. 카카오톡 공유는 위 실행 파라미터로 앱을 열기 때문이다. 카카오톡 밖(문자·브라우저 등)에 붙인 `oinkoink.kr` 주소는 배포 당시 웹에서 열렸다. 이것도 앱으로 열어야 하면 별도 티켓으로 한다.
 - A14는 비로그인도 조회할 수 있다. 앱의 로그인 화면과 링크 진입 처리는 FE(-564)가 한다.
 - 앱이 없는 사람이 Android 카카오톡에서 버튼을 누를 때 웹 링크로 가는지 마켓 URL로 가는지는 확인하지 못했다. 실기기에서 확인한다.
 

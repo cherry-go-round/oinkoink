@@ -1,5 +1,7 @@
 # AI 서버 운영 절차
 
+> AWS EC2 개발 서버는 운영을 종료했다. 아래 AI 워커 운영 명령과 접속 절차는 당시 환경의 기록이다.
+
 개발 서버(`k15a303.p.ssafy.io`)에서 AI 파트가 하는 일을 모았다. 흐름은 [파이프라인 한 장 요약](pipeline.md)에 있다. 배포·컨테이너 구성은 `infra/deploy/README.md`와 `infra/deploy/ai-compose.yaml`(ai-api·ai-worker)을 따른다.
 
 ## 지켜야 할 것

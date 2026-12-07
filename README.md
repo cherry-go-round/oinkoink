@@ -6,6 +6,14 @@
 
 </div>
 
+## 서비스 이용 안내
+
+프로젝트 기간에 사용한 **AWS EC2 서버의 운영을 종료했습니다.** 기존 웹 데모와 앱에서 사용하던 API는 이용할 수 없습니다.
+
+- 화면을 살펴보려면 [프런트엔드 로컬 실행](frontend/README.md#로컬-실행)에서 목 데이터를 사용하세요.
+- 백엔드와 AI 판정 API는 아래 [로컬 개발 환경](#-로컬-개발-환경)에서 실행할 수 있습니다.
+- 당시 배포 구조는 [포팅 매뉴얼](exec/포팅메뉴얼.md)과 [자동 배포 기록](infra/deploy/README.md)에 정리되어 있습니다.
+
 ## 👥 팀 구성
 
 | 파트 | 이름 |
@@ -23,7 +31,7 @@ S15P31A303
 ├── frontend/               # 프런트엔드 · 파트별 AGENTS.md/CLAUDE.md
 ├── backend/                # 백엔드 · 파트별 AGENTS.md/CLAUDE.md
 ├── ai/                     # AI · 파트별 AGENTS.md/CLAUDE.md
-├── infra/                  # 인프라·배포 (개발 서버용 Nginx·DB·배포 설정)
+├── infra/                  # 기존 배포 구성 (Nginx·DB·CI/CD)
 ├── compose.yaml            # 로컬 개발 환경 (DB·BE·AI)
 ├── .env.example            # 로컬 개발 환경 설정 예시
 ├── docs/
@@ -39,7 +47,7 @@ S15P31A303
 
 ## 🐳 로컬 개발 환경
 
-저장소 루트의 `compose.yaml`로 내 PC에 PostgreSQL·백엔드·AI 판정 API(ai-api)를 띄운다. 개발 서버와 같은 PostgreSQL 18.6이고, 백엔드가 시작할 때 Flyway가 테이블을 만든다. 앱(FE)은 `frontend/README.md`를 따른다.
+저장소 루트의 `compose.yaml`로 내 PC에 PostgreSQL·백엔드·AI 판정 API(ai-api)를 띄운다. PostgreSQL 18.6을 사용하며, 백엔드가 시작할 때 Flyway가 테이블을 만든다. 앱(FE)은 `frontend/README.md`를 따른다.
 
 **준비**: Docker Desktop 실행 (작업 표시줄에 고래 아이콘)
 
@@ -71,7 +79,7 @@ docker compose down -v         # 중지 + DB 데이터까지 초기화
 - AI는 판정 API(ai-api)만 띄운다. 공고 규칙을 로컬 DB에서 읽는데, 로컬 DB에는 공고 데이터가 없어 판정 요청은 `NOT_READY`(공개된 규칙 없음)로 끝난다(공고 데이터 적재는 S15P31A303-230). 공고 처리(ai-worker)는 실제 외부 API 크레딧을 써서 compose에 넣지 않았다(`ai/src/oinkoink_ai/worker/README.md` "run-local").
 - **누가 어떻게 쓰나**: FE·AI 담당은 `up -d --build`로 전부 띄운다. BE 담당은 DB(판정 API가 필요하면 `ai-api`도)만 띄우고 백엔드는 IDE·`bootRun`으로 실행한다(`backend/README.md` "로컬 실행").
 - 포트는 내 PC(`127.0.0.1`)에서만 열린다. 다른 프로그램과 겹치면 `.env`의 `POSTGRES_PORT`·`BACKEND_PORT`·`BACKEND_MANAGEMENT_PORT`·`AI_PORT`를 바꾼다.
-- 로컬은 계정 하나(`oinkoink`)로 앱·마이그레이션을 모두 돌린다. 개발 서버는 앱 계정을 따로 써서 권한 밖 쿼리가 거부된다(`backend/src/main/resources/db/migration/README.md` "계정과 권한"). 로컬에서 되던 쿼리가 서버에서 `permission denied`면 권한 표를 확인한다.
+- 로컬은 계정 하나(`oinkoink`)로 앱과 마이그레이션을 실행한다. 이전 개발 서버는 앱 계정을 별도로 두고 쿼리 권한을 제한했다([계정과 권한](backend/src/main/resources/db/migration/README.md)).
 
 ## 🤝 협업과 AI 작업
 

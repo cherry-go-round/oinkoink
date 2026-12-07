@@ -1,6 +1,6 @@
 # 어디살까 — Frontend
 
-Expo(React Native) 기반 Android 앱이다. 서버에 배포하지 않고 `https://oinkoink.kr/api`로 백엔드를 호출한다.
+Expo(React Native) 기반 Android 앱이다. AWS 개발 서버 운영을 종료해 기존 웹 데모와 앱 API는 이용할 수 없다. 화면을 살펴보려면 로컬에서 목 데이터를 사용한다.
 
 ## 요구 버전
 
@@ -20,6 +20,7 @@ Expo(React Native) 기반 Android 앱이다. 서버에 배포하지 않고 `http
 cd frontend
 npm install
 cp .env.example .env      # Windows: copy .env.example .env
+# 복사한 .env에서 EXPO_PUBLIC_USE_MOCK=true로 설정한 뒤 실행
 npx expo start
 ```
 
@@ -27,7 +28,7 @@ Metro가 뜨면 QR 코드를 Android 기기의 **Expo Go** 앱으로 찍는다. 
 
 에뮬레이터로 보려면 Android Studio에서 AVD를 하나 만들고 `ANDROID_HOME`을 설정한 뒤 Metro 화면에서 `a`를 누른다.
 
-`.env.example` 그대로면 개발 서버(`https://oinkoink.kr/api`)에 붙는다. 카카오 로그인은 콜백 페이지를 로컬 Metro(`localhost:8081`)가 띄우므로, 에뮬레이터나 USB로 연결한 기기에서 `adb reverse tcp:8081 tcp:8081`을 실행한 뒤 확인한다. 웹 브라우저는 서버 CORS 때문에 실 API를 부를 수 없어 `EXPO_PUBLIC_USE_MOCK=true`로 본다.
+`.env.example`은 이전 서버 주소를 담고 있다. 목 모드에서는 백엔드 연결 없이 샘플 데이터로 화면을 볼 수 있다. 실제 API를 확인하려면 [로컬 개발 환경](../README.md#-로컬-개발-환경)에서 백엔드를 띄우고, 기기에서 접근 가능한 API 주소를 `EXPO_PUBLIC_API_URL`에 지정한 뒤 `EXPO_PUBLIC_USE_MOCK=false`로 바꾼다. 카카오 로그인을 연동할 때는 새 환경의 `KAKAO_REDIRECT_URI`를 설정하고 카카오 콘솔에도 등록한다. 기존 앱의 카카오톡 공유에서 웹으로 열리는 링크는 종료된 데모 주소를 사용한다.
 
 ### Expo Go와 development build
 
@@ -46,6 +47,8 @@ Android Expo Go는 SDK 53부터 원격 푸시 알림을 지원하지 않는다. 
 - 카카오 콘솔 → 플랫폼 → Android에 패키지명 `kr.oinkoink.app`과 APK 서명 키의 **키 해시**가 등록돼 있어야 SDK 로그인이 된다. 지금은 EAS `preview` 서명 키만 등록했다. 다른 키로 서명한 APK(스토어 앱 서명 등)는 그 키 해시를 따로 등록한다.
 
 ## 앱 빌드(EAS)
+
+> 아래는 프로젝트 당시의 EAS 구성이다. 기존 서버 주소를 사용하는 APK는 종료된 API에 연결할 수 없다. 새 환경에 연결할 때는 EAS 프로필의 API 주소를 바꾼다.
 
 휴대폰에 설치할 APK는 Expo의 빌드 서비스(EAS)에서 만든다. 프로젝트는 Expo 팀 조직 `a303` 아래 [`eodisalka`](https://expo.dev/accounts/a303/projects/eodisalka)로 연결돼 있다. 빌드하려면 이 조직에 초대받은 Expo 계정이 필요하다. APK를 설치만 하는 사람은 계정이 없어도 된다.
 
@@ -66,7 +69,7 @@ npx eas-cli@latest build -p android --profile preview
 
 ## 앱 업데이트(OTA)
 
-이미 설치한 preview APK는 앱을 다시 설치하지 않아도 바뀐 화면 코드를 받아 온다(EAS Update). **master에 머지(릴리스)되면** CI의 `fe-ota-update` job이 `preview` 채널에 업데이트를 올린다. 빌드 횟수를 쓰지 않는다. 테스터의 휴대폰 앱은 릴리스된 버전만 받고, develop에 머지된 변경은 웹(`https://oinkoink.kr`)으로 먼저 확인한다.
+프로젝트 기간에는 GitLab의 `fe-ota-update` 작업이 master 머지 후 EAS Update의 `preview` 채널에 업데이트를 올렸다. 테스터는 릴리스된 앱을 받았고, develop 변경은 당시 웹 데모에서 먼저 확인했다.
 
 - 휴대폰에서는 **앱을 완전히 껐다가 두 번 열면** 반영된다. 첫 실행에 내려받고, 다음 실행에 적용한다.
 - 업데이트는 같은 `runtimeVersion`을 가진 APK에만 간다. 정책은 `fingerprint`라 네이티브 쪽이 바뀌면 값이 자동으로 바뀌고, 맞지 않는 옛 APK는 업데이트를 받지 않는다(앱이 꺼지는 것을 막음).
@@ -77,7 +80,7 @@ npx eas-cli@latest build -p android --profile preview
 | 네이티브 패키지 추가·업그레이드(`npx expo install`로 넣는 네이티브 모듈), `app.json`의 권한·플러그인·아이콘·스플래시, Expo SDK 업그레이드 | 새 APK 빌드 후 다시 설치 |
 
 - `expo-updates`가 들어가기 전에 만든 APK는 OTA를 받지 못한다. 이후 만든 preview APK부터 받는다.
-- 수동으로 올릴 때(이 폴더에서, Expo 로그인 필요): `npx eas-cli@latest update --channel preview --environment preview --platform android --message "<설명>"`. `.env`가 아니라 셸의 `EXPO_PUBLIC_API_URL`을 쓰므로 PowerShell은 `$env:EXPO_PUBLIC_API_URL="https://oinkoink.kr/api"`를 먼저 실행한다.
+- 수동으로 올릴 때(이 폴더에서, Expo 로그인 필요): `npx eas-cli@latest update --channel preview --environment preview --platform android --message "<설명>"`. `.env`가 아니라 셸의 `EXPO_PUBLIC_API_URL`을 쓰므로 PowerShell은 `$env:EXPO_PUBLIC_API_URL="<새 배포 환경의 API 주소>"`를 먼저 실행한다.
 - CI는 GitLab CI/CD 변수 `EXPO_TOKEN`(Masked·Protected, Expo 조직 `a303`의 액세스 토큰)으로 로그인한다.
 - 올라간 업데이트 목록: [Expo 프로젝트 → Updates](https://expo.dev/accounts/a303/projects/eodisalka/updates)
 

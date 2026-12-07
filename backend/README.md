@@ -5,7 +5,7 @@
 실제 발송은 `oinkoink.push.enabled`가 켜진 푸시 워커가 처리한다.
 09:00분에 기록한 대상만 같은 날 재실행으로 복구한다. 이 시간에 스냅샷 생성이 실패하면 지난 차수를 소급하지 않는다.
 
-Spring Boot 기반 REST API 서버다. 앱(Expo)이 `https://oinkoink.kr/api`로 호출한다.
+Spring Boot 기반 REST API 서버다. 기존 AWS 개발 서버는 운영을 종료했다. API와 Swagger UI는 아래 로컬 실행 절차로 확인할 수 있다.
 
 ## 설계 문서
 
@@ -55,11 +55,10 @@ actuator(상태·지표)는 API 포트 8080이 아니라 관리 포트 8090에�
 | 환경 | Swagger UI | OpenAPI JSON |
 | --- | --- | --- |
 | 로컬 | `http://localhost:8080/swagger-ui.html` | `http://localhost:8080/v3/api-docs` |
-| 개발 서버 | `https://oinkoink.kr/swagger-ui.html` | `https://oinkoink.kr/v3/api-docs` |
 
-개발 서버 주소는 이 변경을 백엔드·Nginx에 배포한 뒤 사용할 수 있다. UI는 `/swagger-ui/index.html`로
-이동하며 `/swagger-ui/` 하위 리소스와 `/v3/api-docs/swagger-config`도 백엔드가 제공한다.
-Nginx 연결은 [설정 안내](../infra/nginx/README.md#api-문서-REDACTED-178)를 따른다.
+UI는 `/swagger-ui/index.html`로 이동하며 `/swagger-ui/` 하위 리소스와
+`/v3/api-docs/swagger-config`도 백엔드가 제공한다.
+이전 개발 서버의 Nginx 연결은 [설정 기록](../infra/nginx/README.md#api-문서-REDACTED-178)에 남아 있다.
 
 ### 사용 방법
 
@@ -74,9 +73,9 @@ Nginx 연결은 [설정 안내](../infra/nginx/README.md#api-문서-REDACTED-178
 
 ### 활성화와 문서 작성 기준
 
-- 로컬·개발 서버는 기본 활성화다. 환경변수 `API_DOCS_ENABLED=false`를 지정하고 앱을 재시작하면
-  OpenAPI와 Swagger UI를 모두 끈다. 개발 서버는 환경 파일 변경 후 컨테이너를 재생성한다.
-- 현재 개발 서버의 문서는 인증 없이 접근한다. Swagger UI는 같은 서버의 API를 호출한다.
+- 로컬에서 API 문서는 기본으로 활성화된다. 환경변수 `API_DOCS_ENABLED=false`를 지정하고 앱을 재시작하면
+  OpenAPI와 Swagger UI를 모두 끈다.
+- Swagger UI는 같은 서버의 API를 호출한다.
 - `/api/**`의 공개 업무 API만 문서에 포함한다. Actuator는 문서 대상이 아니며 기존 관리 포트를 유지한다.
 - Controller에는 문서 애너테이션을 달지 않는다. HTTP 계약은 `presentation/api`의 `<대상>Api` 인터페이스로
    분리한다. 사용 사례를 묶은 패키지는 `presentation/<업무>/api`에 둔다. Controller는 그 인터페이스를 구현하고
@@ -103,7 +102,7 @@ Nginx 연결은 [설정 안내](../infra/nginx/README.md#api-문서-REDACTED-178
 
 - 파일 이름 `V<yyyyMMddHHmm>__<설명>.sql`, 머지된 파일은 고치지 않는다. 자세한 규칙은 [db/migration/README.md](src/main/resources/db/migration/README.md)
 - 엔티티를 추가·변경하면 대응하는 마이그레이션을 같은 MR에 넣는다. `./gradlew test`(`FlywayMigrationTest` 등)가 테스트 DB에 적용하고 검사한다
-- 개발 서버 DB 접속 정보는 서버의 `backend.env`에만 있다([infra/db/README.md](../infra/db/README.md) "백엔드가 연결할 때")
+- 이전 개발 서버의 DB 연결 방식은 [DB 구성 기록](../infra/db/README.md)에 남아 있다.
 
 ### 공고 숨김
 

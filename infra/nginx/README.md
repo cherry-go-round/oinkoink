@@ -1,5 +1,7 @@
 # Nginx · HTTPS
 
+> AWS EC2 개발 서버는 운영을 종료했다. 아래 도메인과 HTTPS 설정은 당시 웹 및 API 구성 기록이다.
+
 개발 서버의 유일한 외부 입구. `https://oinkoink.kr/api/...` 요청을 백엔드로 전달하고, 그 외 주소에는 FE 웹 빌드를 보여 주며, Let's Encrypt 인증서를 자동 갱신한다.
 
 ```
