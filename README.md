@@ -1,8 +1,4 @@
-<div align="center">
-  <h1>어디살까</h1>
-  <p><strong>내 조건대로 찾는 공공임대</strong></p>
-  <p>LH·SH·GH 공고를 한곳에서 찾고, 자격 확인부터 주택 비교와 서류 준비까지.</p>
-</div>
+![어디살까 — 내 조건대로 찾는 공공임대. 앱의 공고 일정, 교통 경로, 신청 상태 화면.](docs/presentation-cover.png)
 
 ## 어디살까에서 할 수 있는 일
 
