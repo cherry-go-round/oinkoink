@@ -3,7 +3,8 @@
   <p><strong>내 조건대로 찾는 공공임대</strong></p>
   <p>LH·SH·GH 공고를 한곳에서 찾고, 자격 확인부터 주택 비교와 서류 준비까지.</p>
   <p>
-    <a href="frontend/README.md#로컬-실행">샘플 데이터로 둘러보기</a> ·
+    <a href="#어디살까에서-할-수-있는-일">앱 화면 보기</a> ·
+    <a href="frontend/README.md#로컬-실행">로컬 실행 방법</a> ·
     <a href="#백엔드-기여--홍석호">개인 기여</a> ·
     <a href="#시스템-구성">시스템 구성</a>
   </p>
@@ -16,7 +17,7 @@
 | <a href="docs/screenshots/eligibility.png"><img src="docs/screenshots/eligibility.png" alt="신청 자격 충족 여부와 예상 순위를 보여주는 화면" width="210"></a> | <a href="docs/screenshots/housing-comparison.png"><img src="docs/screenshots/housing-comparison.png" alt="두 주택의 보증금, 임대료, 면적과 주변 시설을 비교하는 화면" width="210"></a> | <a href="docs/screenshots/document-checklist.png"><img src="docs/screenshots/document-checklist.png" alt="제출 기한과 서류별 준비 상태를 보여주는 체크리스트 화면" width="210"></a> |
 | 충족 근거와 예상 순위 확인 | 보증금·임대료·생활 여건 비교 | 제출 기한과 준비 상태 확인 |
 
-> AWS 개발 서버 운영은 종료했습니다. 앱 화면은 로컬 샘플 데이터로 살펴볼 수 있습니다.
+> 기존 온라인 데모는 운영을 종료했습니다. 직접 사용해 보려면 [샘플 데이터로 로컬 실행](frontend/README.md#로컬-실행)을 참고하세요.
 
 <br>
 

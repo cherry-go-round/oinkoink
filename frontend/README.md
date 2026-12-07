@@ -14,24 +14,36 @@ Expo(React Native) 기반 Android 앱이다. AWS 개발 서버 운영을 종료�
 
 ## 로컬 실행
 
+저장소를 클론한 뒤 Node.js 24와 npm을 준비하세요. 샘플 모드에서는 백엔드, Docker, 카카오 계정 없이 앱을 열 수 있습니다.
+
+### 브라우저에서 샘플 실행
+
+아래 명령은 저장소 루트에서 실행합니다. 마지막 명령을 실행하면 로컬 웹 주소가 터미널에 표시됩니다.
+
 ```bash
 cd frontend
-npm install
-cp .env.example .env      # Windows: copy .env.example .env
-npx expo start
+npm ci
+cp .env.example .env
+npm start -- --web
 ```
 
-Metro가 뜨면 QR 코드를 Android 기기의 **Expo Go** 앱으로 찍는다. 같은 Wi-Fi가 아니면 `npx expo start --tunnel`을 쓴다.
+이미 `.env`가 있다면 복사 단계는 건너뛰고 `EXPO_PUBLIC_USE_MOCK=true`인지 확인하세요. Windows PowerShell에서 처음 복사할 때는 `Copy-Item .env.example .env`를 실행합니다.
 
-에뮬레이터로 보려면 Android Studio에서 AVD를 하나 만들고 `ANDROID_HOME`을 설정한 뒤 Metro 화면에서 `a`를 누른다.
+로그인 화면에서 **카카오 로그인**을 누르면 샘플 모드가 가상 사용자로 홈 화면을 엽니다.
 
-기본 목 모드에서는 백엔드 계정 없이 샘플 데이터로 화면을 볼 수 있다. 실제 API를 확인하려면 [로컬 개발 환경](../README.md#-로컬-개발-환경)에서 백엔드를 띄우고, 기기에서 접근 가능한 주소를 `EXPO_PUBLIC_API_URL`에 지정한 뒤 `EXPO_PUBLIC_USE_MOCK=false`로 바꾼다.
+### Android 기기에서 실행
+
+위와 같이 의존성을 설치하고 `.env`를 준비한 뒤 `npm start`로 QR 코드를 띄웁니다. 프로젝트의 Expo SDK와 호환되는 **Expo Go**에서 QR 코드를 스캔합니다. Android 에뮬레이터가 준비되어 있다면 터미널에서 `a`를 누릅니다.
+
+### 실제 백엔드에 연결
+
+[로컬 개발 환경](../README.md#-로컬-개발-환경)에서 백엔드를 띄우고, 기기나 브라우저에서 접근 가능한 API 주소를 `EXPO_PUBLIC_API_URL`에 넣습니다. `EXPO_PUBLIC_USE_MOCK=false`로 바꾼 뒤 Metro를 다시 시작합니다.
 
 ### Expo Go와 development build
 
 | 방법              | 쓸 수 있을 때                                              | 명령                                  |
 | ----------------- | ---------------------------------------------------------- | ------------------------------------- |
-| Expo Go           | 카카오톡 앱 로그인을 빼고 화면·로직을 볼 때                | `npx expo start`                      |
+| Expo Go | 샘플 데이터로 앱 화면과 흐름을 볼 때 | `npm start` |
 | development build | 카카오톡 앱 로그인·푸시 알림(FCM) 등 네이티브 모듈을 볼 때 | `npx expo run:android` 또는 EAS Build |
 
 Android Expo Go는 SDK 53부터 원격 푸시 알림을 지원하지 않는다. 알림 기능부터는 development build를 쓴다.
