@@ -42,15 +42,9 @@ LH·SH·GH에 흩어진 모집공고를 모아 지역과 접수 상태로 찾을
 
 ## 시스템 구성
 
-```mermaid
-flowchart LR
-    App["Android 앱"] --> Backend["Spring Boot API"]
-    Backend --> DB[("PostgreSQL")]
-    Backend --> Judge["FastAPI 판정 API"]
-    Judge -->|공개된 판정 규칙 조회| DB
-    Notices["LH · SH · GH 공고"] --> Worker["AI 공고 처리 배치"]
-    Worker -->|공고와 규칙 저장| DB
-```
+![어디살까 운영 아키텍처. 웹과 모바일 앱은 Nginx를 통해 백엔드에 연결되며, 백엔드와 AI 서비스는 PostgreSQL을 사용합니다.](docs/system-architecture.png)
+
+2026년 11월 운영 당시의 AWS EC2 배포 구성입니다. 이미지에 표시된 웹 주소와 API의 운영은 종료되었습니다.
 
 | 구성 요소 | 기술과 역할 |
 | --- | --- |
