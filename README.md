@@ -23,7 +23,7 @@
 
 홈에서 숫자만 보여줄 때도 공고 카드용 데이터까지 계산하고 있었습니다. 건수 전용 쿼리를 만들고, 지역·접수 상태를 판별하는 규칙은 목록과 공유했습니다. 같은 후보를 조회해 건수 집계에 쓰이는 데이터가 일치하는지 확인했습니다.
 
-[구현 커밋](https://github.com/cherry-go-round/oinkoink/commit/b460b9914bd6cabee5c5006770952c4f67bfede9) · [측정 기록](docs/result/backend/home-notice-count-query.md)
+[조회 코드](backend/src/main/java/com/oinkoink/domain/notice/search/infrastructure/JdbcNoticeListQueryRepository.java) · [측정 기록](docs/result/backend/home-notice-count-query.md)
 
 <br>
 
@@ -33,7 +33,7 @@
 
 신청과 서류 제출 기한을 알려주는 기능을 만들었습니다. 알림을 하나씩 보내던 워커는 최대 100건씩 묶어 보내도록 바꿨습니다. 접수 결과는 알림마다 기록하고 일시 실패한 건만 다시 보냈습니다.
 
-[마감 알림 커밋](https://github.com/cherry-go-round/oinkoink/commit/23eddef6b5fbf73d593f60301be4ccf48540db97) · [묶음 발송 커밋](https://github.com/cherry-go-round/oinkoink/commit/d07354f59cf5a57f6bca6cbbbde37e8eceb4debf) · [측정 기록](docs/result/backend/push-send-batching.md)
+[마감 알림 코드](backend/src/main/java/com/oinkoink/domain/notification/deadline/application/DeadlineNotificationScheduler.java) · [묶음 발송 코드](backend/src/main/java/com/oinkoink/domain/notification/delivery/application/PushDeliveryWorker.java) · [측정 기록](docs/result/backend/push-send-batching.md)
 
 <br>
 
@@ -43,7 +43,7 @@
 
 재분석 후 서류 ID가 바뀔 수 있어, 고유 키(`natural_key`)와 단계·대상자로 같은 서류를 찾도록 했습니다. 신청 상태 변경과 제출 제한은 `HousingApplicationRecord`에 모았습니다. 기록 상태와 제출 단계만으로 규칙을 판단해 DB 없이 단위 테스트할 수 있습니다.
 
-[신청 기록 커밋](https://github.com/cherry-go-round/oinkoink/commit/604dee242ce816e8e6f4ee44ea426302ae842ddb) · [서류 체크 커밋](https://github.com/cherry-go-round/oinkoink/commit/4cb19a245b36580623325922ee4a67dea0264985) · [설계 결정](backend/docs/adr/0025-application-record-aggregate.md)
+[신청 기록 코드](backend/src/main/java/com/oinkoink/domain/housingapplication/applicationrecord/domain/HousingApplicationRecord.java) · [서류 체크 코드](backend/src/main/java/com/oinkoink/domain/housingapplication/applicationrecord/application/document/SavedDocumentChecks.java) · [설계 결정](backend/docs/adr/0025-application-record-aggregate.md)
 
 <br>
 

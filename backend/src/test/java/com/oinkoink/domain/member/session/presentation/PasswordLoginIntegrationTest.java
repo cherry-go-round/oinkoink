@@ -4,31 +4,54 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.oinkoink.support.TestcontainersConfiguration;
 
-/**
- * 마이그레이션이 넣은 시연용·QA용 테스트 계정(-399, db/migration/README.md)으로 실제 DB·보안 필터를 거쳐 로그인되는지 본다.
- */
 @SpringBootTest(properties = "management.server.port=0")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+@Transactional
 class PasswordLoginIntegrationTest {
+
+    private static final String LOGIN_ID = "passwordloginfixture";
+    private static final String PASSWORD = "IntegrationTestOnly!42";
 
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private JdbcClient jdbcClient;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @BeforeEach
+    void createTestAccount() {
+        jdbcClient.sql("""
+            INSERT INTO housing.member (kakao_subject, sensitive_consent_version, sensitive_consented_at,
+                login_id, password_hash)
+            VALUES ('fixture:password-login', 'fixture', CURRENT_TIMESTAMP, :loginId, :passwordHash)
+            """)
+            .param("loginId", LOGIN_ID)
+            .param("passwordHash", passwordEncoder.encode(PASSWORD))
+            .update();
+    }
+
     @Test
-    void seededTestAccountLogsInWithoutOnboarding() throws Exception {
-        login("qx001", "REDACTED_PASSWORD")
+    void testAccountLogsInWithoutOnboarding() throws Exception {
+        login(LOGIN_ID, PASSWORD)
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.status").value("AUTHENTICATED"))
             .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
@@ -37,16 +60,8 @@ class PasswordLoginIntegrationTest {
     }
 
     @Test
-    void seededQaAccountsLogIn() throws Exception {
-        login("qx15", "REDACTED_PASSWORD").andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.onboardingCompleted").value(false));
-        login("qx12", "REDACTED_PASSWORD").andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.onboardingCompleted").value(false));
-    }
-
-    @Test
     void wrongPasswordIsUnauthorized() throws Exception {
-        login("qx001", "wrong-password")
+        login(LOGIN_ID, "incorrect-password")
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.error.code").value("LOGIN_FAILED"));
     }
