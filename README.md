@@ -16,9 +16,12 @@
 
 ## 어디살까에서 할 수 있는 일
 
-- **찾기** · 지역과 접수 상태로 공고를 좁히고, 지도에서 주택 위치를 확인하거나 관심 공고를 저장합니다.
-- **확인하기** · 가구·소득 등 내 정보와 공고의 자격 요건을 대조해 충족 여부와 근거를 확인합니다.
-- **챙기기** · 신청 상태를 기록하고 단계별 서류를 체크합니다. 신청 일정과 제출 기한은 알림으로 받을 수 있습니다.
+지역과 접수 상태로 공고를 찾고, 내 자격을 확인한 뒤 주택 비교와 서류 준비까지 이어갈 수 있어요.
+
+| 신청 자격 확인 | 주택 비교 | 서류 준비 |
+| :---: | :---: | :---: |
+| <a href="docs/screenshots/eligibility.png"><img src="docs/screenshots/eligibility.png" alt="신청 자격 충족 여부와 예상 순위를 보여주는 화면" width="210"></a> | <a href="docs/screenshots/housing-comparison.png"><img src="docs/screenshots/housing-comparison.png" alt="두 주택의 보증금, 임대료, 면적과 주변 시설을 비교하는 화면" width="210"></a> | <a href="docs/screenshots/document-checklist.png"><img src="docs/screenshots/document-checklist.png" alt="제출 기한과 서류별 준비 상태를 보여주는 체크리스트 화면" width="210"></a> |
+| 충족 근거와 예상 순위 확인 | 보증금·임대료·생활 여건 비교 | 제출 기한과 준비 상태 확인 |
 
 <br>
 
