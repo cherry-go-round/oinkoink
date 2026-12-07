@@ -33,10 +33,10 @@ function createSummary(receipt: Partial<NoticeReceipt> = {}): NoticeSummaryRespo
 
 describe('createNoticeFeedTemplate', () => {
   it('공고명·접수일·그림·웹 공고 상세 링크를 담는다', () => {
-    const template = createNoticeFeedTemplate(createSummary());
+    const template = createNoticeFeedTemplate(createSummary(), 'https://portfolio.example');
     const link = {
-      webUrl: 'https://oinkoink.kr/announcements/notice-1',
-      mobileWebUrl: 'https://oinkoink.kr/announcements/notice-1',
+      webUrl: 'https://portfolio.example/announcements/notice-1',
+      mobileWebUrl: 'https://portfolio.example/announcements/notice-1',
       androidExecutionParams: { noticeId: 'notice-1' },
     };
 
@@ -44,7 +44,7 @@ describe('createNoticeFeedTemplate', () => {
       content: {
         title: '다산역 행복주택 입주자 모집',
         description: '접수일 2026.11.10 ~ 2026.11.20',
-        imageUrl: 'https://oinkoink.kr/share/kakao-card.png',
+        imageUrl: 'https://portfolio.example/share/kakao-card.png',
         imageWidth: 800,
         imageHeight: 534,
         link,
@@ -81,6 +81,6 @@ describe('createNoticeFeedTemplate', () => {
     ['끝날짜 없음', { end: null }, '접수일 2026.11.10 ~'],
     ['일정 미정', { dateStatus: 'TBD' as const }, '접수일 추후 공지'],
   ])('%s면 설명은 공고 카드 접수일 문구다', (_, receipt, expected) => {
-    expect(createNoticeFeedTemplate(createSummary(receipt)).content.description).toBe(expected);
+    expect(createNoticeFeedTemplate(createSummary(receipt), 'https://portfolio.example').content.description).toBe(expected);
   });
 });

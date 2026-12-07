@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     # GMS. 제공사 공통 주소이고, 제공사 경로(/api.anthropic.com 등)는 llm.py가 붙인다
     gms_api_key: SecretStr | None = None
-    gms_base_url: str = "https://gms.ssafy.io/gmsapi"
+    gms_base_url: str | None = None
     gms_extract_model: str = "claude-sonnet-5-5"
     gms_filter_model: str = "claude-haiku-5-5"
     gms_timeout_seconds: float = 300.0

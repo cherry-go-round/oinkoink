@@ -217,10 +217,14 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - 서버 실
     if settings.gms_api_key is None:
         logger.error("GMS_API_KEY가 없다")
         return 1
+    base_url = (settings.gms_base_url or "").strip()
+    if not base_url:
+        logger.error("GMS_BASE_URL이 없다")
+        return 1
     key = settings.gms_api_key.get_secret_value()
     adapter = GMSGeminiLLM if args.model.startswith("gemini") else GMSOpenAILLM
     model_dir = args.out / args.model
-    llm = FileCachedLLM(adapter(settings.gms_base_url, key), model_dir / "cache")
+    llm = FileCachedLLM(adapter(base_url, key), model_dir / "cache")
     store = ReadOnlyStore(S3ObjectStore(settings))
     failed = 0
     for version_id in args.ids:

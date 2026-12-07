@@ -586,8 +586,12 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - 실행 진
         if settings.gms_api_key is None:
             print("GMS_API_KEY가 없습니다", file=sys.stderr)
             return 1
+        base_url = (settings.gms_base_url or "").strip()
+        if not base_url:
+            print("GMS_BASE_URL이 없습니다", file=sys.stderr)
+            return 1
         make_call = call_gms_gemini if args.model.startswith("gemini") else call_gms_chat
-        call = make_call(settings.gms_base_url, settings.gms_api_key.get_secret_value())
+        call = make_call(base_url, settings.gms_api_key.get_secret_value())
     report = run_direct_judge(
         cases,
         args.texts_dir,

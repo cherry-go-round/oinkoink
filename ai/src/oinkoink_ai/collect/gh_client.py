@@ -36,7 +36,7 @@ SERVICE = "gh"
 LIST_PATH = "/sb/sr/sr7150/selectPbancRentHouseList.do"
 DETAIL_PATH = "/sb/sr/sr7150/selectPbancDetailView.do"
 DOWNLOAD_PATH = "/sr/sr7150/selectFileDown.do"
-USER_AGENT = "Mozilla/5.0 (compatible; OinkoinkBot/0.1; SSAFY student project)"
+USER_AGENT = "Mozilla/5.0 (compatible; OinkoinkBot/0.1; housing information project)"
 
 
 def _is_retryable(error: BaseException) -> bool:

@@ -2,6 +2,7 @@
 // 새 API 없이 공고 상세가 이미 받은 A14 요약으로 피드 템플릿을 만든다.
 // 공유는 카카오 SDK 네이티브 모듈이 있는 앱(APK·개발 빌드)에서만 된다. 웹·Expo Go는 공유하지 않는다.
 
+import { webBaseUrl } from '@/api/config';
 import { canUseKakaoSdk, initializeKakaoSdk } from '@/features/auth/kakaoAuthorization';
 
 import { createNoticeFeedTemplate } from './kakaoFeedTemplate';
@@ -17,12 +18,12 @@ export type KakaoShareResult = 'shared' | 'unsupported';
 export async function shareNoticeToKakaoTalk(
   summary: NoticeSummaryResponse,
 ): Promise<KakaoShareResult> {
-  if (!canUseKakaoSdk()) {
+  if (!webBaseUrl || !canUseKakaoSdk()) {
     return 'unsupported';
   }
   await initializeKakaoSdk();
   // 네이티브 모듈이 없는 환경에서 화면이 깨지지 않게 쓸 때만 불러온다.
   const { shareFeedTemplate } = await import('@react-native-kakao/share');
-  await shareFeedTemplate({ template: createNoticeFeedTemplate(summary) });
+  await shareFeedTemplate({ template: createNoticeFeedTemplate(summary, webBaseUrl) });
   return 'shared';
 }

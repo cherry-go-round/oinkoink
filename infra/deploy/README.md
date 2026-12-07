@@ -1,6 +1,6 @@
 # 개발 서버 자동 배포 (CD)
 
-> AWS EC2 개발 서버는 운영을 종료했다. 아래 내용은 프로젝트 당시 GitLab CI와 Runner를 사용한 배포 기록이다. 포트폴리오용 GitHub 저장소에 이 자동 배포는 연결되어 있지 않다.
+> AWS EC2 개발 서버는 운영을 종료했다. 아래 내용은 프로젝트 당시 GitLab CI와 Runner를 사용한 배포 기록이다. GitLab 배포 작업은 기본으로 비활성화된다. 다른 환경을 구축한 뒤에만 `ENABLE_LEGACY_DEPLOY=true`와 `DEPLOY_API_URL`, `DEPLOY_WEB_URL`을 설정한다. 아래 운영 기록의 서버 경로와 예시는 새 환경에 맞게 변경해야 한다.
 
 develop에 머지되면 CI 검사 통과 후 백엔드가 개발 서버에 자동으로 새 버전으로 바뀐다. AI([AI 배포](#ai-배포)), FE 웹 빌드([FE 웹 배포](#fe-웹-배포)), Nginx 설정([Nginx 배포](#nginx-배포))도 같은 방식으로 올라간다.
 
@@ -324,7 +324,7 @@ deploy-frontend-web job                  배포용 Runner (resource_group: dev-s
 - job은 **develop에 push됐고** `frontend/`·`infra/deploy/deploy-frontend-web.sh`·`.gitlab-ci.yml`이 바뀌었을 때만 생긴다.
 - 앱이 부를 주소(`EXPO_PUBLIC_API_URL=https://oinkoink.kr/api`)는 `fe-web-export` job 변수로 넣는다.
 - GitLab **Operate → Environments → dev-web**에 배포 기록이 남는다.
-- 설치된 preview APK용 업데이트(OTA)는 develop이 아니라 **master 머지 때** `fe-ota-update` job이 올린다. 서버와 무관하게 Expo에 올리는 job이라 검사용 Runner에서 돈다(`frontend/README.md` "앱 업데이트(OTA)").
+- 설치된 preview APK용 업데이트(OTA)는 develop이 아니라 **master 머지 때** `fe-ota-update` job이 올린다. 서버와 무관하게 Expo에 올리는 job이라 검사용 Runner에서 돈다(`frontend/README.md` "외부 서비스 연결").
 
 ### 서버 준비 (처음 한 번)
 
@@ -365,7 +365,7 @@ cd /opt/oinkoink/web && ln -sfn releases/<이전 커밋 번호> current   # 특�
 
 **언제 누르나**
 
-- 네이티브가 바뀌었을 때: 네이티브 패키지 추가·업그레이드, `app.json`의 권한·플러그인·아이콘·스플래시, Expo SDK 업그레이드 (`frontend/README.md` "앱 업데이트(OTA)" 표). 이때는 옛 APK가 OTA를 받지 못한다.
+- 네이티브가 바뀌었을 때: 네이티브 패키지 추가·업그레이드, `app.json`의 권한·플러그인·아이콘·스플래시, Expo SDK 업그레이드 (`frontend/README.md` "외부 서비스 연결"). 이때는 옛 APK가 OTA를 받지 못한다.
 - 새 테스터에게 줄 설치 파일이 필요하거나, 유저 테스트 전에 최신 APK를 다시 배포할 때.
 
 **누르는 법**
@@ -378,16 +378,16 @@ cd /opt/oinkoink/web && ln -sfn releases/<이전 커밋 번호> current   # 특�
 **결과 보는 법**
 
 - job 로그 마지막의 `See logs: https://expo.dev/.../builds/<빌드 ID>` 링크를 연다.
-- 또는 [Expo 빌드 목록](https://expo.dev/accounts/a303/projects/eodisalka/builds)에서 맨 위 빌드. 상태가 Finished가 되면 **Install** 버튼·APK 링크가 생긴다.
-- 무료 빌드 횟수를 1회 쓴다. 남은 횟수는 Expo 조직 `a303` → Settings → Billing(Usage)에서 본다.
+- 또는 연결한 Expo 프로젝트의 빌드 목록에서 맨 위 빌드. 상태가 Finished가 되면 **Install** 버튼·APK 링크가 생긴다.
+- 무료 빌드 횟수를 1회 쓴다. 남은 횟수는 연결한 Expo 조직 → Settings → Billing(Usage)에서 본다.
 - MR 파이프라인에는 버튼이 없다. `EXPO_TOKEN`이 Protected라 develop·master에서만 받기 때문이다.
 
 **푸시 알림 준비물 (S15P31A303-666)**
 
 안드로이드 앱이 Expo 푸시 토큰을 받으려면 APK에 Firebase 설정이 들어가야 한다. 없으면 알림을 허용해도 기기가 서버에 등록되지 않고 화면에도 오류가 보이지 않는다.
 
-- Firebase 프로젝트 `REDACTED`에 안드로이드 앱 `kr.oinkoink.app`이 등록되어 있다.
-- 앱 설정 `frontend/google-services.json`은 커밋되어 있고 `app.json`의 `android.googleServicesFile`이 가리킨다. 비밀값이 아니며, 앱 fingerprint에 내용이 들어가므로 EAS 빌드와 CI OTA가 같은 파일을 봐야 한다. 파일을 바꾸면 새 APK가 필요하다.
+- 연결할 Firebase 프로젝트에 안드로이드 앱 `kr.oinkoink.app`을 등록한다.
+- 현재 Android 푸시는 본인 Firebase 설정 파일을 `GOOGLE_SERVICES_JSON`으로 지정해야 한다. Firebase 설정을 바꾼 경우 새 APK를 빌드한다.
 - 서버 발송용 FCM V1 서비스 계정 키는 Expo 프로젝트 → Credentials → Android에 올린다. 이 키는 비밀이라 저장소에 두지 않는다(`.gitignore`의 `*firebase-adminsdk*.json`).
 
 ## Nginx 배포

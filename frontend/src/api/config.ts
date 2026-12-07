@@ -13,7 +13,7 @@ export const isMockApi = process.env.EXPO_PUBLIC_USE_MOCK !== 'false';
 
 /**
  * 카카오가 로그인 뒤 돌려보낼 주소(로컬 확인용, 선택). 예: http://localhost:8081/auth/kakao/callback
- * 비우면 서버 설정값(https://oinkoink.kr/auth/kakao/callback)을 쓴다. 카카오 콘솔에 등록된 주소여야 한다.
+ * 비우면 연결한 백엔드의 콜백 설정을 쓴다. 카카오 콘솔에 등록된 주소여야 한다.
  */
 export const kakaoRedirectUri = process.env.EXPO_PUBLIC_KAKAO_REDIRECT_URI || undefined;
 
@@ -22,3 +22,6 @@ export const kakaoRedirectUri = process.env.EXPO_PUBLIC_KAKAO_REDIRECT_URI || un
  * 비우면 주택 탭 단지 지도를 OSM으로 그린다(A28, -505).
  */
 export const kakaoMapJsKey = process.env.EXPO_PUBLIC_KAKAO_MAP_JS_KEY || null;
+
+/** 지도 WebView와 카카오톡 공유에 사용하는 새 배포 웹 주소. */
+export const webBaseUrl = process.env.EXPO_PUBLIC_WEB_BASE_URL?.trim().replace(/\/+$/, '') || null;

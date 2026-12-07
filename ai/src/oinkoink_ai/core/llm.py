@@ -4,7 +4,7 @@
 - Claude API 직접(515): `LLM_PROVIDER=anthropic`이고 `ANTHROPIC_API_KEY`가 있을 때만. 서버 배치가
   Message Batches·프롬프트 캐시로 쓴다(`worker/llm_batch.py`). 키가 없으면 GMS로 동작한다.
 
-GMS 주소는 `<공통 주소>/<제공사 주소>` 꼴이다(예: `https://gms.ssafy.io/gmsapi/api.anthropic.com`).
+GMS 주소는 `<공통 주소>/<제공사 주소>` 꼴이다(예: `https://gateway.example.com/gmsapi/api.anthropic.com`).
 설정에는 공통 주소만 두고 제공사 경로는 여기서 붙인다. 공식 SDK에 그 주소를 `base_url`로 넘기고,
 키는 `x-api-key` 헤더로 보낸다(PoC poc_extract.py에서 확인한 방식). 재시도는 SDK가 한다:
 429·5xx·타임아웃·연결 오류만, `gms_max_retries`번.
@@ -28,7 +28,7 @@ def _build_anthropic_base_url(gms_base_url: str) -> str:
     base = gms_base_url.strip().rstrip("/")
     if "/api." in base:
         raise ConfigError(
-            "GMS_BASE_URL에는 제공사 경로 없이 공통 주소만 넣는다 (예: https://gms.ssafy.io/gmsapi)"
+            "GMS_BASE_URL에는 제공사 경로 없이 공통 주소만 넣는다 (예: https://gateway.example.com/gmsapi)"
         )
     return base + _ANTHROPIC_PATH
 

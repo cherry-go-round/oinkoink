@@ -153,14 +153,14 @@ describe('지도 메시지', () => {
 });
 
 describe('isMapFrameUrl', () => {
-  const base = 'https://oinkoink.kr/';
+  const base = 'https://portfolio.example/';
 
   it('처음 그린 지도 HTML과 빈 문서만 지도 칸에서 연다', () => {
     expect(isMapFrameUrl(base, base)).toBe(true);
     expect(isMapFrameUrl('about:blank', base)).toBe(true);
     expect(isMapFrameUrl('https://www.openstreetmap.org/copyright', base)).toBe(false);
     expect(isMapFrameUrl('https://map.kakao.com/', base)).toBe(false);
-    expect(isMapFrameUrl('https://oinkoink.kr/notices/1', base)).toBe(false);
+    expect(isMapFrameUrl('https://portfolio.example/notices/1', base)).toBe(false);
   });
 });
 

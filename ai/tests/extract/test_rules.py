@@ -194,13 +194,15 @@ def test_first_result_is_kept_when_retry_call_fails(bundle) -> None:
 def test_extract_client_turns_off_sdk_retries() -> None:
     settings = Settings(
         gms_api_key="test-key-123456",
-        gms_base_url="https://gms.ssafy.io/gmsapi",
+        gms_base_url="https://gateway.example.com/gmsapi",
         gms_max_retries=2,
     )
     client = create_extract_client(settings)
 
     assert client.max_retries == 0
-    assert str(client.base_url).rstrip("/") == "https://gms.ssafy.io/gmsapi/api.anthropic.com"
+    assert (
+        str(client.base_url).rstrip("/") == "https://gateway.example.com/gmsapi/api.anthropic.com"
+    )
 
 
 def test_condition_prompt_sets_unsupported_and_alternatives() -> None:

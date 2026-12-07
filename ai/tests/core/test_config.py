@@ -93,10 +93,12 @@ def test_missing_upstage_key_names_variable(make_settings) -> None:
         UpstageClient(make_settings())
 
 
-def test_gms_needs_only_api_key(make_settings) -> None:
+def test_gms_defaults_to_no_credentials_or_endpoint(make_settings) -> None:
     settings = make_settings()
 
-    assert settings.gms_base_url == "https://gms.ssafy.io/gmsapi"
+    assert settings.gms_base_url is None
+    with pytest.raises(ConfigError, match="GMS_BASE_URL"):
+        create_llm_client(make_settings(gms_api_key=FAKE_KEY))
     with pytest.raises(ConfigError, match="GMS_API_KEY"):
         create_llm_client(settings)
 

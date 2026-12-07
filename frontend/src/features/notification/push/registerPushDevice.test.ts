@@ -15,7 +15,7 @@ jest.mock('expo-constants', () => ({
   ExecutionEnvironment: { Bare: 'bare', Standalone: 'standalone', StoreClient: 'storeClient' },
   default: {
     executionEnvironment: 'standalone',
-    expoConfig: { extra: { eas: { projectId: 'project-1' } } },
+    expoConfig: { extra: { eas: { projectId: 'project-1' }, firebaseConfigured: true } },
   },
 }));
 jest.mock('expo-device', () => ({ isDevice: true }));

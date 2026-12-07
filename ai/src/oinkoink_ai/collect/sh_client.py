@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 SERVICE = "sh"
 BOARD_PATH = "/main/lay2/program/S1T294C295/www/brd/m_241/"
 DOWNLOAD_PATH = "/main/com/file/innoFD.do"
-USER_AGENT = "Mozilla/5.0 (compatible; OinkoinkBot/0.1; SSAFY student project)"
+USER_AGENT = "Mozilla/5.0 (compatible; OinkoinkBot/0.1; housing information project)"
 
 
 def _is_retryable(error: BaseException) -> bool:

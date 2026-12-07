@@ -17,7 +17,7 @@ FAKE_MESSAGE = {
     "stop_sequence": None,
     "usage": {"input_tokens": 1, "output_tokens": 1},
 }
-MESSAGES_URL = "https://gms.ssafy.io/gmsapi/api.anthropic.com/v1/messages"
+MESSAGES_URL = "https://gateway.example.com/gmsapi/api.anthropic.com/v1/messages"
 
 
 def _send_ping(make_settings, **values: object) -> tuple[httpx2.Request, object]:
@@ -28,7 +28,9 @@ def _send_ping(make_settings, **values: object) -> tuple[httpx2.Request, object]
         seen.append(request)
         return httpx2.Response(200, json=FAKE_MESSAGE)
 
-    settings = make_settings(gms_api_key=FAKE_KEY, **values)
+    settings = make_settings(
+        **({"gms_api_key": FAKE_KEY, "gms_base_url": "https://gateway.example.com/gmsapi"} | values)
+    )
     http = httpx2.Client(transport=httpx2.MockTransport(handler))
     client = create_llm_client(settings, http_client=http)
     message = client.messages.create(
@@ -40,7 +42,7 @@ def _send_ping(make_settings, **values: object) -> tuple[httpx2.Request, object]
     return seen[0], client
 
 
-@pytest.mark.parametrize("base_url", [None, "https://gms.ssafy.io/gmsapi/"])
+@pytest.mark.parametrize("base_url", [None, "https://gateway.example.com/gmsapi/"])
 def test_anthropic_path_is_added_to_gms_base(make_settings, base_url: str | None) -> None:
     values = {} if base_url is None else {"gms_base_url": base_url}
 
@@ -52,9 +54,9 @@ def test_anthropic_path_is_added_to_gms_base(make_settings, base_url: str | None
 @pytest.mark.parametrize(
     "base_url",
     [
-        "https://gms.ssafy.io/gmsapi/api.anthropic.com",
-        "https://gms.ssafy.io/gmsapi/api.anthropic.com/v1/messages",
-        "https://gms.ssafy.io/gmsapi/api.openai.com/v1",
+        "https://gateway.example.com/gmsapi/api.anthropic.com",
+        "https://gateway.example.com/gmsapi/api.anthropic.com/v1/messages",
+        "https://gateway.example.com/gmsapi/api.openai.com/v1",
     ],
 )
 def test_provider_path_in_base_url_is_rejected(make_settings, base_url: str) -> None:

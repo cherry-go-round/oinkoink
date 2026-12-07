@@ -53,7 +53,9 @@ export async function requestKakaoCredential(
 /** 카카오 SDK 네이티브 모듈이 들어 있는 앱인지. 웹과 Expo Go에는 없다. 카카오톡 공유(-564)도 쓴다. */
 export function canUseKakaoSdk(): boolean {
   return (
-    Platform.OS !== 'web' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient
+    Platform.OS !== 'web' &&
+    Constants.executionEnvironment !== ExecutionEnvironment.StoreClient &&
+    !!Constants.expoConfig?.extra?.kakaoNativeAppKey
   );
 }
 
@@ -91,11 +93,11 @@ async function requestKakaoAccessToken(): Promise<string | null> {
   }
 }
 
-/** app.json `extra.kakaoNativeAppKey`. 같은 값을 `@react-native-kakao/core` 플러그인 설정에도 쓴다. */
+/** 앱 설정의 `extra.kakaoNativeAppKey`. 같은 값을 `@react-native-kakao/core` 플러그인 설정에도 쓴다. */
 function getKakaoNativeAppKey(): string {
   const key = Constants.expoConfig?.extra?.kakaoNativeAppKey;
   if (typeof key !== 'string' || key === '') {
-    throw new Error('카카오 네이티브 앱 키(app.json extra.kakaoNativeAppKey)가 없어요.');
+    throw new Error('카카오 네이티브 앱 키(KAKAO_NATIVE_APP_KEY)가 없어요.');
   }
   return key;
 }

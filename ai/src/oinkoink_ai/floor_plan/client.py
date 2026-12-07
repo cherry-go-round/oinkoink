@@ -32,7 +32,7 @@ from oinkoink_ai.core.errors import ExternalServiceError
 logger = logging.getLogger(__name__)
 
 SERVICE = "floor_plan"
-USER_AGENT = "Mozilla/5.0 (compatible; OinkoinkBot/0.1; SSAFY student project)"
+USER_AGENT = "Mozilla/5.0 (compatible; OinkoinkBot/0.1; housing information project)"
 
 
 def _is_retryable(error: BaseException) -> bool:

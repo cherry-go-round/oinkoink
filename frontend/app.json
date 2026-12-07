@@ -2,7 +2,6 @@
   "expo": {
     "name": "어디살까",
     "slug": "eodisalka",
-    "owner": "a303",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -10,7 +9,6 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "kr.oinkoink.app",
-      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#14256A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -35,20 +33,12 @@
       "expo-secure-store",
       "expo-notifications",
       [
-        "@react-native-kakao/core",
-        {
-          "nativeAppKey": "REDACTED",
-          "android": {
-            "authCodeHandlerActivity": true,
-            "forwardKakaoLinkIntentFilterToMainActivity": true
-          }
-        }
-      ],
-      [
         "expo-build-properties",
         {
           "android": {
-            "extraMavenRepos": ["https://devrepo.kakao.com/nexus/content/groups/public/"]
+            "extraMavenRepos": [
+              "https://devrepo.kakao.com/nexus/content/groups/public/"
+            ]
           }
         }
       ],
@@ -59,14 +49,7 @@
       "reactCompiler": true
     },
     "extra": {
-      "router": {},
-      "kakaoNativeAppKey": "REDACTED",
-      "eas": {
-        "projectId": "REDACTED"
-      }
-    },
-    "updates": {
-      "url": "https://u.expo.dev/REDACTED"
+      "router": {}
     }
   }
 }

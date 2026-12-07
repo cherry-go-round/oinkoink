@@ -120,7 +120,7 @@ oinkoink:
     client-secret: ${KAKAO_CLIENT_SECRET:}
     # 카카오 콘솔에 등록한 Redirect URI(비밀값 아님). 인가 주소와 토큰 교환에 같은 값을 쓴다.
     # 로그인 요청이 redirectUri를 보내면 그 값을 우선한다(로컬 웹 테스트용). 콘솔에 없는 주소면 카카오가 거부한다
-    redirect-uri: ${KAKAO_REDIRECT_URI:https://oinkoink.kr/auth/kakao/callback}
+    redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:8081/auth/kakao/callback}
     connect-timeout: 2s
     read-timeout: 5s
   kakao-local:

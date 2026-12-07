@@ -6,7 +6,7 @@ import type {
   WebViewOpenWindowEvent,
 } from 'react-native-webview/lib/WebViewTypes';
 
-import { kakaoMapJsKey } from '@/api/config';
+import { kakaoMapJsKey, webBaseUrl } from '@/api/config';
 import { colors } from '@/theme/colors';
 import { radius, sizes } from '@/theme/spacing';
 
@@ -24,7 +24,7 @@ export interface HousingPinMapProps {
 
 // 카카오 지도는 등록한 도메인에서만 열리고 OSM 타일 서버는 출처(Referer)가 없는 요청을 막을 수 있어
 // 앱 주소를 기준 주소로 준다(단지 지도 `ComplexMap`과 같다).
-const MAP_BASE_URL = 'https://oinkoink.kr/';
+const MAP_BASE_URL = webBaseUrl ? `${webBaseUrl}/` : 'http://localhost:8081/';
 
 /**
  * 주택 탭 지도(앱, -766). WebView 안의 카카오 지도(키가 없으면 OSM)에 주택 핀을 그린다.
