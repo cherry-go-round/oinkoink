@@ -1,8 +1,8 @@
 <div align="center">
 
-# S15P31A303
+# 어디살까
 
-**SSAFY 15기 자율 프로젝트 · A303**
+**공공임대 공고 탐색과 신청을 돕는 팀 프로젝트 · oinkoink**
 
 </div>
 
@@ -25,7 +25,7 @@
 ## 📁 프로젝트 구조
 
 ```text
-S15P31A303
+oinkoink
 ├── AGENTS.md               # 저장소 공통 AI 작업 지침
 ├── CLAUDE.md               # @AGENTS.md 가져오기
 ├── frontend/               # 프런트엔드 · 파트별 AGENTS.md/CLAUDE.md
@@ -76,7 +76,7 @@ docker compose down -v         # 중지 + DB 데이터까지 초기화
 | PostgreSQL | `localhost:5432`, DB·계정 `oinkoink` | DBeaver 등으로 접속. 비밀번호는 내 `.env` |
 | AI 판정 API | `http://localhost:8000/health` | 백엔드는 컨테이너 안에서 `http://ai-api:8000`으로 부른다 |
 
-- AI는 판정 API(ai-api)만 띄운다. 공고 규칙을 로컬 DB에서 읽는데, 로컬 DB에는 공고 데이터가 없어 판정 요청은 `NOT_READY`(공개된 규칙 없음)로 끝난다(공고 데이터 적재는 S15P31A303-230). 공고 처리(ai-worker)는 실제 외부 API 크레딧을 써서 compose에 넣지 않았다(`ai/src/oinkoink_ai/worker/README.md` "run-local").
+- AI는 판정 API(ai-api)만 띄운다. 공고 규칙을 로컬 DB에서 읽는데, 로컬 DB에는 공고 데이터가 없어 판정 요청은 `NOT_READY`(공개된 규칙 없음)로 끝난다. 공고 처리(ai-worker)는 실제 외부 API 크레딧을 써서 compose에 넣지 않았다(`ai/src/oinkoink_ai/worker/README.md` "run-local").
 - **누가 어떻게 쓰나**: FE·AI 담당은 `up -d --build`로 전부 띄운다. BE 담당은 DB(판정 API가 필요하면 `ai-api`도)만 띄우고 백엔드는 IDE·`bootRun`으로 실행한다(`backend/README.md` "로컬 실행").
 - 포트는 내 PC(`127.0.0.1`)에서만 열린다. 다른 프로그램과 겹치면 `.env`의 `POSTGRES_PORT`·`BACKEND_PORT`·`BACKEND_MANAGEMENT_PORT`·`AI_PORT`를 바꾼다.
 - 로컬은 계정 하나(`oinkoink`)로 앱과 마이그레이션을 실행한다. 이전 개발 서버는 앱 계정을 별도로 두고 쿼리 권한을 제한했다([계정과 권한](backend/src/main/resources/db/migration/README.md)).
@@ -90,3 +90,7 @@ AI 작업은 [공통 AGENTS.md](AGENTS.md)에서 시작한다. 백엔드·프런
 ## 📚 문서
 
 컨벤션·파트별 지침·템플릿의 전체 목록은 [문서 색인](docs/README.md)을 참고한다.
+
+---
+
+이 프로젝트는 SSAFY 교육 과정에서 팀으로 진행했습니다.
